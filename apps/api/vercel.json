@@ -1,7 +1,12 @@
 {
   "framework": null,
   "installCommand": "cd ../.. && npm ci",
-  "buildCommand": "cd ../.. && npm run db:generate -w @fieldnotes/api && npm run build -w @fieldnotes/api",
+  "buildCommand": "cd ../.. && npm run build -w @fieldnotes/api",
+  "functions": {
+    "api/**/*.ts": {
+      "maxDuration": 30
+    }
+  },
   "rewrites": [
     {
       "source": "/(.*)",

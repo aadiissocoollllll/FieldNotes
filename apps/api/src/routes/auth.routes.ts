@@ -74,7 +74,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
   function createOAuthState(provider: string, mode: "login" | "link" = "login"): string {
     return jwt.sign(
       { nonce: randomBytes(24).toString("hex"), provider, mode },
-      env.SESSION_SECRET || env.JWT_SECRET,
+      env.JWT_SECRET,
       { expiresIn: "10m" }
     );
   }
@@ -84,14 +84,28 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
       throw new HttpError(400, "OAuth state validation failed");
     }
     try {
-      const payload = jwt.verify(state, env.SESSION_SECRET || env.JWT_SECRET) as { nonce?: string; provider?: string; mode?: string };
-      if (payload.provider !== provider) {
+      const payload = jwt.verify(state, env.JWT_SECRET, { algorithms: ["HS256"] }) as { nonce?: string; provider?: string; mode?: string };
+      if (payload.provider !== provider || !payload.nonce || (payload.mode !== "login" && payload.mode !== "link")) {
         throw new HttpError(400, "OAuth state validation failed");
       }
       return { linking: payload.mode === "link" };
     } catch {
       throw new HttpError(400, "OAuth state validation failed");
     }
+  }
+
+  function authenticateOAuthLink(provider: string) {
+    return (request: Parameters<typeof authenticateMiddleware>[0], response: Parameters<typeof authenticateMiddleware>[1], next: Parameters<typeof authenticateMiddleware>[2]): void => {
+      let state: { linking: boolean };
+      try {
+        state = verifyOAuthState(request.query.state, provider);
+      } catch (error) {
+        next(error);
+        return;
+      }
+      if (state.linking) authenticateMiddleware(request, response, next);
+      else next();
+    };
   }
 
   async function createVerificationToken(userId: string): Promise<string> {
@@ -864,13 +878,8 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     response.redirect(url.toString());
   });
 
-  routes.get("/github/callback", (request, response, next) => {
-    const linking = request.cookies?.fieldnotes_oauth_link === "github";
-    if (linking) authenticateMiddleware(request, response, next);
-    else next();
-  }, asyncHandler(async (request, response) => {
+  routes.get("/github/callback", authenticateOAuthLink("github"), asyncHandler(async (request, response) => {
     const { linking: isLinking } = verifyOAuthState(request.query.state, "github");
-    const linking = isLinking || request.cookies?.fieldnotes_oauth_link === "github";
     if (typeof request.query.code !== "string") throw new HttpError(400, "GitHub did not return an authorization code");
     const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
       method: "POST",
@@ -900,7 +909,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     }
     if (!email) throw new HttpError(401, "A verified GitHub email is required");
     const subject = String(profile.id);
-    if (linking) {
+    if (isLinking) {
       if (!request.userId) throw new HttpError(401, "Authentication required");
       const inUse = await db.user.findFirst({ where: { githubSubject: subject, id: { not: request.userId } }, select: { id: true } });
       if (inUse) throw new HttpError(409, "This GitHub account is already linked to another THANATOS account");
@@ -966,13 +975,8 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     response.redirect(url.toString());
   });
 
-  routes.get("/ieee/callback", (request, response, next) => {
-    const linking = request.cookies?.fieldnotes_oauth_link === "ieee";
-    if (linking) authenticateMiddleware(request, response, next);
-    else next();
-  }, asyncHandler(async (request, response) => {
+  routes.get("/ieee/callback", authenticateOAuthLink("ieee"), asyncHandler(async (request, response) => {
     const { linking: isLinking } = verifyOAuthState(request.query.state, "ieee");
-    const linking = isLinking || request.cookies?.fieldnotes_oauth_link === "ieee";
     if (typeof request.query.code !== "string") throw new HttpError(400, "IEEE did not return an authorization code");
     const tokenResponse = await fetch(env.IEEE_TOKEN_URL, {
       method: "POST",
@@ -993,7 +997,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     const profile = await profileResponse.json() as { sub?: string; id?: string; email?: string; name?: string; preferred_username?: string; picture?: string; email_verified?: boolean };
     const subject = profile.sub || profile.id;
     if (!subject || !profile.email || profile.email_verified === false) throw new HttpError(401, "A verified IEEE email is required");
-    if (linking) {
+    if (isLinking) {
       if (!request.userId) throw new HttpError(401, "Authentication required");
       const inUse = await db.user.findFirst({ where: { ieeeSubject: subject, id: { not: request.userId } }, select: { id: true } });
       if (inUse) throw new HttpError(409, "This IEEE account is already linked to another THANATOS account");
@@ -1029,13 +1033,8 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     response.redirect(new URL("/studio", env.WEB_ORIGIN).toString());
   }));
 
-  routes.get("/google/callback", (request, response, next) => {
-    const linking = request.cookies?.fieldnotes_oauth_link === "google";
-    if (linking) authenticateMiddleware(request, response, next);
-    else next();
-  }, asyncHandler(async (request, response) => {
+  routes.get("/google/callback", authenticateOAuthLink("google"), asyncHandler(async (request, response) => {
     const { linking: isLinking } = verifyOAuthState(request.query.state, "google");
-    const linking = isLinking || request.cookies?.fieldnotes_oauth_link === "google";
     if (typeof request.query.code !== "string") throw new HttpError(400, "Google did not return an authorization code");
 
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
@@ -1058,7 +1057,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     if (!profileResponse.ok) throw new HttpError(401, "Google profile could not be retrieved");
     const profile = await profileResponse.json() as { sub?: string; email?: string; name?: string; picture?: string; email_verified?: boolean };
     if (!profile.sub || !profile.email || !profile.email_verified) throw new HttpError(401, "A verified Google email is required");
-    if (linking) {
+    if (isLinking) {
       if (!request.userId) throw new HttpError(401, "Authentication required");
       const inUse = await db.user.findFirst({ where: { googleSubject: profile.sub, id: { not: request.userId } }, select: { id: true } });
       if (inUse) throw new HttpError(409, "This Google account is already linked to another THANATOS account");

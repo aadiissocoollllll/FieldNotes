@@ -16,7 +16,7 @@ const environmentSchema = z.object({
   MIGRATION_DATABASE_URL: z.union([z.literal(""), z.string().url()]).optional(),
   DATABASE_DIRECT_URL: z.union([z.literal(""), z.string().url()]).optional(),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(5),
-  REDIS_URL: z.union([z.literal(""), z.string().min(1)]).default(""),
+  REDIS_URL: z.union([z.literal(""), z.string().url()]).default(""),
   JWT_SECRET: z.string().default(""),
   SESSION_SECRET: z.string().default(""),
   ENCRYPTION_KEY: z.string().min(1),
@@ -59,10 +59,12 @@ const environmentSchema = z.object({
     if (!value.APP_URL) context.addIssue({ code: "custom", path: ["APP_URL"], message: "APP_URL is required in production" });
     if (!value.WEB_ORIGIN) context.addIssue({ code: "custom", path: ["WEB_ORIGIN"], message: "WEB_ORIGIN is required in production" });
     if (!value.REDIS_URL) context.addIssue({ code: "custom", path: ["REDIS_URL"], message: "REDIS_URL is required in production" });
+    else if (!value.REDIS_URL.startsWith("rediss://")) {
+      context.addIssue({ code: "custom", path: ["REDIS_URL"], message: "REDIS_URL must use rediss:// in production" });
+    }
   }
-  if ((value.SESSION_SECRET || value.JWT_SECRET).length < 32) {
-    context.addIssue({ code: "custom", path: ["SESSION_SECRET"], message: "Set SESSION_SECRET or JWT_SECRET to at least 32 characters" });
-  }
+  if (value.JWT_SECRET.length < 32) context.addIssue({ code: "custom", path: ["JWT_SECRET"], message: "Set JWT_SECRET to at least 32 characters" });
+  if ((value.SESSION_SECRET || value.JWT_SECRET).length < 32) context.addIssue({ code: "custom", path: ["SESSION_SECRET"], message: "Set SESSION_SECRET or JWT_SECRET to at least 32 characters" });
   const accessKey = value.S3_ACCESS_KEY || value.S3_ACCESS_KEY_ID;
   const secretKey = value.S3_SECRET_KEY || value.S3_SECRET_ACCESS_KEY;
   const s3Configuration = [
@@ -83,7 +85,10 @@ const environmentSchema = z.object({
 const parsed = environmentSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  throw new Error(`Invalid environment configuration: ${parsed.error.message}`);
+  const issues = parsed.error.issues
+    .map((issue) => `${issue.path.join(".") || "environment"}: ${issue.message}`)
+    .join("; ");
+  throw new Error(`Invalid environment configuration: ${issues}`);
 }
 
 export const env = parsed.data;

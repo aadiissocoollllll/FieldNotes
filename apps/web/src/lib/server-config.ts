@@ -1,4 +1,5 @@
-export const serverApiBase = process.env.THANATOS_API_INTERNAL_URL
+export const serverApiBase = process.env.FIELDNOTES_API_INTERNAL_URL
+  || process.env.THANATOS_API_INTERNAL_URL
   || process.env.NEXT_PUBLIC_API_URL;
 if (!serverApiBase) throw new Error("THANATOS_API_INTERNAL_URL or NEXT_PUBLIC_API_URL is required");
 

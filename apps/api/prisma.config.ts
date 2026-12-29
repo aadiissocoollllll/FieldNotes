@@ -6,6 +6,8 @@ export default defineConfig({
   datasource: {
     url: process.env.MIGRATION_DATABASE_URL
       ? env("MIGRATION_DATABASE_URL")
+      : process.env.MIGRATE_DATABASE_URL
+        ? env("MIGRATE_DATABASE_URL")
       : process.env.DATABASE_DIRECT_URL
         ? env("DATABASE_DIRECT_URL")
         : env("DATABASE_URL")

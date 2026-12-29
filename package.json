@@ -31,7 +31,8 @@
   },
   "overrides": {
     "effect": "^3.22.1",
-    "mysql2": "^3.27.0"
+    "mysql2": "^3.27.0",
+    "htmlparser2": "^9.1.0"
   },
   "engines": {
     "node": ">=20"
