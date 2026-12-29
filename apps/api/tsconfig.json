@@ -4,6 +4,7 @@
     "module": "CommonJS",
     "moduleResolution": "Node",
     "outDir": "dist",
+    "ignoreDeprecations": "6.0",
     "rootDir": "src",
     "strict": true,
     "esModuleInterop": true,

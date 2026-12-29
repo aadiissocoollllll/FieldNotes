@@ -8,6 +8,12 @@
     "apps/web",
     "apps/worker"
   ],
+  "allowScripts": {
+  "@prisma/engines@7.10.1": true,
+  "prisma@7.10.1": true,
+  "esbuild@0.28.2": true,
+  "msgpackr-extract@3.0.7": true
+},
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "dev:infra": "docker compose up -d postgres redis",
