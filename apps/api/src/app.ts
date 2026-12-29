@@ -50,6 +50,13 @@ app.use((request, _response, next) => {
   }
   next();
 });
+app.use(pinoHttp({
+  level: env.NODE_ENV === "development" ? "info" : "warn",
+  redact: {
+    paths: ["req.url", "req.headers.cookie", "req.headers.authorization", "res.headers.set-cookie"],
+    censor: "[Redacted]"
+  }
+}));
 app.use((request, response, next) => {
   const requestId = request.get("x-request-id") || randomUUID();
   response.setHeader("x-request-id", requestId);
@@ -58,13 +65,6 @@ app.use((request, response, next) => {
 });
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
-app.use(pinoHttp({
-  level: env.NODE_ENV === "development" ? "info" : "warn",
-  redact: {
-    paths: ["req.url", "req.headers.cookie", "req.headers.authorization", "res.headers.set-cookie"],
-    censor: "[Redacted]"
-  }
-}));
 
 app.use("/api/v1/auth", authRateLimit("auth-global", 20, 15 * 60), authRoutes);
 app.use("/api/v1/files", fileRoutes);

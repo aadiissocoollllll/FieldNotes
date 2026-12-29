@@ -74,7 +74,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
   function createOAuthState(provider: string, mode: "login" | "link" = "login"): string {
     return jwt.sign(
       { nonce: randomBytes(24).toString("hex"), provider, mode },
-      env.JWT_SECRET,
+      env.SESSION_SECRET || env.JWT_SECRET,
       { expiresIn: "10m" }
     );
   }
@@ -84,7 +84,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
       throw new HttpError(400, "OAuth state validation failed");
     }
     try {
-      const payload = jwt.verify(state, env.JWT_SECRET) as { nonce?: string; provider?: string; mode?: string };
+      const payload = jwt.verify(state, env.SESSION_SECRET || env.JWT_SECRET) as { nonce?: string; provider?: string; mode?: string };
       if (payload.provider !== provider) {
         throw new HttpError(400, "OAuth state validation failed");
       }
@@ -775,6 +775,20 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
       response.status(204).end();
     })
   );
+
+  routes.get("/providers", (_request, response) => {
+    response.json({
+      google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+      github: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
+      ieee: Boolean(
+        env.IEEE_CLIENT_ID &&
+        env.IEEE_CLIENT_SECRET &&
+        env.IEEE_AUTHORIZATION_URL &&
+        env.IEEE_TOKEN_URL &&
+        env.IEEE_USERINFO_URL
+      )
+    });
+  });
 
   routes.get("/google", (_request, response) => {
     if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new HttpError(503, "Google sign-in is not configured");

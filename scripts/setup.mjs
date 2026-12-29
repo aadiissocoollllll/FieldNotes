@@ -12,3 +12,12 @@ try {
   await writeFile(".env", configured, { mode: 0o600, flag: "wx" });
   console.log("Created a private local .env with fresh signing and encryption keys.");
 }
+
+try {
+  await access("apps/web/.env.local");
+  console.log("A web local environment file already exists; it was left unchanged.");
+} catch {
+  const template = await readFile("apps/web/.env.example", "utf8");
+  await writeFile("apps/web/.env.local", template, { mode: 0o600, flag: "wx" });
+  console.log("Created apps/web/.env.local from the public frontend template.");
+}

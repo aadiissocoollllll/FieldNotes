@@ -4,7 +4,7 @@ import { notifications } from "./config/queue";
 import { closeStorageConnections } from "./services/storage";
 import app from "./app";
 
-const server = app.listen(env.API_PORT, () => {
+const server = app.listen(env.API_PORT, "0.0.0.0", () => {
   console.info(`THANATOS API listening on port ${env.API_PORT}`);
 });
 

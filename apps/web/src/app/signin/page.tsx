@@ -13,10 +13,14 @@ export default function SignInPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [registrationSent, setRegistrationSent] = useState(false);
+  const [providers, setProviders] = useState({ google: false, github: false, ieee: false });
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     setCreateAccount(new URLSearchParams(window.location.search).get("create") === "1");
+    void api<{ google: boolean; github: boolean; ieee: boolean }>("/auth/providers")
+      .then(setProviders)
+      .catch(() => setProviders({ google: false, github: false, ieee: false }));
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -63,11 +67,11 @@ export default function SignInPage() {
           <span className="eyebrow"><span className="eyebrow-line" /> {createAccount ? "MAKE YOURSELF AT HOME" : "GOOD TO HAVE YOU BACK"}</span>
           <h2>{createAccount ? "Start your\nThanatos." : "Welcome\nback."}</h2>
           <p className="auth-lede">{createAccount ? "A little space for the work that moves us forward." : "Pick up where your questions left off."}</p>
-          <a className="button button-outline auth-google" href={apiUrl("/auth/google")}><span className="google-g">G</span> Continue with Google <span>↗</span></a>
-          <div className="auth-provider-actions">
-            <a className="button button-outline" href={apiUrl("/auth/github")}><span aria-hidden="true">GH</span> Continue with GitHub <span>↗</span></a>
-            <a className="button button-outline" href={apiUrl("/auth/ieee")}><span aria-hidden="true">IEEE</span> Continue with IEEE <span>↗</span></a>
-          </div>
+          {providers.google && <a className="button button-outline auth-google" href={apiUrl("/auth/google")}><span className="google-g">G</span> Continue with Google <span>↗</span></a>}
+          {(providers.github || providers.ieee) && <div className="auth-provider-actions">
+            {providers.github && <a className="button button-outline" href={apiUrl("/auth/github")}><span aria-hidden="true">GH</span> Continue with GitHub <span>↗</span></a>}
+            {providers.ieee && <a className="button button-outline" href={apiUrl("/auth/ieee")}><span aria-hidden="true">IEEE</span> Continue with IEEE <span>↗</span></a>}
+          </div>}
           <div className="form-divider"><span /> OR WITH EMAIL <span /></div>
           <form className="auth-form" ref={formRef} onSubmit={submit}>
             {createAccount && <label>Full name<input autoComplete="name" name="name" required minLength={2} maxLength={100} placeholder="How should we address you?" /></label>}

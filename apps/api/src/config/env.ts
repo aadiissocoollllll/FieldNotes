@@ -10,13 +10,13 @@ const environmentSchema = z.object({
   ALLOW_PUBLIC_SIGNUP: z.union([z.literal(""), z.enum(["true", "false"])]).optional(),
   ALLOW_PASSWORD_SIGNUP: z.union([z.literal(""), z.enum(["true", "false"])]).optional(),
   API_PORT: z.coerce.number().int().positive().default(Number(process.env.PORT || 4000)),
-  APP_URL: z.string().url().default("http://localhost:3000"),
-  WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
+  APP_URL: z.union([z.literal(""), z.string().url()]).default(""),
+  WEB_ORIGIN: z.union([z.literal(""), z.string().url()]).default(""),
   DATABASE_URL: z.string().min(1),
   MIGRATION_DATABASE_URL: z.union([z.literal(""), z.string().url()]).optional(),
   DATABASE_DIRECT_URL: z.union([z.literal(""), z.string().url()]).optional(),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(5),
-  REDIS_URL: z.string().url().default("redis://localhost:6379"),
+  REDIS_URL: z.union([z.literal(""), z.string().min(1)]).default(""),
   JWT_SECRET: z.string().default(""),
   SESSION_SECRET: z.string().default(""),
   ENCRYPTION_KEY: z.string().min(1),
@@ -28,9 +28,9 @@ const environmentSchema = z.object({
   GITHUB_REDIRECT_URI: z.string().url().optional().default("http://localhost:4000/api/v1/auth/github/callback"),
   IEEE_CLIENT_ID: z.string().optional().default(""),
   IEEE_CLIENT_SECRET: z.string().optional().default(""),
-  IEEE_AUTHORIZATION_URL: z.string().url().optional().default(""),
-  IEEE_TOKEN_URL: z.string().url().optional().default(""),
-  IEEE_USERINFO_URL: z.string().url().optional().default(""),
+  IEEE_AUTHORIZATION_URL: z.union([z.literal(""), z.string().url()]).optional().default(""),
+  IEEE_TOKEN_URL: z.union([z.literal(""), z.string().url()]).optional().default(""),
+  IEEE_USERINFO_URL: z.union([z.literal(""), z.string().url()]).optional().default(""),
   IEEE_REDIRECT_URI: z.string().url().optional().default("http://localhost:4000/api/v1/auth/ieee/callback"),
   STORAGE_CONNECTION_STRING: z.string().optional().default(""),
   STORAGE_CONTAINER: z.string().default("private-sources"),
@@ -55,6 +55,11 @@ const environmentSchema = z.object({
   MALWARE_SCAN_URL: z.union([z.literal(""), z.string().url()]).default(""),
   MALWARE_SCAN_TOKEN: z.string().default("")
 }).superRefine((value, context) => {
+  if (value.NODE_ENV === "production") {
+    if (!value.APP_URL) context.addIssue({ code: "custom", path: ["APP_URL"], message: "APP_URL is required in production" });
+    if (!value.WEB_ORIGIN) context.addIssue({ code: "custom", path: ["WEB_ORIGIN"], message: "WEB_ORIGIN is required in production" });
+    if (!value.REDIS_URL) context.addIssue({ code: "custom", path: ["REDIS_URL"], message: "REDIS_URL is required in production" });
+  }
   if ((value.SESSION_SECRET || value.JWT_SECRET).length < 32) {
     context.addIssue({ code: "custom", path: ["SESSION_SECRET"], message: "Set SESSION_SECRET or JWT_SECRET to at least 32 characters" });
   }

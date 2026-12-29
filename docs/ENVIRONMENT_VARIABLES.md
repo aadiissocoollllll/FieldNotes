@@ -1,5 +1,41 @@
 # Environment variables
 
+## Authoritative local contract
+
+Run `npm run setup` to create:
+
+- root `.env` for the API and worker
+- `apps/web/.env.local` for browser and server-side Next.js configuration
+
+The root template uses the Compose PostgreSQL database (`thanatos`) and Redis. It contains placeholders only; `npm run setup` replaces signing and encryption placeholders with local random values.
+
+## Required names
+
+| Variable | Consumer | Public or secret | Required environment |
+|---|---|---|---|
+| `NODE_ENV` | API, worker | Public | All |
+| `API_PORT` / `PORT` | API | Public | API |
+| `APP_URL` | API | Public | Production |
+| `WEB_ORIGIN` | API CORS/cookies | Public | All, exact frontend origin |
+| `NEXT_PUBLIC_API_URL` | Browser | Public | Web build; API `/api/v1` origin |
+| `THANATOS_API_INTERNAL_URL` | Next.js server, worker | Public/server-only | Web server and worker |
+| `SITE_URL` / `NEXT_PUBLIC_SITE_URL` | Next.js | Public | Web |
+| `DATABASE_URL` | API | Secret | API |
+| `MIGRATION_DATABASE_URL` | Prisma migration CLI | Secret | Migration process |
+| `REDIS_URL` | API, worker | Secret | API and worker |
+| `JWT_SECRET` | API sessions, OAuth state, worker | Secret | API and worker |
+| `SESSION_SECRET` | API sessions | Secret | API |
+| `ENCRYPTION_KEY` | API | Secret | API |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REDIRECT_URI` | API | Secret credentials, public URI | API only when Google is enabled |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` / `GITHUB_REDIRECT_URI` | API | Secret credentials, public URI | API only when GitHub is enabled |
+| `IEEE_*` | API | Secret credentials, public endpoints/URI | API only when an OIDC provider is registered |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` | API | Secret except port/from | API only for SMTP email |
+| `RESEND_API_KEY` | API | Secret | API only when Resend is used |
+| `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY` / `S3_SECRET_KEY` | API | Secret except endpoint/region/bucket | API storage |
+| `UPLOAD_DIR` | API | Public | Local/self-hosted API |
+
+`FIELDNOTES_API_INTERNAL_URL` is retained only as a worker compatibility alias. `THANATOS_API_INTERNAL_URL` is the authoritative name.
+
 Create secrets outside source control. `.env.example` documents local development defaults.
 
 ## Frontend
