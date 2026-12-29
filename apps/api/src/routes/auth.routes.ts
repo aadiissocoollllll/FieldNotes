@@ -445,9 +445,27 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
         searchIndexing: input.searchIndexing,
         publicAuthorAttribution: input.publicAuthorAttribution
       },
-      select: { id: true, email: true, name: true, username: true, avatarUrl: true, bio: true }
+      select: {
+        id: true, email: true, name: true, username: true, avatarUrl: true, bio: true,
+        passwordHash: true, googleSubject: true, githubSubject: true, ieeeSubject: true
+      }
     });
-    response.json({ user });
+    response.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        username: user.username,
+        avatarUrl: user.avatarUrl,
+        bio: user.bio,
+        linkedAccounts: {
+          google: Boolean(user.googleSubject),
+          github: Boolean(user.githubSubject),
+          ieee: Boolean(user.ieeeSubject),
+          password: Boolean(user.passwordHash)
+        }
+      }
+    });
   }));
 
   routes.get("/sessions", authenticateMiddleware, asyncHandler(async (request, response) => {

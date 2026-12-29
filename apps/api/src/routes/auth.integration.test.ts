@@ -87,7 +87,7 @@ test("password registration, verification, reset, session invalidation, and rate
     assert.equal((await request("/login", "POST", { email, password: credentials.password })).status, 403);
 
     const verify = await request(`/verify-email?token=${encodeURIComponent(sentTokens.verification[0])}`, "GET");
-    assert.equal(verify.status, 200);
+    assert.equal(verify.status, 200, await verify.text());
     assert.equal((await request(`/verify-email?token=${encodeURIComponent(sentTokens.verification[0])}`, "GET")).status, 400);
 
     const login = await request("/login", "POST", { email, password: credentials.password });
@@ -109,7 +109,7 @@ test("password registration, verification, reset, session invalidation, and rate
       username: credentials.username,
       avatarUrl: null,
       bio: "Reporting on public records.",
-      linkedAccounts: { google: false, password: true }
+      linkedAccounts: { google: false, github: false, ieee: false, password: true }
     });
 
     const missingAccountReset = await request("/request-password-reset", "POST", { email: `missing-${randomUUID()}@example.invalid` });
