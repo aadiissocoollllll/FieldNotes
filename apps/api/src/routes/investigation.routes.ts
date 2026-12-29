@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { ArticleStatus, SourceStatus, SourceType } from "../generated/prisma/client";
+import { ArticleStatus, MemberRole, SourceStatus, SourceType } from "../generated/prisma/client";
 import { z } from "zod";
 import { database } from "../config/database";
 import { decrypt, encrypt } from "../config/encryption";
@@ -10,6 +10,160 @@ import { deletePrivateFile } from "../services/storage";
 
 export const investigationRoutes = Router();
 investigationRoutes.use(authenticate);
+
+investigationRoutes.get("/:id/members", asyncHandler(async (request, response) => {
+  await requireInvestigationAccess(request.userId!, request.params.id);
+  const members = await database.investigationMember.findMany({
+    where: { investigationId: request.params.id },
+    include: { user: { select: { id: true, name: true, username: true, email: true } } },
+    orderBy: { createdAt: "asc" }
+  });
+  response.json({
+    members: members.map(({ user, role, createdAt }) => ({ ...user, role, createdAt }))
+  });
+}));
+
+investigationRoutes.post("/:id/members", asyncHandler(async (request, response) => {
+  const investigation = await database.investigation.findUnique({
+    where: { id: request.params.id },
+    select: { id: true, ownerId: true }
+  });
+  if (!investigation || investigation.ownerId !== request.userId) {
+    throw new HttpError(404, "Investigation not found");
+  }
+  const input = z.object({
+    email: z.string().email().max(254).transform((value) => value.toLowerCase()),
+    role: z.enum(["OWNER", "EDITOR", "CONTRIBUTOR", "READER"]).default("CONTRIBUTOR")
+  }).parse(request.body);
+  if (input.role === "OWNER") throw new HttpError(400, "Investigation ownership cannot be assigned through membership");
+  const user = await database.user.findUnique({
+    where: { email: input.email },
+    select: { id: true, name: true, username: true, email: true, deletedAt: true }
+  });
+  if (!user || user.deletedAt) throw new HttpError(404, "No active FIELDNOTES account was found");
+  try {
+    await database.investigationMember.create({
+      data: { investigationId: investigation.id, userId: user.id, role: input.role as MemberRole }
+    });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+      throw new HttpError(409, "That account is already a member");
+    }
+    throw error;
+  }
+  await database.investigationActivity.create({
+    data: { investigationId: investigation.id, actorId: request.userId!, action: "MEMBER_ADDED", detail: user.email }
+  });
+  response.status(201).json({ member: { ...user, role: input.role, createdAt: new Date() } });
+}));
+
+investigationRoutes.patch("/:id/members/:memberId", asyncHandler(async (request, response) => {
+  const investigation = await database.investigation.findUnique({
+    where: { id: request.params.id },
+    select: { id: true, ownerId: true }
+  });
+  if (!investigation || investigation.ownerId !== request.userId) throw new HttpError(404, "Investigation not found");
+  const input = z.object({ role: z.enum(["EDITOR", "CONTRIBUTOR", "READER"]) }).parse(request.body);
+  const updated = await database.investigationMember.updateMany({
+    where: { investigationId: investigation.id, userId: request.params.memberId, role: { not: MemberRole.OWNER } },
+    data: { role: input.role as MemberRole }
+  });
+  if (!updated.count) throw new HttpError(404, "Member not found");
+  await database.investigationActivity.create({
+    data: { investigationId: investigation.id, actorId: request.userId!, action: "MEMBER_ROLE_CHANGED", detail: input.role }
+  });
+  response.status(204).end();
+}));
+
+investigationRoutes.delete("/:id/members/:memberId", asyncHandler(async (request, response) => {
+  const investigation = await database.investigation.findUnique({
+    where: { id: request.params.id },
+    select: { id: true, ownerId: true }
+  });
+  if (!investigation || investigation.ownerId !== request.userId) throw new HttpError(404, "Investigation not found");
+  if (request.params.memberId === request.userId) throw new HttpError(400, "Transfer or archive the investigation before removing the owner");
+  const removed = await database.investigationMember.deleteMany({
+    where: { investigationId: investigation.id, userId: request.params.memberId, role: { not: MemberRole.OWNER } }
+  });
+  if (!removed.count) throw new HttpError(404, "Member not found");
+  await database.investigationActivity.create({
+    data: { investigationId: investigation.id, actorId: request.userId!, action: "MEMBER_REMOVED", detail: request.params.memberId }
+  });
+  response.status(204).end();
+}));
+
+investigationRoutes.get("/:id/activity", asyncHandler(async (request, response) => {
+  await requireInvestigationAccess(request.userId!, request.params.id);
+  const activities = await database.investigationActivity.findMany({
+    where: { investigationId: request.params.id },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    include: { actor: { select: { id: true, name: true, username: true } } }
+  });
+  response.json({ activities });
+}));
+
+investigationRoutes.get("/sources", asyncHandler(async (request, response) => {
+  const sources = await database.source.findMany({
+    where: {
+      investigations: {
+        some: { investigation: { members: { some: { userId: request.userId } } } }
+      }
+    },
+    orderBy: { updatedAt: "desc" },
+    include: {
+      investigations: { include: { investigation: { select: { id: true, titleCipher: true } } } },
+      files: { select: { id: true, originalNameCipher: true, mimeType: true, sizeBytes: true, createdAt: true, scanState: true, scanDetail: true } }
+    }
+  });
+  response.json({
+    sources: sources.map(({ titleCipher, originalUrlCipher, publisherCipher, authorNameCipher, descriptionCipher, investigations, files, ...source }) => ({
+      ...source,
+      title: decrypt(titleCipher),
+      originalUrl: decrypt(originalUrlCipher) || null,
+      publisher: decrypt(publisherCipher) || null,
+      authorName: decrypt(authorNameCipher) || null,
+      description: decrypt(descriptionCipher),
+      investigations: investigations.map(({ investigation }) => ({ id: investigation.id, title: decrypt(investigation.titleCipher) })),
+      files: files.map(({ originalNameCipher, ...file }) => ({ ...file, originalName: decrypt(originalNameCipher) }))
+    }))
+  });
+}));
+
+investigationRoutes.get("/notes", asyncHandler(async (request, response) => {
+  const notes = await database.researchNote.findMany({
+    where: { investigation: { members: { some: { userId: request.userId } } } },
+    orderBy: { updatedAt: "desc" },
+    include: { investigation: { select: { id: true, titleCipher: true } }, author: { select: { id: true, name: true } } }
+  });
+  response.json({
+    notes: notes.map(({ titleCipher, contentCipher, investigation, e2eCiphertext, e2eNonce, e2eAlgorithm, ...note }) => ({
+      ...note,
+      title: decrypt(titleCipher),
+      content: e2eCiphertext ? "" : decrypt(contentCipher),
+      e2eCiphertext,
+      e2eNonce,
+      e2eAlgorithm,
+      investigation: { id: investigation.id, title: decrypt(investigation.titleCipher) }
+    }))
+  });
+}));
+
+investigationRoutes.get("/timeline", asyncHandler(async (request, response) => {
+  const entries = await database.timelineEntry.findMany({
+    where: { investigation: { members: { some: { userId: request.userId } } } },
+    orderBy: { occurredAt: "desc" },
+    include: { investigation: { select: { id: true, titleCipher: true } }, author: { select: { id: true, name: true } } }
+  });
+  response.json({
+    entries: entries.map(({ titleCipher, descriptionCipher, investigation, ...entry }) => ({
+      ...entry,
+      title: decrypt(titleCipher),
+      description: decrypt(descriptionCipher),
+      investigation: { id: investigation.id, title: decrypt(investigation.titleCipher) }
+    }))
+  });
+}));
 
 investigationRoutes.get("/", asyncHandler(async (request, response) => {
   const investigations = await database.investigation.findMany({
@@ -54,11 +208,13 @@ investigationRoutes.get("/:id", asyncHandler(async (request, response) => {
     include: {
       _count: { select: { sourceLinks: true, notes: true, articles: true } },
       sourceLinks: {
-        include: { source: { include: { files: { select: { id: true, originalNameCipher: true, mimeType: true, sizeBytes: true } } } } },
+        include: { source: { include: { files: { select: { id: true, originalNameCipher: true, mimeType: true, sizeBytes: true, scanState: true, scanDetail: true } } } } },
         orderBy: { addedAt: "desc" }
       },
       notes: { orderBy: { updatedAt: "desc" } },
       timeline: { orderBy: { occurredAt: "desc" } },
+      activities: { orderBy: { createdAt: "desc" }, take: 50, include: { actor: { select: { id: true, name: true, username: true } } } },
+      members: { include: { user: { select: { id: true, name: true, username: true, email: true } } }, orderBy: { createdAt: "asc" } },
       articles: { select: { id: true, title: true, status: true, updatedAt: true }, orderBy: { updatedAt: "desc" } }
     }
   });
@@ -92,10 +248,13 @@ investigationRoutes.get("/:id", asyncHandler(async (request, response) => {
       descriptionCipher: undefined,
       files: source.files.map(({ originalNameCipher, ...file }) => ({ ...file, originalName: decrypt(originalNameCipher) }))
     })),
-    notes: storedNotes.map(({ titleCipher, contentCipher, ...note }) => ({
+    notes: storedNotes.map(({ titleCipher, contentCipher, e2eCiphertext, e2eNonce, e2eAlgorithm, ...note }) => ({
       ...note,
       title: decrypt(titleCipher),
-      content: decrypt(contentCipher)
+      content: e2eCiphertext ? "" : decrypt(contentCipher),
+      e2eCiphertext,
+      e2eNonce,
+      e2eAlgorithm
     }))
   });
 }));
@@ -189,6 +348,9 @@ investigationRoutes.post("/:id/sources", asyncHandler(async (request, response) 
       investigations: { create: { investigationId: request.params.id } }
     }
   });
+  await database.investigationActivity.create({
+    data: { investigationId: request.params.id, actorId: request.userId!, action: "SOURCE_ADDED", detail: title }
+  });
   response.status(201).json({
     source: {
       id: source.id, title, type: source.type, status: source.status,
@@ -202,12 +364,40 @@ investigationRoutes.post("/:id/notes", asyncHandler(async (request, response) =>
   await requireInvestigationAccess(request.userId!, request.params.id);
   const input = z.object({
     title: z.string().trim().min(1).max(180),
-    content: z.string().min(1).max(50_000)
+    content: z.string().max(50_000).optional(),
+    e2eCiphertext: z.string().max(200_000).optional(),
+    e2eNonce: z.string().max(128).optional(),
+    e2eAlgorithm: z.literal("AES-GCM").optional()
   }).parse(request.body);
+  if (!input.content && !input.e2eCiphertext) throw new HttpError(400, "Provide note content");
+  if (input.e2eCiphertext && (!input.e2eNonce || input.e2eAlgorithm !== "AES-GCM")) {
+    throw new HttpError(400, "Encrypted note metadata is incomplete");
+  }
   const note = await database.researchNote.create({
-    data: { investigationId: request.params.id, authorId: request.userId!, titleCipher: encrypt(input.title), contentCipher: encrypt(input.content) }
+    data: {
+      investigationId: request.params.id,
+      authorId: request.userId!,
+      titleCipher: encrypt(input.title),
+      contentCipher: encrypt(input.content || ""),
+      e2eCiphertext: input.e2eCiphertext || "",
+      e2eNonce: input.e2eNonce || "",
+      e2eAlgorithm: input.e2eAlgorithm || ""
+    }
   });
-  response.status(201).json({ note: { id: note.id, title: input.title, content: input.content, updatedAt: note.updatedAt } });
+  await database.investigationActivity.create({
+    data: { investigationId: request.params.id, actorId: request.userId!, action: "NOTE_ADDED", detail: input.title }
+  });
+  response.status(201).json({
+    note: {
+      id: note.id,
+      title: input.title,
+      content: input.e2eCiphertext ? "" : input.content,
+      e2eCiphertext: note.e2eCiphertext,
+      e2eNonce: note.e2eNonce,
+      e2eAlgorithm: note.e2eAlgorithm,
+      updatedAt: note.updatedAt
+    }
+  });
 }));
 
 investigationRoutes.patch("/:id/notes/:noteId", asyncHandler(async (request, response) => {
@@ -219,20 +409,32 @@ investigationRoutes.patch("/:id/notes/:noteId", asyncHandler(async (request, res
   if (!note) throw new HttpError(404, "Research note not found");
   const input = z.object({
     title: z.string().trim().min(1).max(180).optional(),
-    content: z.string().min(1).max(50_000).optional()
-  }).refine((value) => value.title !== undefined || value.content !== undefined, "Provide a title or note body").parse(request.body);
+    content: z.string().min(1).max(50_000).optional(),
+    e2eCiphertext: z.string().max(200_000).optional(),
+    e2eNonce: z.string().max(128).optional(),
+    e2eAlgorithm: z.literal("AES-GCM").optional()
+  }).refine((value) => value.title !== undefined || value.content !== undefined || value.e2eCiphertext !== undefined, "Provide a title or note body").parse(request.body);
+  if (input.e2eCiphertext && (!input.e2eNonce || input.e2eAlgorithm !== "AES-GCM")) {
+    throw new HttpError(400, "Encrypted note metadata is incomplete");
+  }
   const updated = await database.researchNote.update({
     where: { id: note.id },
     data: {
       titleCipher: input.title === undefined ? undefined : encrypt(input.title),
-      contentCipher: input.content === undefined ? undefined : encrypt(input.content)
+      contentCipher: input.e2eCiphertext ? "" : (input.content === undefined ? undefined : encrypt(input.content)),
+      e2eCiphertext: input.e2eCiphertext,
+      e2eNonce: input.e2eNonce,
+      e2eAlgorithm: input.e2eAlgorithm
     }
   });
   response.json({
     note: {
       id: updated.id,
       title: decrypt(updated.titleCipher),
-      content: decrypt(updated.contentCipher),
+      content: updated.e2eCiphertext ? "" : decrypt(updated.contentCipher),
+      e2eCiphertext: updated.e2eCiphertext,
+      e2eNonce: updated.e2eNonce,
+      e2eAlgorithm: updated.e2eAlgorithm,
       updatedAt: updated.updatedAt
     }
   });
@@ -264,6 +466,9 @@ investigationRoutes.post("/:id/timeline", asyncHandler(async (request, response)
       investigationId: request.params.id,
       authorId: request.userId!
     }
+  });
+  await database.investigationActivity.create({
+    data: { investigationId: request.params.id, actorId: request.userId!, action: "TIMELINE_EVENT_ADDED", detail: input.title }
   });
   response.status(201).json({
     entry: {

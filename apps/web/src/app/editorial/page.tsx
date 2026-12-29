@@ -1,17 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { WorkspaceSidebar } from "@/components/workspace-sidebar";
 
 type Submission = {
   id: string;
   status: string;
   message: string;
   submittedAt: string;
-  publication: { name: string };
+  publication: { id: string; name: string };
   article: { id: string; title: string; subtitle: string; excerpt: string; body: string; author: { name: string } };
   comments: { id: string; content: string; createdAt: string; author: { name: string } }[];
 };
@@ -55,6 +55,24 @@ export default function EditorialPage() {
     }
   }
 
+  async function assignReviewer(id: string) {
+    const reviewerEmail = window.prompt("Reviewer account email");
+    if (!reviewerEmail?.trim()) return;
+    setBusyId(id);
+    setError("");
+    try {
+      await api(`/editorial/submissions/${id}/assign`, {
+        method: "POST",
+        body: JSON.stringify({ reviewerEmail: reviewerEmail.trim() })
+      });
+      await load();
+    } catch (problem) {
+      setError(problem instanceof ApiError ? problem.message : "The reviewer could not be assigned.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
   async function publish(id: string, articleId: string) {
     setBusyId(id);
     setError("");
@@ -71,7 +89,7 @@ export default function EditorialPage() {
   if (authLoading || loading) return <div className="page-loading"><span className="loading-dot" /> Opening editorial desk…</div>;
   return (
     <div className="workspace-page">
-      <aside className="workspace-sidebar"><Link href="/" className="workspace-logo"><span>F</span> FIELDNOTES</Link><div className="workspace-label">EDITORIAL</div><nav className="workspace-nav"><Link href="/studio"><span>◫</span> Research studio</Link><Link className="workspace-nav-active" href="/editorial"><span>☷</span> Submissions <small>{submissions.filter((item) => !["PUBLISHED", "REJECTED"].includes(item.status)).length}</small></Link></nav><div className="sidebar-security"><span>◇</span><b>Editorial boundaries</b><p>Submissions share only the article. Private investigations, notes, and unselected sources stay with the journalist.</p></div><Link className="sidebar-create-link" href="/studio">← Back to studio</Link></aside>
+      <WorkspaceSidebar active="editorial" editorial />
       <main className="workspace-main">
         <div className="workspace-topline"><span>EDITORIAL DESK <b>/</b> SUBMISSIONS</span><span>PUBLICATION REVIEW <i /></span></div>
         <section className="workspace-welcome editorial-welcome"><div><span className="eyebrow"><span className="eyebrow-line" /> THE EDITORIAL DESK</span><h1>Good work gets<br /><em>good attention.</em></h1><p>Review submitted stories, leave clear notes, and publish only when the record is ready.</p></div></section>
@@ -82,7 +100,7 @@ export default function EditorialPage() {
             <div className="submission-list">{submissions.map((submission) => <article className="submission-card" key={submission.id}>
               <div className="submission-top"><span className={`status-pill status-${submission.status.toLowerCase()}`}>{submission.status.replaceAll("_", " ")}</span><span>{submission.publication.name}</span><small>Submitted {new Date(submission.submittedAt).toLocaleDateString()}</small></div>
               <div className="submission-body"><div><h3>{submission.article.title}</h3>{submission.article.subtitle && <p className="story-subtitle">{submission.article.subtitle}</p>}<p>{submission.article.excerpt || submission.message || "No summary provided."}</p><span className="submission-author">BY {submission.article.author.name.toUpperCase()}</span><details className="submission-preview"><summary>Read submitted story</summary><div>{submission.article.body.split(/\n{2,}/).filter(Boolean).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div></details></div><div className="submission-actions">
-                {["SUBMITTED", "IN_REVIEW"].includes(submission.status) && <><button disabled={busyId === submission.id} onClick={() => void setStatus(submission.id, "IN_REVIEW")}>{busyId === submission.id ? "Saving…" : "Mark in review"}</button><button disabled={busyId === submission.id} onClick={() => {
+                {["SUBMITTED", "IN_REVIEW"].includes(submission.status) && <><button disabled={busyId === submission.id} onClick={() => void assignReviewer(submission.id)}>{busyId === submission.id ? "Saving…" : "Assign reviewer"}</button><button disabled={busyId === submission.id} onClick={() => void setStatus(submission.id, "IN_REVIEW")}>{busyId === submission.id ? "Saving…" : "Mark in review"}</button><button disabled={busyId === submission.id} onClick={() => {
                   const comment = window.prompt("What should the journalist revise?");
                   if (comment?.trim()) void setStatus(submission.id, "REVISION_REQUESTED", comment.trim());
                 }}>Request revisions</button><button className="approve-button" disabled={busyId === submission.id} onClick={() => void setStatus(submission.id, "APPROVED", "Approved for publication.")}>Approve story ↗</button></>}

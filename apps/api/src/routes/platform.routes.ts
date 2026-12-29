@@ -10,8 +10,52 @@ import { requireInvestigationAccess, requirePublicationRole } from "../services/
 import { buildPublicArticleWhere } from "../services/discovery";
 import { slugify } from "../services/slug";
 import { editorialSections } from "../services/taxonomy";
+import { sanitizeArticleBody } from "../services/sanitize";
+import { env } from "../config/env";
+import { sendEditorialEmail } from "../services/auth-email";
 
 export const platformRoutes = Router();
+
+platformRoutes.post("/internal/scheduled/:id/publish", asyncHandler(async (request, response) => {
+  const secret = request.get("x-fieldnotes-job-secret");
+  if (!secret || secret !== env.JWT_SECRET) throw new HttpError(403, "Invalid job secret");
+  const article = await database.article.findFirst({
+    where: { id: request.params.id },
+    select: { id: true, title: true, subtitle: true, excerpt: true, bodyCipher: true, authorId: true, publicationId: true, scheduledAt: true, status: true }
+  });
+  if (!article) throw new HttpError(404, "Scheduled article not found");
+  if (article.status === ArticleStatus.PUBLISHED) {
+    response.status(200).json({ published: true, alreadyPublished: true });
+    return;
+  }
+  if (article.status !== ArticleStatus.SCHEDULED) {
+    throw new HttpError(409, "Article is not in scheduled state");
+  }
+  if (!article.scheduledAt || article.scheduledAt.getTime() > Date.now()) {
+    throw new HttpError(409, "Scheduled publication time has not arrived");
+  }
+  await database.$transaction(async (tx) => {
+    await tx.article.update({
+      where: { id: article.id },
+      data: { status: ArticleStatus.PUBLISHED, publishedAt: new Date(), scheduledAt: null }
+    });
+    await tx.submission.updateMany({
+      where: { articleId: article.id, status: SubmissionStatus.APPROVED },
+      data: { status: SubmissionStatus.PUBLISHED }
+    });
+    await tx.articleVersion.create({
+      data: {
+        articleId: article.id,
+        authorId: article.authorId,
+        title: article.title,
+        subtitle: article.subtitle,
+        excerpt: article.excerpt,
+        bodyCipher: article.bodyCipher
+      }
+    });
+  });
+  response.status(200).json({ published: true });
+}));
 
 platformRoutes.get("/public/articles", asyncHandler(async (request, response) => {
   const input = z.object({
@@ -113,6 +157,108 @@ platformRoutes.get("/public/topics/:slug", asyncHandler(async (request, response
   response.json({ topic });
 }));
 
+platformRoutes.get("/public/search", asyncHandler(async (request, response) => {
+  const input = z.object({
+    q: z.string().trim().min(1).max(100),
+    type: z.enum(["all", "articles", "topics", "publications", "authors"]).default("all"),
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(12)
+  }).parse(request.query);
+
+  const articleWhere = {
+    status: ArticleStatus.PUBLISHED,
+    publicationId: { not: null },
+    OR: [
+      { title: { contains: input.q, mode: "insensitive" as const } },
+      { subtitle: { contains: input.q, mode: "insensitive" as const } },
+      { excerpt: { contains: input.q, mode: "insensitive" as const } },
+      { topics: { some: { topic: { name: { contains: input.q, mode: "insensitive" as const } } } } }
+    ]
+  };
+
+  if (input.type === "articles") {
+    const [articles, total] = await Promise.all([
+      database.article.findMany({
+        where: articleWhere,
+        orderBy: { publishedAt: "desc" },
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize,
+        select: {
+          id: true, title: true, slug: true, subtitle: true, excerpt: true, publishedAt: true, section: true, format: true,
+          author: { select: { name: true, username: true, avatarUrl: true } },
+          publication: { select: { name: true, slug: true } },
+          topics: { select: { topic: { select: { name: true, slug: true } } } }
+        }
+      }),
+      database.article.count({ where: articleWhere })
+    ]);
+    response.json({ articles, topics: [], publications: [], authors: [], pagination: { page: input.page, pageSize: input.pageSize, total, totalPages: Math.ceil(total / input.pageSize) } });
+    return;
+  }
+
+  const [articles, topics, publications, authors] = await Promise.all([
+    input.type === "all"
+      ? database.article.findMany({
+          where: articleWhere,
+          orderBy: { publishedAt: "desc" },
+          take: 8,
+          select: {
+            id: true, title: true, slug: true, subtitle: true, excerpt: true, publishedAt: true, section: true, format: true,
+            author: { select: { name: true, username: true, avatarUrl: true } },
+            publication: { select: { name: true, slug: true } },
+            topics: { select: { topic: { select: { name: true, slug: true } } } }
+          }
+        })
+      : [],
+    input.type === "all" || input.type === "topics"
+      ? database.topic.findMany({
+          where: { name: { contains: input.q, mode: "insensitive" }, articles: { some: { article: { status: ArticleStatus.PUBLISHED, publicationId: { not: null } } } } },
+          take: 8,
+          orderBy: { name: "asc" },
+          select: { name: true, slug: true }
+        })
+      : [],
+    input.type === "all" || input.type === "publications"
+      ? database.publication.findMany({
+          where: {
+            OR: [
+              { name: { contains: input.q, mode: "insensitive" } },
+              { description: { contains: input.q, mode: "insensitive" } }
+            ],
+            articles: { some: { status: ArticleStatus.PUBLISHED } }
+          },
+          take: 8,
+          orderBy: { name: "asc" },
+          select: { name: true, slug: true, description: true }
+        })
+      : [],
+    input.type === "all" || input.type === "authors"
+      ? database.user.findMany({
+          where: {
+            deletedAt: null,
+            OR: [
+              { name: { contains: input.q, mode: "insensitive" } },
+              { username: { contains: input.q, mode: "insensitive" } }
+            ],
+            articles: { some: { status: ArticleStatus.PUBLISHED } }
+          },
+          take: 8,
+          orderBy: { name: "asc" },
+          select: { name: true, username: true, avatarUrl: true, bio: true }
+        })
+      : []
+  ]);
+
+  const total = articles.length + topics.length + publications.length + authors.length;
+  response.json({
+    articles,
+    topics,
+    publications,
+    authors,
+    pagination: { page: input.page, pageSize: input.pageSize, total, totalPages: Math.max(1, Math.ceil(total / input.pageSize)) }
+  });
+}));
+
 platformRoutes.get("/public/publications", asyncHandler(async (request, response) => {
   const input = z.object({
     page: z.coerce.number().int().min(1).max(10_000).default(1),
@@ -150,6 +296,7 @@ platformRoutes.get("/public/articles/:publicationSlug/:articleSlug", asyncHandle
       publication: { slug: request.params.publicationSlug }
     },
     select: {
+      id: true,
       title: true,
       slug: true,
       subtitle: true,
@@ -174,7 +321,7 @@ platformRoutes.get("/public/articles/:publicationSlug/:articleSlug", asyncHandle
   response.json({
     article: {
       ...publicArticle,
-      body: decrypt(bodyCipher),
+      body: sanitizeArticleBody(decrypt(bodyCipher)),
       references,
       topics: topics.map(({ topic }) => topic)
     }
@@ -192,6 +339,203 @@ platformRoutes.get("/public/authors/:username", asyncHandler(async (request, res
 }));
 
 platformRoutes.use(authenticate);
+
+platformRoutes.get("/private/search", asyncHandler(async (request, response) => {
+  const input = z.object({ q: z.string().trim().min(1).max(100) }).parse(request.query);
+  const investigations = await database.investigation.findMany({
+    where: {
+      members: { some: { userId: request.userId } }
+    },
+    take: 20,
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, titleCipher: true, descriptionCipher: true, updatedAt: true }
+  });
+  const matchingInvestigations = investigations
+    .map((item) => ({
+      id: item.id,
+      title: decrypt(item.titleCipher),
+      description: decrypt(item.descriptionCipher),
+      updatedAt: item.updatedAt
+    }))
+    .filter((item) => `${item.title} ${item.description}`.toLowerCase().includes(input.q.toLowerCase()))
+    .slice(0, 10);
+
+  const sources = await database.source.findMany({
+    where: {
+      investigations: { some: { investigation: { members: { some: { userId: request.userId } } } } }
+    },
+    take: 100,
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, titleCipher: true, descriptionCipher: true, updatedAt: true }
+  });
+  const matchingSources = sources
+    .map((item) => ({
+      id: item.id,
+      title: decrypt(item.titleCipher),
+      description: decrypt(item.descriptionCipher),
+      updatedAt: item.updatedAt
+    }))
+    .filter((item) => `${item.title} ${item.description}`.toLowerCase().includes(input.q.toLowerCase()))
+    .slice(0, 10);
+
+  const articles = await database.article.findMany({
+    where: { authorId: request.userId },
+    take: 20,
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, title: true, subtitle: true, excerpt: true, status: true, updatedAt: true }
+  });
+  const matchingArticles = articles
+    .filter((item) => `${item.title} ${item.subtitle} ${item.excerpt}`.toLowerCase().includes(input.q.toLowerCase()))
+    .slice(0, 10);
+
+  response.json({
+    investigations: matchingInvestigations,
+    sources: matchingSources,
+    articles: matchingArticles
+  });
+}));
+
+platformRoutes.get("/reader/bookmarks", asyncHandler(async (request, response) => {
+  const bookmarks = await database.articleBookmark.findMany({
+    where: { userId: request.userId },
+    orderBy: { createdAt: "desc" },
+    include: {
+      article: {
+        select: {
+          id: true, title: true, slug: true, subtitle: true, excerpt: true, publishedAt: true,
+          author: { select: { name: true, username: true } },
+          publication: { select: { name: true, slug: true } }
+        }
+      }
+    }
+  });
+  response.json({ bookmarks: bookmarks.map(({ article, createdAt }) => ({ ...article, bookmarkedAt: createdAt })) });
+}));
+
+platformRoutes.post("/articles/:id/bookmark", asyncHandler(async (request, response) => {
+  const article = await database.article.findFirst({
+    where: { id: request.params.id, status: ArticleStatus.PUBLISHED, publicationId: { not: null } },
+    select: { id: true }
+  });
+  if (!article) throw new HttpError(404, "Article not found");
+  await database.articleBookmark.upsert({
+    where: { userId_articleId: { userId: request.userId!, articleId: article.id } },
+    update: {},
+    create: { userId: request.userId!, articleId: article.id }
+  });
+  response.status(201).json({ bookmarked: true });
+}));
+
+platformRoutes.delete("/articles/:id/bookmark", asyncHandler(async (request, response) => {
+  await database.articleBookmark.deleteMany({ where: { userId: request.userId, articleId: request.params.id } });
+  response.status(204).end();
+}));
+
+platformRoutes.post("/publications/:id/follow", asyncHandler(async (request, response) => {
+  const publication = await database.publication.findFirst({
+    where: { OR: [{ id: request.params.id }, { slug: request.params.id }] },
+    select: { id: true }
+  });
+  if (!publication) throw new HttpError(404, "Publication not found");
+  await database.publicationFollow.upsert({
+    where: { userId_publicationId: { userId: request.userId!, publicationId: publication.id } },
+    update: {},
+    create: { userId: request.userId!, publicationId: publication.id }
+  });
+  response.status(201).json({ following: true });
+}));
+
+platformRoutes.delete("/publications/:id/follow", asyncHandler(async (request, response) => {
+  const publication = await database.publication.findFirst({
+    where: { OR: [{ id: request.params.id }, { slug: request.params.id }] },
+    select: { id: true }
+  });
+  if (publication) await database.publicationFollow.deleteMany({ where: { userId: request.userId, publicationId: publication.id } });
+  response.status(204).end();
+}));
+
+platformRoutes.post("/authors/:username/follow", asyncHandler(async (request, response) => {
+  const author = await database.user.findFirst({ where: { username: request.params.username, deletedAt: null }, select: { id: true } });
+  if (!author) throw new HttpError(404, "Author not found");
+  if (author.id === request.userId) throw new HttpError(400, "You cannot follow yourself");
+  await database.authorFollow.upsert({
+    where: { followerId_authorId: { followerId: request.userId!, authorId: author.id } },
+    update: {},
+    create: { followerId: request.userId!, authorId: author.id }
+  });
+  response.status(201).json({ following: true });
+}));
+
+platformRoutes.delete("/authors/:username/follow", asyncHandler(async (request, response) => {
+  const author = await database.user.findUnique({ where: { username: request.params.username }, select: { id: true } });
+  if (author) await database.authorFollow.deleteMany({ where: { followerId: request.userId, authorId: author.id } });
+  response.status(204).end();
+}));
+
+platformRoutes.post("/topics/:slug/follow", asyncHandler(async (request, response) => {
+  const topic = await database.topic.findUnique({ where: { slug: request.params.slug }, select: { id: true } });
+  if (!topic) throw new HttpError(404, "Topic not found");
+  await database.topicFollow.upsert({
+    where: { userId_topicId: { userId: request.userId!, topicId: topic.id } },
+    update: {},
+    create: { userId: request.userId!, topicId: topic.id }
+  });
+  response.status(201).json({ following: true });
+}));
+
+platformRoutes.delete("/topics/:slug/follow", asyncHandler(async (request, response) => {
+  const topic = await database.topic.findUnique({ where: { slug: request.params.slug }, select: { id: true } });
+  if (topic) await database.topicFollow.deleteMany({ where: { userId: request.userId, topicId: topic.id } });
+  response.status(204).end();
+}));
+
+platformRoutes.get("/reader/follows", asyncHandler(async (request, response) => {
+  const [authors, publications, topics] = await Promise.all([
+    database.authorFollow.findMany({
+      where: { followerId: request.userId },
+      include: { author: { select: { name: true, username: true, avatarUrl: true } } },
+      orderBy: { createdAt: "desc" }
+    }),
+    database.publicationFollow.findMany({
+      where: { userId: request.userId },
+      include: { publication: { select: { id: true, name: true, slug: true, description: true } } },
+      orderBy: { createdAt: "desc" }
+    }),
+    database.topicFollow.findMany({
+      where: { userId: request.userId },
+      include: { topic: { select: { id: true, name: true, slug: true } } },
+      orderBy: { createdAt: "desc" }
+    })
+  ]);
+  response.json({
+    authors: authors.map(({ author }) => author),
+    publications: publications.map(({ publication }) => publication),
+    topics: topics.map(({ topic }) => topic)
+  });
+}));
+
+platformRoutes.get("/notifications", asyncHandler(async (request, response) => {
+  const notificationsList = await database.notification.findMany({
+    where: { userId: request.userId },
+    orderBy: { createdAt: "desc" },
+    take: 50
+  });
+  const unreadCount = await database.notification.count({ where: { userId: request.userId, readAt: null } });
+  response.json({ notifications: notificationsList, unreadCount });
+}));
+
+platformRoutes.post("/notifications/read", asyncHandler(async (request, response) => {
+  const input = z.object({ ids: z.array(z.string().uuid()).max(50).optional() }).parse(request.body);
+  await database.notification.updateMany({
+    where: {
+      userId: request.userId,
+      readAt: null,
+      ...(input.ids ? { id: { in: input.ids } } : {})
+    },
+    data: { readAt: new Date() }
+  });
+  response.status(204).end();
+}));
 
 platformRoutes.get("/dashboard", asyncHandler(async (request, response) => {
   const userId = request.userId!;
@@ -376,14 +720,14 @@ platformRoutes.get("/articles", asyncHandler(async (request, response) => {
     where: { authorId: request.userId, status: { not: ArticleStatus.ARCHIVED } },
     orderBy: { updatedAt: "desc" },
     include: {
-      publication: { select: { name: true } },
+      publication: { select: { id: true, name: true } },
       topics: { select: { topic: { select: { name: true, slug: true } } } }
     }
   });
   response.json({
     articles: articles.map(({ bodyCipher, topics, ...article }) => ({
       ...article,
-      body: decrypt(bodyCipher),
+      body: sanitizeArticleBody(decrypt(bodyCipher)),
       topics: topics.map(({ topic }) => topic)
     }))
   });
@@ -441,7 +785,7 @@ platformRoutes.get("/articles/:id", asyncHandler(async (request, response) => {
   response.json({
     article: {
       ...articleFields,
-      body: decrypt(bodyCipher),
+      body: sanitizeArticleBody(decrypt(bodyCipher)),
       topics: topics.map(({ topic }) => topic),
       canManagePublication: publicationMembership?.role === MemberRole.OWNER || publicationMembership?.role === MemberRole.EDITOR,
       references: references.map(({ source, ...reference }) => ({
@@ -483,8 +827,12 @@ platformRoutes.patch("/articles/:id", asyncHandler(async (request, response) => 
     body: z.string().max(100_000).optional(),
     section: z.nativeEnum(EditorialSection).optional(),
     topics: z.array(z.string().trim().min(1).max(60)).max(10).optional(),
-    format: z.nativeEnum(ArticleFormat).optional()
+    format: z.nativeEnum(ArticleFormat).optional(),
+    updatedAt: z.coerce.date().optional()
   }).parse(request.body);
+  if (input.updatedAt && input.updatedAt.getTime() !== article.updatedAt.getTime()) {
+    throw new HttpError(409, "This draft changed elsewhere. Reload the latest version before saving.");
+  }
   const topics = input.topics?.map((name) => ({ name, slug: slugify(name) }));
   if (topics?.some((topic) => !topic.slug)) throw new HttpError(400, "Each topic must contain letters or numbers");
   const uniqueTopics = topics ? [...new Map(topics.map((topic) => [topic.slug, topic])).values()] : undefined;
@@ -492,7 +840,7 @@ platformRoutes.patch("/articles/:id", asyncHandler(async (request, response) => 
     input.title !== undefined && input.title !== article.title ||
     input.subtitle !== undefined && input.subtitle !== article.subtitle ||
     input.excerpt !== undefined && input.excerpt !== article.excerpt ||
-    input.body !== undefined && input.body !== decrypt(article.bodyCipher)
+    input.body !== undefined && input.body !== sanitizeArticleBody(decrypt(article.bodyCipher))
   );
   const updated = await database.$transaction(async (tx) => {
     if (contentChanged && (article.title !== "Untitled investigation" || article.bodyCipher)) {
@@ -529,12 +877,12 @@ platformRoutes.patch("/articles/:id", asyncHandler(async (request, response) => 
         excerpt: input.excerpt,
         section: input.section,
         format: input.format,
-        ...(input.body !== undefined ? { bodyCipher: encrypt(input.body) } : {})
+        ...(input.body !== undefined ? { bodyCipher: encrypt(sanitizeArticleBody(input.body)) } : {})
       },
       include: { topics: { select: { topic: { select: { name: true, slug: true } } } } }
     });
   });
-  response.json({ article: { ...updated, body: decrypt(updated.bodyCipher), topics: updated.topics.map(({ topic }) => topic) } });
+  response.json({ article: { ...updated, body: sanitizeArticleBody(decrypt(updated.bodyCipher)), topics: updated.topics.map(({ topic }) => topic) } });
 }));
 
 platformRoutes.post("/articles/:id/references", asyncHandler(async (request, response) => {
@@ -587,8 +935,51 @@ platformRoutes.post("/articles/:id/submit", asyncHandler(async (request, respons
     await tx.article.update({ where: { id: article.id }, data: { status: ArticleStatus.SUBMITTED } });
     return created;
   });
+  const editors = await database.publicationMember.findMany({
+    where: { publicationId: article.publicationId, role: { in: [MemberRole.OWNER, MemberRole.EDITOR] } },
+    select: { userId: true, user: { select: { email: true } } }
+  });
+  if (editors.length) {
+    await database.notification.createMany({
+      data: editors.map(({ userId }) => ({
+        userId,
+        type: "SUBMISSION_CREATED",
+        title: "A new story was submitted",
+        body: article.title,
+        href: "/editorial"
+      }))
+    });
+    for (const editor of editors) {
+      try {
+        await sendEditorialEmail(
+          editor.user.email,
+          "A new FIELDNOTES story was submitted",
+          `“${article.title}” was submitted for editorial review.`,
+          new URL("/editorial", env.WEB_ORIGIN).toString()
+        );
+      } catch (error) {
+        request.log.error({ errorCode: error instanceof Error ? error.name : "UnknownEmailError" }, "Editorial submission email could not be sent");
+      }
+    }
+  }
   await notifications.add("submission-created", { submissionId: submission.id, publicationId: article.publicationId });
   response.status(201).json({ submission });
+}));
+
+platformRoutes.get("/submissions", asyncHandler(async (request, response) => {
+  const submissions = await database.submission.findMany({
+    where: { submittedById: request.userId },
+    include: {
+      publication: { select: { id: true, name: true, slug: true } },
+      article: { select: { id: true, title: true, subtitle: true, excerpt: true, status: true } },
+      comments: {
+        orderBy: { createdAt: "desc" },
+        include: { author: { select: { name: true } } }
+      }
+    },
+    orderBy: { submittedAt: "desc" }
+  });
+  response.json({ submissions });
 }));
 
 platformRoutes.get("/editorial/submissions", asyncHandler(async (request, response) => {
@@ -638,8 +1029,149 @@ platformRoutes.patch("/editorial/submissions/:id", asyncHandler(async (request, 
     }
     return changed;
   });
+  await database.notification.create({
+    data: {
+      userId: submission.submittedById,
+      type: "SUBMISSION_UPDATED",
+      title: "Editorial review updated",
+      body: status.replaceAll("_", " "),
+      href: `/studio/articles/${submission.articleId}`
+    }
+  });
+  const reviewArticle = await database.article.findUnique({
+    where: { id: submission.articleId },
+    select: { title: true, author: { select: { email: true } } }
+  });
+  if (reviewArticle) {
+    try {
+      await sendEditorialEmail(
+        reviewArticle.author.email,
+        "Your FIELDNOTES submission has an update",
+        `The editorial status changed to ${status.replaceAll("_", " ").toLowerCase()}.`,
+        new URL(`/studio/articles/${submission.articleId}`, env.WEB_ORIGIN).toString()
+      );
+    } catch (error) {
+      request.log.error({ errorCode: error instanceof Error ? error.name : "UnknownEmailError" }, "Editorial decision email could not be sent");
+    }
+  }
   await notifications.add("submission-updated", { submissionId: submission.id, status });
   response.json({ submission: updated });
+}));
+
+platformRoutes.post("/editorial/submissions/:id/assign", asyncHandler(async (request, response) => {
+  const input = z.object({
+    reviewerId: z.string().uuid().optional(),
+    reviewerEmail: z.string().email().max(254).optional()
+  }).refine((value) => value.reviewerId || value.reviewerEmail, "Choose a reviewer").parse(request.body);
+  const submission = await database.submission.findUnique({
+    where: { id: request.params.id },
+    select: { id: true, publicationId: true, articleId: true }
+  });
+  if (!submission) throw new HttpError(404, "Submission not found");
+  await requirePublicationRole(request.userId!, submission.publicationId, [MemberRole.OWNER, MemberRole.EDITOR]);
+  const reviewer = await database.publicationMember.findFirst({
+    where: {
+      publicationId: submission.publicationId,
+      role: { in: [MemberRole.OWNER, MemberRole.EDITOR] },
+      ...(input.reviewerId ? { userId: input.reviewerId } : { user: { email: input.reviewerEmail!.toLowerCase() } })
+    },
+    select: { userId: true, user: { select: { email: true } } }
+  });
+  if (!reviewer) throw new HttpError(400, "Reviewer must be an owner or editor of this publication");
+  await database.submission.update({
+    where: { id: submission.id },
+    data: { assignedEditorId: reviewer.userId, status: SubmissionStatus.IN_REVIEW }
+  });
+  await database.article.update({ where: { id: submission.articleId }, data: { status: ArticleStatus.IN_REVIEW } });
+  await database.notification.create({
+    data: {
+      userId: reviewer.userId,
+      type: "REVIEW_ASSIGNED",
+      title: "A submission was assigned to you",
+      body: "Open the editorial desk to begin review.",
+      href: "/editorial"
+    }
+  });
+  try {
+    await sendEditorialEmail(
+      reviewer.user.email,
+      "A FIELDNOTES review was assigned to you",
+      "A submission has been assigned to you for editorial review.",
+      new URL("/editorial", env.WEB_ORIGIN).toString()
+    );
+  } catch (error) {
+    request.log.error({ errorCode: error instanceof Error ? error.name : "UnknownEmailError" }, "Reviewer assignment email could not be sent");
+  }
+  await notifications.add("submission-assigned", { submissionId: submission.id, reviewerId: reviewer.userId });
+  response.status(204).end();
+}));
+
+platformRoutes.get("/articles/:id/versions", asyncHandler(async (request, response) => {
+  const article = await database.article.findUnique({
+    where: { id: request.params.id },
+    select: { id: true, authorId: true, publicationId: true }
+  });
+  if (!article || article.authorId !== request.userId) throw new HttpError(404, "Article not found");
+  const versions = await database.articleVersion.findMany({
+    where: { articleId: article.id },
+    orderBy: { createdAt: "desc" },
+    include: { author: { select: { name: true } } }
+  });
+  response.json({
+    versions: versions.map(({ bodyCipher, ...version }) => ({
+      ...version,
+      body: sanitizeArticleBody(decrypt(bodyCipher))
+    }))
+  });
+}));
+
+platformRoutes.post("/articles/:id/preview", asyncHandler(async (request, response) => {
+  const article = await database.article.findUnique({
+    where: { id: request.params.id },
+    include: {
+      author: { select: { name: true, username: true, avatarUrl: true } },
+      publication: { select: { name: true, slug: true } },
+      topics: { select: { topic: { select: { name: true, slug: true } } } },
+      references: { select: { publicLabel: true, publicNote: true, publicUrl: true } }
+    }
+  });
+  if (!article || article.authorId !== request.userId) throw new HttpError(404, "Article not found");
+  response.json({
+    article: {
+      id: article.id,
+      title: article.title,
+      subtitle: article.subtitle,
+      excerpt: article.excerpt,
+      body: sanitizeArticleBody(decrypt(article.bodyCipher)),
+      section: article.section,
+      format: article.format,
+      status: article.status,
+      author: article.author,
+      publication: article.publication,
+      topics: article.topics.map(({ topic }) => topic),
+      references: article.references
+    }
+  });
+}));
+
+platformRoutes.post("/articles/:id/schedule", asyncHandler(async (request, response) => {
+  const input = z.object({ scheduledAt: z.coerce.date() }).parse(request.body);
+  if (input.scheduledAt.getTime() <= Date.now()) throw new HttpError(400, "Scheduled time must be in the future");
+  const article = await database.article.findUnique({
+    where: { id: request.params.id },
+    select: { id: true, authorId: true, publicationId: true, status: true }
+  });
+  if (!article || article.authorId !== request.userId) throw new HttpError(404, "Article not found");
+  if (article.status !== ArticleStatus.APPROVED) throw new HttpError(409, "Only approved articles can be scheduled");
+  await requirePublicationRole(request.userId!, article.publicationId!, [MemberRole.OWNER, MemberRole.EDITOR]);
+  await database.article.update({
+    where: { id: article.id },
+    data: { status: ArticleStatus.SCHEDULED, scheduledAt: input.scheduledAt }
+  });
+  await notifications.add("schedule-publish", { articleId: article.id }, {
+    delay: Math.max(input.scheduledAt.getTime() - Date.now(), 0)
+  });
+  response.json({ article: { id: article.id, status: "SCHEDULED", scheduledAt: input.scheduledAt } });
 }));
 
 platformRoutes.post("/articles/:id/publish", asyncHandler(async (request, response) => {
@@ -708,7 +1240,7 @@ platformRoutes.post("/articles/:id/corrections", asyncHandler(async (request, re
           subtitle: article.subtitle, excerpt: article.excerpt, bodyCipher: article.bodyCipher
         }
       });
-      await tx.article.update({ where: { id: article.id }, data: { bodyCipher: encrypt(input.revisedBody) } });
+      await tx.article.update({ where: { id: article.id }, data: { bodyCipher: encrypt(sanitizeArticleBody(input.revisedBody)) } });
     }
     return tx.correction.create({
       data: { category: input.category, description: input.description, articleId: article.id, authorId: request.userId! }

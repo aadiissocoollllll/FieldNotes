@@ -8,6 +8,7 @@ export default function ResetPasswordPage() {
   const [token, setToken] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   useEffect(() => {
     const resetToken = new URLSearchParams(window.location.search).get("token") || "";
@@ -20,6 +21,11 @@ export default function ResetPasswordPage() {
     setBusy(true);
     setMessage("");
     const form = new FormData(event.currentTarget);
+    if (String(form.get("password") || "") !== confirmPassword) {
+      setMessage("Passwords do not match.");
+      setBusy(false);
+      return;
+    }
     try {
       const result = await api<{ message: string }>("/auth/reset-password", {
         method: "POST",
@@ -42,6 +48,7 @@ export default function ResetPasswordPage() {
           <p className="auth-lede">Use at least 12 characters. Reset links expire after 30 minutes and work once.</p>
           <form className="auth-form" onSubmit={submit}>
             <label>New password<input autoComplete="new-password" name="password" type="password" required minLength={12} maxLength={128} placeholder="At least 12 characters" /></label>
+            <label>Confirm password<input autoComplete="new-password" type="password" required minLength={12} maxLength={128} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Repeat the new password" /></label>
             {message && <div className="notice" role="status">{message}</div>}
             <button className="button button-dark auth-submit" type="submit" disabled={busy || !token}>{busy ? "Updating…" : "Update password"} <span>↗</span></button>
           </form>

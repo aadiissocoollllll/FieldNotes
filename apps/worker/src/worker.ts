@@ -16,6 +16,22 @@ const heartbeatKey = "fieldnotes:worker:last-seen";
 const heartbeatConnection = new Redis(redisUrl, { maxRetriesPerRequest: null });
 const worker = new Worker("fieldnotes-notifications", async (job) => {
   logger.info({ jobId: job.id, type: job.name }, "Notification event received");
+  if (job.name === "schedule-publish") {
+    const articleId = String(job.data?.articleId || "");
+    if (!articleId) throw new Error("Scheduled publishing job is missing articleId");
+    const apiUrl = process.env.FIELDNOTES_API_INTERNAL_URL || "http://api:4000/api/v1";
+    const secret = process.env.JWT_SECRET;
+    if (!secret) throw new Error("JWT_SECRET is required for scheduled publishing");
+    const response = await fetch(`${apiUrl.replace(/\/$/, "")}/internal/scheduled/${encodeURIComponent(articleId)}/publish`, {
+      method: "POST",
+      headers: { "x-fieldnotes-job-secret": secret, "content-type": "application/json" },
+      body: "{}"
+    });
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      throw new Error(`Scheduled publishing failed (${response.status}): ${body.slice(0, 500)}`);
+    }
+  }
 }, {
   connection: { url: redisUrl, maxRetriesPerRequest: null },
   concurrency: 5

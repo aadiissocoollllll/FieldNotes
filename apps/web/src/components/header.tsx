@@ -8,11 +8,14 @@ import { useAuth } from "@/lib/auth";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const publicLinks = [
+  { label: "Home", href: "/" },
   { label: "Discover", href: "/discover" },
   { label: "Publications", href: "/publications" },
   { label: "Investigations", href: "/investigations" },
+  { label: "Disciplines", href: "/disciplines" },
   { label: "Topics", href: "/topics" },
-  { label: "Engineering", href: "/sections/engineering" }
+  { label: "Engineering", href: "/sections/engineering" },
+  { label: "About", href: "/about" }
 ];
 
 export function Header() {
@@ -67,16 +70,17 @@ export function Header() {
             const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
             return <Link key={href} className={active ? "active" : ""} href={href} onClick={closeMenu}>{label}</Link>;
           })}
-          <Link className="mobile-search-link" href="/discover" onClick={closeMenu}>Search reporting</Link>
+          <Link className="mobile-search-link" href="/search" onClick={closeMenu}>Search FIELDNOTES</Link>
           {user && <Link className="mobile-studio-link" href="/studio" onClick={closeMenu}>Research studio</Link>}
           {user && <Link className="mobile-studio-link" href="/settings" onClick={closeMenu}>Account settings</Link>}
           {user && <button className="mobile-sign-in mobile-menu-sign-out" onClick={() => { closeMenu(); void handleSignOutAndReturn(); }}>Sign out</button>}
           {!loading && !user && <Link className="mobile-sign-in" href="/signin" onClick={closeMenu}>Sign in</Link>}
         </nav>
         <div className="header-actions">
-          <Link className="search-link" href="/discover" aria-label="Search reporting" title="Search reporting">
+          <Link className="search-link" href="/search" aria-label="Search FIELDNOTES" title="Search FIELDNOTES">
             <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
           </Link>
+          {user && <Link className="header-notification-link" href="/notifications" aria-label="Notifications" title="Notifications">◇</Link>}
           <ThemeToggle />
           {loading ? <span className="loading-dot" aria-label="Loading account" /> : user ? (
             <>

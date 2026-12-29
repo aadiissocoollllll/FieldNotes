@@ -6,6 +6,7 @@ import { env } from "../config/env";
 import { authenticate } from "../middleware/authenticate";
 import { asyncHandler, HttpError } from "../middleware/errors";
 import { deletePrivateFile, readPrivateFile, storePrivateFile } from "../services/storage";
+import { scanPrivateFile } from "../services/malware-scanning";
 
 export const fileRoutes = Router();
 const upload = multer({
@@ -61,6 +62,7 @@ fileRoutes.post("/:sourceId", upload.single("file"), asyncHandler(async (request
   if (!source) throw new HttpError(404, "Source not found");
 
   const storageKey = await storePrivateFile(Buffer.from(encrypt(file.buffer.toString("base64")), "utf8"));
+  const scan = await scanPrivateFile(file.originalname, file.mimetype, file.buffer);
   let record;
   try {
     record = await database.sourceFile.create({
@@ -71,8 +73,12 @@ fileRoutes.post("/:sourceId", upload.single("file"), asyncHandler(async (request
         originalNameCipher: encrypt(file.originalname.replace(/[\\/\u0000-\u001f]/g, "_").slice(0, 255)),
         mimeType: file.mimetype,
         sizeBytes: file.size
+        ,
+        scanState: scan.state,
+        scanDetail: scan.detail,
+        scannedAt: scan.state === "UNAVAILABLE" ? null : new Date()
       },
-      select: { id: true, originalNameCipher: true, mimeType: true, sizeBytes: true, createdAt: true }
+      select: { id: true, originalNameCipher: true, mimeType: true, sizeBytes: true, createdAt: true, scanState: true, scanDetail: true }
     });
   } catch (error) {
     try {
@@ -85,7 +91,8 @@ fileRoutes.post("/:sourceId", upload.single("file"), asyncHandler(async (request
   response.status(201).json({
     file: {
       id: record.id, originalName: decrypt(record.originalNameCipher),
-      mimeType: record.mimeType, sizeBytes: record.sizeBytes, createdAt: record.createdAt
+      mimeType: record.mimeType, sizeBytes: record.sizeBytes, createdAt: record.createdAt,
+      scanState: record.scanState, scanDetail: record.scanDetail
     }
   });
 }));
@@ -105,6 +112,14 @@ fileRoutes.get("/:fileId/content", asyncHandler(async (request, response) => {
       select: { investigationId: true }
     });
     if (!membership) throw new HttpError(404, "File not found");
+  }
+
+  if (file.scanState !== "CLEARED") {
+    throw new HttpError(423, file.scanState === "REJECTED"
+      ? "This file was rejected by malware scanning."
+      : file.scanState === "FAILED"
+        ? "Malware scanning failed. The file is not available until it can be verified."
+        : "Malware scanning is unavailable or pending. The file is not downloadable yet.");
   }
 
   const plaintext = decrypt((await readPrivateFile(file.storageKey)).toString("utf8"));
@@ -137,4 +152,35 @@ fileRoutes.delete("/:fileId", asyncHandler(async (request, response) => {
   await deletePrivateFile(file.storageKey);
   await database.sourceFile.delete({ where: { id: file.id } });
   response.status(204).end();
+}));
+
+fileRoutes.post("/:fileId/rescan", asyncHandler(async (request, response) => {
+  const file = await database.sourceFile.findUnique({
+    where: { id: request.params.fileId },
+    include: { source: { select: { createdById: true, investigations: { select: { investigationId: true } } } } }
+  });
+  if (!file) throw new HttpError(404, "File not found");
+  if (file.source.createdById !== request.userId) {
+    const membership = await database.investigationMember.findFirst({
+      where: {
+        userId: request.userId!,
+        investigationId: { in: file.source.investigations.map(({ investigationId }) => investigationId) }
+      },
+      select: { investigationId: true }
+    });
+    if (!membership) throw new HttpError(404, "File not found");
+  }
+  const originalName = decrypt(file.originalNameCipher);
+  const plaintext = decrypt((await readPrivateFile(file.storageKey)).toString("utf8"));
+  const buffer = Buffer.from(plaintext, "base64");
+  const scan = await scanPrivateFile(originalName, file.mimeType, buffer);
+  await database.sourceFile.update({
+    where: { id: file.id },
+    data: {
+      scanState: scan.state,
+      scanDetail: scan.detail,
+      scannedAt: scan.state === "UNAVAILABLE" ? null : new Date()
+    }
+  });
+  response.json({ scanState: scan.state, scanDetail: scan.detail });
 }));

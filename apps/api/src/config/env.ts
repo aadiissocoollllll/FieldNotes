@@ -39,7 +39,12 @@ const environmentSchema = z.object({
   SMTP_USER: z.string().default(""),
   SMTP_PASSWORD: z.string().default(""),
   SMTP_FROM: z.string().default(""),
+  RESEND_API_KEY: z.string().default(""),
+  EMAIL_FROM_NAME: z.string().default("FIELDNOTES"),
   UPLOAD_MAX_BYTES: z.coerce.number().int().positive().default(20 * 1024 * 1024)
+  ,
+  MALWARE_SCAN_URL: z.union([z.literal(""), z.string().url()]).default(""),
+  MALWARE_SCAN_TOKEN: z.string().default("")
 }).superRefine((value, context) => {
   if ((value.SESSION_SECRET || value.JWT_SECRET).length < 32) {
     context.addIssue({ code: "custom", path: ["SESSION_SECRET"], message: "Set SESSION_SECRET or JWT_SECRET to at least 32 characters" });

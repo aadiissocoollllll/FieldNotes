@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ShareArticle } from "@/components/share-article";
+import { ReadingProgress } from "@/components/reading-progress";
+import { BookmarkButton } from "@/components/reader-actions";
 import { editorialSections } from "@/config/editorial-sections";
 import { serverApiBase } from "@/lib/server-config";
 
 type PublicArticle = {
+  id: string;
   title: string; subtitle: string; excerpt: string; body: string; publishedAt: string; updatedAt: string;
   section: string;
   author: { name: string; username: string; avatarUrl: string | null };
@@ -46,14 +49,16 @@ export default async function PublicArticlePage({ params }: { params: Promise<Ro
   const article = await getArticle(await params);
   const sectionName = editorialSections.find((section) => section.value === article.section)?.title ?? "Reporting";
   const paragraphs = article.body.split(/\n{2,}/).filter((paragraph) => paragraph.trim());
+  const structuredBody = /<[a-z][^>]*>/i.test(article.body);
   const wordCount = article.body.trim().split(/\s+/).filter(Boolean).length;
   const readingMinutes = Math.max(1, Math.ceil(wordCount / 230));
   return (
     <article className="public-article">
-      <div className="article-breadcrumb"><Link href="/discover">DISCOVER</Link><span>/</span><Link href={`/sections/${editorialSections.find((section) => section.value === article.section)?.slug ?? "news-reporting"}`}>{sectionName.toUpperCase()}</Link><span>/</span><Link href={`/publications/${article.publication.slug}`}>{article.publication.name.toUpperCase()}</Link><ShareArticle /></div>
+      <ReadingProgress />
+      <div className="article-breadcrumb"><Link href="/discover">DISCOVER</Link><span>/</span><Link href={`/sections/${editorialSections.find((section) => section.value === article.section)?.slug ?? "news-reporting"}`}>{sectionName.toUpperCase()}</Link><span>/</span><Link href={`/publications/${article.publication.slug}`}>{article.publication.name.toUpperCase()}</Link><BookmarkButton articleId={article.id} /><ShareArticle /></div>
       {article.corrections.length > 0 && <aside className="correction-notice"><span>PUBLIC CORRECTION / UPDATE</span>{article.corrections.map((correction) => <p key={correction.id}><b>{correction.category.replaceAll("_", " ")}</b> — {correction.description}<small>{new Date(correction.createdAt).toLocaleDateString()}</small></p>)}</aside>}
       <header className="public-article-header"><span className="eyebrow"><span className="eyebrow-line" /> {sectionName.toUpperCase()} / {article.publication.name.toUpperCase()}</span><h1>{article.title}</h1>{article.subtitle && <p className="article-dek">{article.subtitle}</p>}{article.excerpt && <p className="article-excerpt">{article.excerpt}</p>}<div className="article-author-line"><Link className="avatar" href={`/authors/${article.author.username}`} aria-label={`View ${article.author.name}'s profile`}>{article.author.avatarUrl ? <img className="avatar-image" src={article.author.avatarUrl} alt="" referrerPolicy="no-referrer" /> : article.author.name.slice(0, 1)}</Link><span><b>{article.author.name}</b><small>Published <time dateTime={article.publishedAt}>{new Date(article.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}</time>{article.updatedAt !== article.publishedAt && <> · Updated <time dateTime={article.updatedAt}>{new Date(article.updatedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}</time></>} · {readingMinutes} min read</small></span><Link href={`/authors/${article.author.username}`}>More from this reporter ↗</Link></div>{article.topics.length > 0 && <ul className="story-topics">{article.topics.map(({ topic }) => <li key={topic.slug}><Link href={`/topics/${topic.slug}`}>{topic.name}</Link></li>)}</ul>}</header>
-      <div className="public-article-layout"><div className="article-body">{paragraphs.length ? paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>) : <p>{article.body}</p>}<div className="article-endmark">F<span>/</span>N</div></div><aside className="article-aside"><span className="eyebrow">TRANSPARENCY MATTERS</span><h2>What the story stands on.</h2><p>These sources were explicitly selected for public reference by the author. Private source details remain private unless listed below.</p>{article.references.length > 0 ? <ol>{article.references.map((reference, index) => <li key={index}><span>{String(index + 1).padStart(2, "0")}</span><div>{reference.publicLabel || "Source reference"}{reference.publicNote && <small>{reference.publicNote}</small>}{reference.publicUrl && <a href={reference.publicUrl} target="_blank" rel="noreferrer">View source ↗</a>}</div></li>)}</ol> : <div className="no-references">No public references have been selected for this story.</div>}</aside></div>
+      <div className="public-article-layout"><div className="article-body">{structuredBody ? <div dangerouslySetInnerHTML={{ __html: article.body }} /> : paragraphs.length ? paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>) : <p>{article.body}</p>}<div className="article-endmark">F<span>/</span>N</div></div><aside className="article-aside"><span className="eyebrow">TRANSPARENCY MATTERS</span><h2>What the story stands on.</h2><p>These sources were explicitly selected for public reference by the author. Private source details remain private unless listed below.</p>{article.references.length > 0 ? <ol>{article.references.map((reference, index) => <li key={index}><span>{String(index + 1).padStart(2, "0")}</span><div>{reference.publicLabel || "Source reference"}{reference.publicNote && <small>{reference.publicNote}</small>}{reference.publicUrl && <a href={reference.publicUrl} target="_blank" rel="noreferrer">View source ↗</a>}</div></li>)}</ol> : <div className="no-references">No public references have been selected for this story.</div>}</aside></div>
       <footer className="article-footer"><span>END OF STORY</span><Link href={`/publications/${article.publication.slug}`}>More from {article.publication.name} ↗</Link></footer>
     </article>
   );

@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArticleList } from "@/components/article-list";
 import { ApiError, api } from "@/lib/api";
+import { FollowButton } from "@/components/reader-actions";
 
 type Publication = {
   name: string; slug: string; description: string; editorialPolicy: string;
@@ -22,7 +23,7 @@ export default function PublicationPage() {
   return (
     <div className="public-page">
       {!publication ? <div className="page-loading">{error || "Finding this publication…"}</div> : <>
-        <section className="publication-masthead"><Link href="/publications" className="eyebrow">← ALL PUBLICATIONS</Link><span className="publication-masthead-monogram">{publication.name.slice(0, 1)}</span><span className="eyebrow"><span className="eyebrow-line" /> INDEPENDENT PUBLICATION</span><h1>{publication.name}</h1><p>{publication.description || "Independent reporting, published with care."}</p>{publication.editorialPolicy && <details><summary>Our editorial policy</summary><p>{publication.editorialPolicy}</p></details>}</section>
+        <section className="publication-masthead"><Link href="/publications" className="eyebrow">← ALL PUBLICATIONS</Link><span className="publication-masthead-monogram">{publication.name.slice(0, 1)}</span><span className="eyebrow"><span className="eyebrow-line" /> INDEPENDENT PUBLICATION</span><h1>{publication.name}</h1><p>{publication.description || "Independent reporting, published with care."}</p><FollowButton kind="publications" value={slug} label={publication.name} />{publication.editorialPolicy && <details><summary>Our editorial policy</summary><p>{publication.editorialPolicy}</p></details>}</section>
         <section className="public-feed"><div className="feed-heading"><div><span className="eyebrow">THE PUBLIC RECORD</span><h2>Published stories</h2></div></div><ArticleList publication={publication.slug} /></section>
       </>}
     </div>

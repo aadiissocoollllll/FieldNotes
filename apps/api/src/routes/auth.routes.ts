@@ -8,7 +8,7 @@ import { env } from "../config/env";
 import { authRateLimit, consumeAuthRateLimit } from "../config/auth-rate-limit";
 import { authenticate, clearOAuthState, clearSession, issueSession, revokeCurrentSession } from "../middleware/authenticate";
 import { asyncHandler, HttpError } from "../middleware/errors";
-import { sendPasswordResetEmail, sendVerificationEmail } from "../services/auth-email";
+import { sendPasswordResetEmail, sendPasswordChangedEmail, sendVerificationEmail } from "../services/auth-email";
 import { createAuthToken, hashAuthToken } from "../services/auth-tokens";
 import { resolveGoogleAccount } from "../services/google-identity";
 import { deletePrivateFile } from "../services/storage";
@@ -51,6 +51,10 @@ const registration = z.object({
 const login = z.object({ email: z.string().email().transform((value) => value.toLowerCase()), password: z.string().min(1).max(128) });
 const emailInput = z.object({ email: z.string().email().max(254).transform((value) => value.toLowerCase()) });
 const resetInput = z.object({ token: z.string().min(32).max(128), password: z.string().min(12).max(128) });
+const changePasswordInput = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z.string().min(12).max(128)
+}).refine((value) => value.currentPassword !== value.newPassword, "Choose a different password");
 const genericVerificationMessage = "If the address can be verified, a verification email will be sent.";
 const genericResetMessage = "If an account exists for that address, password reset instructions will be sent.";
 
@@ -213,6 +217,27 @@ routes.post(
 );
 
 routes.post(
+  "/resend-password-reset",
+  rateLimit("resend-password-reset", 10, 60 * 60, ["ip", "email"]),
+  asyncHandler(async (request, response) => {
+    const { email } = emailInput.parse(request.body);
+    const user = await db.user.findUnique({
+      where: { email },
+      select: { id: true, email: true, name: true, passwordHash: true }
+    });
+    if (user?.passwordHash) {
+      const token = await createPasswordResetToken(user.id);
+      try {
+        await sendPasswordReset(user.email, user.name, token);
+      } catch (error) {
+        request.log.error({ errorCode: safeErrorCode(error) }, "Password reset resend email could not be sent");
+      }
+    }
+    response.json({ message: genericResetMessage });
+  })
+);
+
+routes.post(
   "/reset-password",
   rateLimit("reset-password", 10, 15 * 60, ["ip"]),
   asyncHandler(async (request, response) => {
@@ -220,7 +245,7 @@ routes.post(
     const now = new Date();
     const token = await db.passwordResetToken.findUnique({
       where: { tokenHash: hashAuthToken(input.token) },
-      include: { user: { select: { email: true } } }
+      include: { user: { select: { email: true, name: true } } }
     });
     if (!token || token.usedAt || token.expiresAt <= now) throw new HttpError(400, "Password reset link is invalid or expired.");
     await consumeRateLimit("reset-password", "email", token.user.email, 5, 15 * 60);
@@ -248,7 +273,50 @@ routes.post(
         data: { usedAt: now }
       });
     });
+    try {
+      await sendPasswordChangedEmail(token.user.email, token.user.name);
+    } catch (error) {
+      request.log.error({ errorCode: safeErrorCode(error) }, "Password-change confirmation email could not be sent");
+    }
     response.json({ message: "Password updated. Please sign in with your new password." });
+  })
+);
+
+routes.post(
+  "/change-password",
+  rateLimit("change-password", 10, 15 * 60, ["ip"]),
+  authenticateMiddleware,
+  asyncHandler(async (request, response) => {
+    const input = changePasswordInput.parse(request.body);
+    const user = await db.user.findUnique({
+      where: { id: request.userId },
+      select: { email: true, name: true, passwordHash: true }
+    });
+    if (!user?.passwordHash || !(await bcrypt.compare(input.currentPassword, user.passwordHash))) {
+      throw new HttpError(401, "Current password is incorrect");
+    }
+    const passwordHash = await bcrypt.hash(input.newPassword, 12);
+    await db.$transaction([
+      db.user.update({
+        where: { id: request.userId },
+        data: { passwordHash, sessionVersion: { increment: 1 } }
+      }),
+      db.userSession.updateMany({
+        where: { userId: request.userId, revokedAt: null },
+        data: { revokedAt: new Date() }
+      }),
+      db.passwordResetToken.updateMany({
+        where: { userId: request.userId, usedAt: null },
+        data: { usedAt: new Date() }
+      })
+    ]);
+    clearSession(response);
+    try {
+      await sendPasswordChangedEmail(user.email, user.name);
+    } catch (error) {
+      request.log.error({ errorCode: safeErrorCode(error) }, "Password-change confirmation email could not be sent");
+    }
+    response.json({ message: "Password changed. Sign in again to continue." });
   })
 );
 

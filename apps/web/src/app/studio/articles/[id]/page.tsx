@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { articleFormats, editorialSections } from "@/config/editorial-sections";
+import { RichTextEditor } from "@/components/rich-text-editor";
 
 type Article = {
   id: string; slug: string; title: string; subtitle: string; excerpt: string; body: string; status: string; updatedAt: string;
@@ -14,6 +15,7 @@ type Article = {
   references?: { sourceId: string; publicLabel: string; publicNote: string; publicUrl: string; source: { title: string; type: string; originalUrl: string | null } }[];
 };
 type ReviewSubmission = { status: string; submittedAt: string; comments: { content: string; createdAt: string; author: { name: string } }[] };
+type ArticleVersion = { id: string; title: string; subtitle: string; excerpt: string; body: string; createdAt: string; author: { name: string } };
 
 export default function ArticleEditorPage() {
   const params = useParams<{ id: string }>();
@@ -27,12 +29,15 @@ export default function ArticleEditorPage() {
   const [correction, setCorrection] = useState({ category: "FACTUAL", description: "" });
   const [revisedBody, setRevisedBody] = useState("");
   const [reviewHistory, setReviewHistory] = useState<ReviewSubmission[]>([]);
+  const [versions, setVersions] = useState<ArticleVersion[]>([]);
   const [selectedSource, setSelectedSource] = useState("");
+  const [scheduledAt, setScheduledAt] = useState("");
   const [sourceLabel, setSourceLabel] = useState("");
   const [sourceNote, setSourceNote] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef(fields);
+  const [baseUpdatedAt, setBaseUpdatedAt] = useState<string | null>(null);
 
   const save = useCallback(async (data: typeof fields): Promise<boolean> => {
     setSaveState("saving");
@@ -41,12 +46,14 @@ export default function ArticleEditorPage() {
         method: "PATCH",
         body: JSON.stringify({
           ...data,
-          topics: data.topics.split(",").map((topic) => topic.trim()).filter(Boolean)
+          topics: data.topics.split(",").map((topic) => topic.trim()).filter(Boolean),
+          updatedAt: baseUpdatedAt
         })
       });
       setArticle(result.article);
       setSaveState("saved");
       setSavedAt(result.article.updatedAt);
+      setBaseUpdatedAt(result.article.updatedAt);
       setMessage("");
       return true;
     } catch (error) {
@@ -54,7 +61,7 @@ export default function ArticleEditorPage() {
       setMessage(error instanceof ApiError ? error.message : "Draft couldn’t be saved. Your text is still here; try saving again.");
       return false;
     }
-  }, [params.id]);
+  }, [params.id, baseUpdatedAt]);
 
   useEffect(() => {
     let active = true;
@@ -75,6 +82,7 @@ export default function ArticleEditorPage() {
         latest.current = next;
         setRevisedBody(item.body);
         setSavedAt(item.updatedAt);
+        setBaseUpdatedAt(item.updatedAt);
       })
       .catch((error: unknown) => {
         if (active) {
@@ -88,6 +96,9 @@ export default function ArticleEditorPage() {
       .catch((error: unknown) => {
         if (active && error instanceof ApiError && error.status !== 404) setMessage(error.message);
       });
+    api<{ versions: ArticleVersion[] }>(`/articles/${params.id}/versions`)
+      .then(({ versions: items }) => { if (active) setVersions(items); })
+      .catch(() => undefined);
     return () => {
       active = false;
       if (timer.current) clearTimeout(timer.current);
@@ -170,6 +181,21 @@ export default function ArticleEditorPage() {
     }
   }
 
+  async function schedulePublish(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!scheduledAt) return;
+    try {
+      const result = await api<{ article: { status: string; scheduledAt: string } }>(`/articles/${params.id}/schedule`, {
+        method: "POST",
+        body: JSON.stringify({ scheduledAt })
+      });
+      setArticle((current) => current ? { ...current, status: result.article.status } : current);
+      setMessage(`Publication scheduled for ${new Date(result.article.scheduledAt).toLocaleString()}.`);
+    } catch (error) {
+      setMessage(error instanceof ApiError ? error.message : "Could not schedule this story.");
+    }
+  }
+
   async function unpublish() {
     try {
       await api(`/articles/${params.id}/unpublish`, { method: "POST" });
@@ -188,7 +214,7 @@ export default function ArticleEditorPage() {
 
   return (
     <div className="editor-page">
-      <header className="editor-topbar"><Link href="/studio" className="editor-back">← <span>Studio</span></Link><div className="editor-context"><span className={`status-pill status-${article.status.toLowerCase()}`}>{article.status.replaceAll("_", " ")}</span><span>{article.publication?.name || "Independent draft"}</span></div><div className="editor-actions"><span className={`save-indicator save-${saveState}`}><i /> {saveState === "saving" ? "Saving" : saveState === "unsaved" ? "Unsaved changes" : saveState === "error" ? "Save failed" : savedAt ? `Saved ${new Date(savedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Not saved yet"}</span>{editable && <><button className="button button-outline button-small" onClick={() => void saveNow()} disabled={saveState === "saving"}>Save now</button><button className="button button-dark button-small" onClick={() => void submit()}>{article.status === "SUBMITTED" || article.status === "IN_REVIEW" ? "Submitted" : "Submit to editor"} <span>↗</span></button></>}{published && article.canManagePublication && <button className="button button-outline button-small" onClick={() => void unpublish()}>Unpublish</button>}</div></header>
+      <header className="editor-topbar"><Link href="/studio" className="editor-back">← <span>Studio</span></Link><div className="editor-context"><span className={`status-pill status-${article.status.toLowerCase()}`}>{article.status.replaceAll("_", " ")}</span><span>{article.publication?.name || "Independent draft"}</span></div><div className="editor-actions"><span className={`save-indicator save-${saveState}`}><i /> {saveState === "saving" ? "Saving" : saveState === "unsaved" ? "Unsaved changes" : saveState === "error" ? "Save failed" : savedAt ? `Saved ${new Date(savedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Not saved yet"}</span><Link className="button button-outline button-small" href={`/studio/articles/${params.id}/preview`}>Preview</Link>{editable && <><button className="button button-outline button-small" onClick={() => void saveNow()} disabled={saveState === "saving"}>Save now</button><button className="button button-dark button-small" onClick={() => void submit()}>{article.status === "SUBMITTED" || article.status === "IN_REVIEW" ? "Submitted" : "Submit to editor"} <span>↗</span></button></>}{published && article.canManagePublication && <button className="button button-outline button-small" onClick={() => void unpublish()}>Unpublish</button>}</div></header>
       <div className="editor-layout">
         <aside className="editor-outline"><span className="eyebrow">IN THIS STORY</span><a href="#headline">Headline</a><a href="#dek">The summary</a><a href="#body">Story body</a><a href="#editorial-help">Editorial process</a><div className="editor-private"><span>◇</span><b>Drafts are private</b><p>Editors only see your story after you submit it for review.</p></div></aside>
         <main className="editor-canvas">
@@ -214,12 +240,14 @@ export default function ArticleEditorPage() {
             </div>
             <div className="editor-separator"><span>THE STORY</span><i /></div>
             <label className="sr-only" htmlFor="article-body">Article body</label>
-            <textarea id="article-body" className="editor-body-input" value={fields.body} onChange={(event) => update("body", event.target.value)} disabled={!editable} placeholder={"Start with what you know.\n\nBuild on what you can show.\n\nSeparate fact from what remains uncertain."} rows={22} />
+            <div id="article-body"><RichTextEditor value={fields.body} onChange={(value) => update("body", value)} disabled={!editable} placeholder="Start with what you know. Build on what you can show. Separate fact from what remains uncertain." /></div>
             <div className="editor-word-count">{fields.body.trim() ? fields.body.trim().split(/\s+/).length : 0} WORDS <span>·</span> {fields.body.length.toLocaleString()} CHARACTERS</div>
           </section>
           {message && <div className={/added|archived/i.test(message) ? "notice notice-success" : "notice notice-error"} role="status">{message}</div>}
+          {(article.status === "APPROVED" || article.status === "SCHEDULED") && <section className="scheduling-panel"><span className="eyebrow"><span className="eyebrow-line" /> PUBLICATION TIMING</span><h2>{article.status === "SCHEDULED" ? "Publication is scheduled." : "Schedule publication."}</h2>{article.status === "APPROVED" ? <form className="modal-form" onSubmit={schedulePublish}><label>Publish at<input type="datetime-local" required value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} /></label><button className="button button-dark button-small">Schedule story <span>↗</span></button></form> : <p>The approved story will publish automatically at the scheduled time.</p>}</section>}
           {editable && article.availableSources && <section className="reference-manager"><span className="eyebrow"><span className="eyebrow-line" /> SUPPORTING MATERIAL</span><h2>Connect a source.</h2><p>Your private source title, URL, and notes stay private unless you enter the exact public details to share below.</p>{article.availableSources.length > 0 ? <form className="modal-form" onSubmit={addSource}><label>Source<select required value={selectedSource} onChange={(event) => setSelectedSource(event.target.value)}><option value="">Choose a source from your workspace</option>{article.availableSources.map((source) => <option key={source.id} value={source.id}>{source.title} · {source.type.toLowerCase()}</option>)}</select></label><label>Public citation label<input value={sourceLabel} onChange={(event) => setSourceLabel(event.target.value)} maxLength={240} placeholder="How should this source appear to readers?" /></label><label>Public URL <span className="optional-label">OPTIONAL — ENTER ONLY IF SAFE TO SHARE</span><input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} maxLength={2048} placeholder="https://…" /></label><label>Public context <span className="optional-label">OPTIONAL</span><textarea value={sourceNote} onChange={(event) => setSourceNote(event.target.value)} maxLength={1000} rows={2} placeholder="A note that is safe to share publicly." /></label><button className="button button-outline button-small" disabled={!selectedSource}>Add public reference <span>＋</span></button></form> : <p>Connect an investigation to this story to select its sources.</p>}{article.references && article.references.length > 0 && <ul className="reference-list">{article.references.map((reference) => <li key={reference.sourceId}><b>{reference.publicLabel || reference.source.title}</b><small>{reference.source.type.toLowerCase()} · {reference.publicNote || "No public context"}</small></li>)}</ul>}</section>}
           {reviewHistory.length > 0 && <section className="review-history"><span className="eyebrow"><span className="eyebrow-line" /> EDITORIAL HISTORY</span>{reviewHistory.map((submission, index) => <article key={`${submission.submittedAt}-${index}`}><span className={`status-pill status-${submission.status.toLowerCase()}`}>{submission.status.replaceAll("_", " ")}</span><time>{new Date(submission.submittedAt).toLocaleDateString()}</time>{submission.comments.map((comment, commentIndex) => <p key={commentIndex}><b>{comment.author.name}:</b> {comment.content}</p>)}</article>)}</section>}
+          {versions.length > 0 && <section className="version-history"><span className="eyebrow"><span className="eyebrow-line" /> SAVED VERSIONS</span><h2>Revision history.</h2>{versions.map((version) => <details key={version.id}><summary>{version.title} · {new Date(version.createdAt).toLocaleString()} · {version.author.name}</summary><h3>{version.subtitle || version.title}</h3><p>{version.excerpt}</p><div dangerouslySetInnerHTML={{ __html: version.body }} /></details>)}</section>}
           {published && <section className="correction-form-section" id="editorial-help"><span className="eyebrow"><span className="eyebrow-line" /> KEEP THE PUBLIC RECORD CURRENT</span><h2>Document a correction.</h2><p>Preserve reader trust by explaining what changed and why. A revised story will preserve its previous version.</p><form className="modal-form" onSubmit={createCorrection}><label>Correction category<select value={correction.category} onChange={(event) => setCorrection({ ...correction, category: event.target.value })}><option value="FACTUAL">Factual correction</option><option value="CLARIFICATION">Clarification</option><option value="UPDATED_INFORMATION">Updated information</option><option value="TYPOGRAPHICAL">Typographical correction</option><option value="RETRACTION">Retraction</option></select></label><label>What changed?<textarea required minLength={10} maxLength={5000} rows={4} value={correction.description} onChange={(event) => setCorrection({ ...correction, description: event.target.value })} placeholder="Describe the correction clearly for readers." /></label><label>Revised story text <span className="optional-label">OPTIONAL</span><textarea value={revisedBody} onChange={(event) => setRevisedBody(event.target.value)} maxLength={100000} rows={10} /></label><button className="button button-dark button-small">Add to public record <span>↗</span></button></form></section>}
           {published && article.publication && <Link className="button button-outline" href={`/article/${article.publication.slug}/${article.slug}`}>View published story ↗</Link>}
           {!published && article.status !== "ARCHIVED" && <section id="editorial-help" className="editor-editorial-help"><span className="eyebrow">BEFORE YOU SUBMIT</span><p>Submitting shares this article with the publication’s editors. Your investigation, private notes, and unselected sources remain private.</p></section>}

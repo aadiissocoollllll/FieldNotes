@@ -73,6 +73,14 @@ enum SubmissionStatus {
   PUBLISHED
 }
 
+enum FileScanState {
+  PENDING
+  CLEARED
+  REJECTED
+  FAILED
+  UNAVAILABLE
+}
+
 model User {
   id             String              @id @default(uuid()) @db.Uuid
   email          String              @unique
@@ -102,6 +110,13 @@ model User {
   comments       ReviewComment[]     @relation("CommentAuthor")
   corrections    Correction[]        @relation("CorrectionAuthor")
   uploads        SourceFile[]        @relation("FileUploader")
+  bookmarks     ArticleBookmark[]
+  authorFollows AuthorFollow[]      @relation("AuthorFollower")
+  followedAuthors AuthorFollow[]    @relation("FollowedAuthor")
+  publicationFollows PublicationFollow[]
+  topicFollows  TopicFollow[]
+  notifications Notification[]
+  investigationActivities InvestigationActivity[]
 }
 
 model UserSession {
@@ -154,6 +169,7 @@ model Publication {
   members          PublicationMember[]
   articles         Article[]
   submissions      Submission[]
+  follows          PublicationFollow[]
 
   @@index([createdById])
 }
@@ -184,6 +200,7 @@ model Investigation {
   notes       ResearchNote[]
   timeline    TimelineEntry[]
   articles    Article[]
+  activities  InvestigationActivity[]
 
   @@index([ownerId, updatedAt])
 }
@@ -240,6 +257,9 @@ model ResearchNote {
   titleCipher        String
   contentCipher      String
   visibility         String        @default("PRIVATE")
+  e2eCiphertext      String        @default("")
+  e2eNonce           String        @default("")
+  e2eAlgorithm       String        @default("")
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
   investigation      Investigation @relation(fields: [investigationId], references: [id], onDelete: Cascade)
@@ -263,6 +283,19 @@ model TimelineEntry {
   @@index([investigationId, occurredAt])
 }
 
+model InvestigationActivity {
+  id              String        @id @default(uuid()) @db.Uuid
+  investigationId String        @db.Uuid
+  actorId         String        @db.Uuid
+  action          String
+  detail          String        @default("")
+  createdAt       DateTime      @default(now())
+  investigation   Investigation @relation(fields: [investigationId], references: [id], onDelete: Cascade)
+  actor           User          @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([investigationId, createdAt])
+}
+
 model Article {
   id                 String           @id @default(uuid()) @db.Uuid
   publicationId      String?          @db.Uuid
@@ -277,6 +310,7 @@ model Article {
   bodyCipher         String            @default("")
   status             ArticleStatus     @default(DRAFT)
   publishedAt        DateTime?
+  scheduledAt        DateTime?
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
   publication        Publication?      @relation(fields: [publicationId], references: [id], onDelete: SetNull)
@@ -287,11 +321,70 @@ model Article {
   topics             ArticleTopic[]
   submissions        Submission[]
   corrections        Correction[]
+  bookmarks          ArticleBookmark[]
 
   @@unique([publicationId, slug])
   @@index([authorId, updatedAt])
   @@index([status, publishedAt])
   @@index([section, format, status, publishedAt])
+}
+
+model ArticleBookmark {
+  userId    String   @db.Uuid
+  articleId String   @db.Uuid
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, articleId])
+  @@index([articleId, createdAt])
+}
+
+model AuthorFollow {
+  followerId String   @db.Uuid
+  authorId   String   @db.Uuid
+  createdAt  DateTime @default(now())
+  follower   User     @relation("AuthorFollower", fields: [followerId], references: [id], onDelete: Cascade)
+  author     User     @relation("FollowedAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, authorId])
+  @@index([authorId, createdAt])
+}
+
+model PublicationFollow {
+  userId        String      @db.Uuid
+  publicationId String      @db.Uuid
+  createdAt     DateTime    @default(now())
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  @@id([userId, publicationId])
+  @@index([publicationId, createdAt])
+}
+
+model TopicFollow {
+  userId    String   @db.Uuid
+  topicId   String   @db.Uuid
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([userId, topicId])
+  @@index([topicId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  type      String
+  title     String
+  body      String   @default("")
+  href      String   @default("")
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
 }
 
 model ArticleVersion {
@@ -328,6 +421,7 @@ model Topic {
   slug      String         @unique
   createdAt DateTime       @default(now())
   articles  ArticleTopic[]
+  follows   TopicFollow[]
 }
 
 model ArticleTopic {
@@ -391,6 +485,9 @@ model SourceFile {
   originalNameCipher String
   mimeType     String
   sizeBytes    Int
+  scanState    FileScanState @default(UNAVAILABLE)
+  scanDetail   String        @default("")
+  scannedAt    DateTime?
   createdAt    DateTime @default(now())
   source       Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
   uploader     User     @relation("FileUploader", fields: [uploaderId], references: [id], onDelete: Cascade)

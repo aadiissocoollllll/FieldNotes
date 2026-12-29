@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { WorkspaceSidebar } from "@/components/workspace-sidebar";
 
 type Investigation = { id: string; title: string; description: string; status: string; updatedAt: string; _count?: { sourceLinks: number; notes: number; articles: number } };
 type Publication = { id: string; name: string; slug: string; members: { role: string }[]; _count: { articles: number } };
@@ -108,19 +109,7 @@ export default function StudioPage() {
 
   return (
     <div className="workspace-page">
-      <aside className="workspace-sidebar">
-        <Link href="/" className="workspace-logo"><span>F</span> FIELDNOTES</Link>
-        <div className="workspace-label">YOUR WORKSPACE</div>
-        <nav className="workspace-nav">
-          <Link className="workspace-nav-active" href="/studio"><span>◫</span> Overview</Link>
-          <a href="#investigations"><span>⌕</span> Investigations <small>{investigations.length}</small></a>
-          <a href="#articles"><span>▤</span> My stories <small>{articles.length}</small></a>
-          <Link href="/editorial"><span>☷</span> Editorial desk</Link>
-          <a href="#publications"><span>⌂</span> Publications <small>{publications.length}</small></a>
-        </nav>
-        <div className="sidebar-security"><span>◇</span><b>Private by default</b><p>Your investigations and notes are visible only to you and collaborators you invite.</p></div>
-        <div className="sidebar-user"><span className="avatar">{user?.name.slice(0, 1).toUpperCase()}</span><span><b>{user?.name}</b><small>@{user?.username}</small></span><Link href="/settings" aria-label="Account settings">↗</Link></div>
-      </aside>
+      <WorkspaceSidebar active="overview" />
       <main className="workspace-main">
         <div className="workspace-topline"><span>RESEARCH STUDIO <b>/</b> OVERVIEW</span><span>PRIVATE WORKSPACE <i /></span></div>
         <section className="workspace-welcome">

@@ -26,6 +26,23 @@ export default function ForgotPasswordPage() {
     }
   }
 
+  async function resend() {
+    if (!email) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await api<{ message: string }>("/auth/resend-password-reset", {
+        method: "POST",
+        body: JSON.stringify({ email })
+      });
+      setMessage(result.message);
+    } catch (error) {
+      setMessage(error instanceof ApiError ? error.message : "Could not resend the reset link.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="auth-page auth-page-simple">
       <div className="auth-form-side">
@@ -38,6 +55,7 @@ export default function ForgotPasswordPage() {
             {message && <div className="notice" role="status">{message}</div>}
             <button className="button button-dark auth-submit" type="submit" disabled={busy}>{busy ? "Sending…" : "Send reset link"} <span>↗</span></button>
           </form>
+          {message && <button className="text-button" type="button" onClick={() => void resend()} disabled={busy}>Resend reset link</button>}
           <p className="auth-toggle"><Link href="/signin">Return to sign in</Link></p>
         </div>
       </div>

@@ -5,11 +5,15 @@ import { useParams, useRouter } from "next/navigation";
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
 import { ApiError, api, apiUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { WorkspaceSidebar } from "@/components/workspace-sidebar";
+import { decryptPrivateText, encryptPrivateText } from "@/lib/e2e";
 
-type Source = { id: string; title: string; type: string; status: string; originalUrl: string | null; publisher: string | null; description: string; files: { id: string; originalName: string; mimeType: string; sizeBytes: number }[] };
-type Note = { id: string; authorId: string; title: string; content: string; updatedAt: string };
+type Source = { id: string; title: string; type: string; status: string; originalUrl: string | null; publisher: string | null; description: string; files: { id: string; originalName: string; mimeType: string; sizeBytes: number; scanState?: string; scanDetail?: string }[] };
+type Note = { id: string; authorId: string; title: string; content: string; e2eCiphertext?: string; e2eNonce?: string; e2eAlgorithm?: string; updatedAt: string };
 type TimelineEntry = { id: string; title: string; description: string; occurredAt: string; datePrecision: string };
-type Investigation = { id: string; ownerId: string; title: string; description: string; status: string; updatedAt: string };
+type InvestigationMember = { id: string; name: string; username: string; email: string; role: string; createdAt: string };
+type InvestigationActivity = { id: string; action: string; detail: string; createdAt: string; actor: { id: string; name: string; username: string } };
+type Investigation = { id: string; ownerId: string; title: string; description: string; status: string; updatedAt: string; members?: InvestigationMember[]; activities?: InvestigationActivity[] };
 
 export default function InvestigationPage() {
   const params = useParams<{ id: string }>();
@@ -19,7 +23,9 @@ export default function InvestigationPage() {
   const [sources, setSources] = useState<Source[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
-  const [tab, setTab] = useState<"sources" | "notes" | "timeline">("sources");
+  const [tab, setTab] = useState<"sources" | "notes" | "timeline" | "collaboration">("sources");
+  const [members, setMembers] = useState<InvestigationMember[]>([]);
+  const [activities, setActivities] = useState<InvestigationActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -27,6 +33,7 @@ export default function InvestigationPage() {
   const [details, setDetails] = useState({ title: "", description: "", status: "ACTIVE" });
   const [editingNote, setEditingNote] = useState("");
   const [noteDraft, setNoteDraft] = useState({ title: "", content: "" });
+  const [newNoteEncrypted, setNewNoteEncrypted] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -38,7 +45,16 @@ export default function InvestigationPage() {
         status: result.investigation.status
       });
       setSources(result.sources);
-      setNotes(result.notes);
+      setMembers(result.investigation.members || []);
+      setActivities(result.investigation.activities || []);
+      setNotes(await Promise.all(result.notes.map(async (note) => {
+        if (!note.e2eCiphertext || !note.e2eNonce) return note;
+        try {
+          return { ...note, content: await decryptPrivateText(note.e2eCiphertext, note.e2eNonce) };
+        } catch {
+          return { ...note, content: "This encrypted note could not be opened on this device." };
+        }
+      })));
       setTimeline((result as typeof result & { investigation: { timeline?: TimelineEntry[] } }).investigation.timeline || []);
       setError("");
     } catch (problem) {
@@ -73,8 +89,24 @@ export default function InvestigationPage() {
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     await perform(async () => {
-      await api(`/investigations/${params.id}/notes`, { method: "POST", body: JSON.stringify({ title: form.get("title"), content: form.get("content") }) });
+      const title = String(form.get("title") || "");
+      const content = String(form.get("content") || "");
+      if (newNoteEncrypted) {
+        const encrypted = await encryptPrivateText(content);
+        await api(`/investigations/${params.id}/notes`, {
+          method: "POST",
+          body: JSON.stringify({
+            title,
+            e2eCiphertext: encrypted.ciphertext,
+            e2eNonce: encrypted.nonce,
+            e2eAlgorithm: "AES-GCM"
+          })
+        });
+      } else {
+        await api(`/investigations/${params.id}/notes`, { method: "POST", body: JSON.stringify({ title, content }) });
+      }
       formElement.reset();
+      setNewNoteEncrypted(false);
       await load();
     });
   }
@@ -82,7 +114,23 @@ export default function InvestigationPage() {
   async function updateNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const noteId = editingNote;
+    const existing = notes.find((note) => note.id === noteId);
     await perform(async () => {
+      if (existing?.e2eCiphertext) {
+        const encrypted = await encryptPrivateText(noteDraft.content);
+        await api(`/investigations/${params.id}/notes/${noteId}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            title: noteDraft.title,
+            e2eCiphertext: encrypted.ciphertext,
+            e2eNonce: encrypted.nonce,
+            e2eAlgorithm: "AES-GCM"
+          })
+        });
+        setEditingNote("");
+        await load();
+        return;
+      }
       await api(`/investigations/${params.id}/notes/${noteId}`, {
         method: "PATCH",
         body: JSON.stringify(noteDraft)
@@ -117,6 +165,28 @@ export default function InvestigationPage() {
     await perform(async () => {
       await api(`/investigations/${params.id}`, { method: "DELETE" });
       router.replace("/studio");
+    });
+  }
+
+  async function addMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    await perform(async () => {
+      await api(`/investigations/${params.id}/members`, {
+        method: "POST",
+        body: JSON.stringify({ email: form.get("email"), role: form.get("role") })
+      });
+      formElement.reset();
+      await load();
+    });
+  }
+
+  async function removeMember(memberId: string, name: string) {
+    if (!window.confirm(`Remove ${name} from this investigation?`)) return;
+    await perform(async () => {
+      await api(`/investigations/${params.id}/members/${memberId}`, { method: "DELETE" });
+      await load();
     });
   }
 
@@ -168,12 +238,7 @@ export default function InvestigationPage() {
 
   return (
     <div className="workspace-page">
-      <aside className="workspace-sidebar">
-        <Link href="/studio" className="workspace-logo"><span>F</span> FIELDNOTES</Link>
-        <div className="workspace-label">PRIVATE RESEARCH</div>
-        <nav className="workspace-nav"><Link href="/studio"><span>←</span> All work</Link><a className="workspace-nav-active" href="#research"><span>⌕</span> Investigation</a><Link href="/editorial"><span>☷</span> Editorial desk</Link></nav>
-        <div className="sidebar-security"><span>◇</span><b>Confidential workspace</b><p>Research material is encrypted at rest and never shared with your publication automatically.</p></div>
-      </aside>
+      <WorkspaceSidebar active="investigations" />
       <main className="workspace-main">
         <div className="workspace-topline"><span><Link href="/studio">RESEARCH STUDIO</Link> <b>/</b> INVESTIGATION</span><span>PRIVATE <i /></span></div>
         <section className="investigation-hero"><div><span className="eyebrow"><span className="eyebrow-line" /> PRIVATE INVESTIGATION / {investigation.status}</span><h1>{investigation.title}</h1><p>{investigation.description || "A private record for the questions still being followed."}</p></div><div className="investigation-hero-actions"><button className="button button-outline button-small" onClick={() => setEditingDetails((open) => !open)}>Edit details</button>{investigation.ownerId === user?.id && <button className="text-button" onClick={() => void deleteInvestigation()}>Delete investigation</button>}<span className="investigation-hero-icon">⌕</span></div></section>
@@ -183,6 +248,7 @@ export default function InvestigationPage() {
           <button className={tab === "sources" ? "selected" : ""} onClick={() => setTab("sources")}>Sources <span>{sources.length}</span></button>
           <button className={tab === "notes" ? "selected" : ""} onClick={() => setTab("notes")}>Research notes <span>{notes.length}</span></button>
           <button className={tab === "timeline" ? "selected" : ""} onClick={() => setTab("timeline")}>Timeline <span>{timeline.length}</span></button>
+          <button className={tab === "collaboration" ? "selected" : ""} onClick={() => setTab("collaboration")}>Collaborators <span>{members.length}</span></button>
         </div>
         {tab === "sources" && <section className="research-content">
           <div className="research-content-heading"><div><h2>Source library</h2><p>Save the record and preserve where it came from.</p></div></div>
@@ -197,19 +263,31 @@ export default function InvestigationPage() {
               <div className="source-card-top"><span className="source-type">{source.type.replaceAll("_", " ")}</span><span className={`status-pill status-${source.status.toLowerCase()}`}>{source.status.replaceAll("_", " ")}</span></div>
               <h3>{source.originalUrl ? <a href={source.originalUrl} target="_blank" rel="noreferrer">{source.title} ↗</a> : source.title}</h3>
               <p>{source.description || source.publisher || "No private context added yet."}</p>
-              {source.files.map((file) => <div className="source-file-row" key={file.id}><a className="source-file" href={apiUrl(`/files/${file.id}/content`)} target="_blank" rel="noreferrer">↳ {file.originalName} <small>{(file.sizeBytes / 1024).toFixed(0)} KB</small></a><button className="text-button" onClick={() => void deleteFile(file.id, file.originalName)} disabled={busy}>Delete</button></div>)}
+              {source.files.map((file) => <div className="source-file-row" key={file.id}>{file.scanState === "CLEARED" ? <a className="source-file" href={apiUrl(`/files/${file.id}/content`)} target="_blank" rel="noreferrer">↳ {file.originalName} <small>{(file.sizeBytes / 1024).toFixed(0)} KB</small></a> : <span className="source-file source-file-blocked">↳ {file.originalName} <small>{file.scanState === "UNAVAILABLE" ? "Scanning unavailable" : file.scanState === "REJECTED" ? "Rejected" : file.scanState === "FAILED" ? "Scan failed" : "Scan pending"} · {(file.sizeBytes / 1024).toFixed(0)} KB</small></span>}<button className="text-button" onClick={() => void deleteFile(file.id, file.originalName)} disabled={busy}>Delete</button></div>)}
               <label className="file-picker">＋ Add a private file<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.docx" onChange={(event) => void uploadFile(source.id, event)} /></label>
             </article>)}</div>}
         </section>}
         {tab === "notes" && <section className="research-content">
           <div className="research-content-heading"><div><h2>Research notes</h2><p>Working notes stay private to this investigation.</p></div></div>
-          <form className="inline-create-form" onSubmit={createNote}><label>Note title<input name="title" required maxLength={180} placeholder="A lead, an open question, a detail to verify" /></label><label>Private note<textarea name="content" required maxLength={50000} rows={5} placeholder="Write it down while it’s fresh…" /></label><button className="button button-dark button-small" disabled={busy}>{busy ? "Saving…" : "Save private note"} <span>＋</span></button></form>
+          <form className="inline-create-form" onSubmit={createNote}><label>Note title<input name="title" required maxLength={180} placeholder="A lead, an open question, a detail to verify" /></label><label>Private note<textarea name="content" required maxLength={50000} rows={5} placeholder="Write it down while it’s fresh…" /></label><label className="e2e-option"><input type="checkbox" checked={newNoteEncrypted} onChange={(event) => setNewNoteEncrypted(event.target.checked)} /><span><b>Encrypt on this device</b><small>The server stores only ciphertext. The key remains in this browser.</small></span></label><button className="button button-dark button-small" disabled={busy}>{busy ? "Saving…" : "Save private note"} <span>＋</span></button></form>
           {notes.length > 0 && <div className="notes-list">{notes.map((note) => <article className="note-card" key={note.id}><span className="eyebrow">PRIVATE NOTE · {new Date(note.updatedAt).toLocaleDateString()}</span>{editingNote === note.id ? <form className="modal-form note-edit-form" onSubmit={updateNote}><label>Note title<input value={noteDraft.title} required maxLength={180} onChange={(event) => setNoteDraft({ ...noteDraft, title: event.target.value })} /></label><label>Private note<textarea value={noteDraft.content} required maxLength={50000} rows={5} onChange={(event) => setNoteDraft({ ...noteDraft, content: event.target.value })} /></label><button className="button button-dark button-small" disabled={busy}>Save note</button><button type="button" className="text-button" onClick={() => setEditingNote("")}>Cancel</button></form> : <><h3>{note.title}</h3><p>{note.content}</p>{note.authorId === user?.id && <div className="note-actions"><button className="text-button" onClick={() => { setEditingNote(note.id); setNoteDraft({ title: note.title, content: note.content }); }}>Edit</button><button className="text-button" onClick={() => void deleteNote(note.id)}>Delete</button></div>}</>}</article>)}</div>}
         </section>}
         {tab === "timeline" && <section className="research-content">
           <div className="research-content-heading"><div><h2>Investigation timeline</h2><p>Keep a dated record of what happened and when.</p></div></div>
           <form className="inline-create-form" onSubmit={createTimeline}><div className="form-row"><label>Event title<input name="title" required maxLength={180} placeholder="What happened?" /></label><label>Date<input type="date" name="occurredAt" required /></label></div><label>Details<textarea name="description" maxLength={5000} rows={2} placeholder="Context and relevant details…" /></label><button className="button button-dark button-small" disabled={busy}>{busy ? "Saving…" : "Add event"} <span>＋</span></button></form>
           {timeline.length > 0 ? <div className="timeline-list">{timeline.map((entry) => <article key={entry.id} className="timeline-entry"><time>{new Date(entry.occurredAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</time><span /><div><h3>{entry.title}</h3><p>{entry.description}</p></div></article>)}</div> : <div className="workspace-empty"><span>⌁</span><div><b>The sequence is yours to build.</b><p>Add events as you verify dates and develop the story.</p></div></div>}
+        </section>}
+        {tab === "collaboration" && <section className="research-content">
+          <div className="research-content-heading"><div><h2>Collaborators & activity</h2><p>Manage authorized access and review investigation changes.</p></div></div>
+          {investigation.ownerId === user?.id && <form className="inline-create-form" onSubmit={addMember}>
+            <div className="form-row">
+              <label>Account email<input name="email" type="email" required maxLength={254} placeholder="member@example.com" /></label>
+              <label>Role<select name="role" defaultValue="CONTRIBUTOR"><option value="CONTRIBUTOR">Contributor</option><option value="EDITOR">Editor</option><option value="READER">Reader</option></select></label>
+            </div>
+            <button className="button button-dark button-small" disabled={busy}>{busy ? "Saving…" : "Add collaborator"} <span>＋</span></button>
+          </form>}
+          <div className="member-list">{members.map((member) => <article className="member-row" key={member.id}><span className="avatar">{member.name.slice(0, 1).toUpperCase()}</span><div><b>{member.name}</b><small>@{member.username} · {member.role}</small></div>{investigation.ownerId === user?.id && member.id !== user?.id && <button className="text-button" onClick={() => void removeMember(member.id, member.name)} disabled={busy}>Remove</button>}</article>)}</div>
+          <div className="activity-list"><span className="eyebrow">RECENT ACTIVITY</span>{activities.length === 0 ? <p>No recorded investigation activity yet.</p> : activities.map((activity) => <article key={activity.id}><b>{activity.actor.name}</b><span>{activity.action.replaceAll("_", " ").toLowerCase()}</span>{activity.detail && <small>{activity.detail}</small>}<time>{new Date(activity.createdAt).toLocaleString()}</time></article>)}</div>
         </section>}
       </main>
     </div>

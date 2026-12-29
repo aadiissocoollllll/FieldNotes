@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { AuthProvider } from "@/lib/auth";
-import { Header } from "@/components/header";
-import { Footer } from "@/components/layout/footer";
+import { ApplicationShell } from "@/components/application-shell";
 import { canonicalSiteUrl } from "@/lib/server-config";
 import "./styles.css";
 
@@ -20,9 +19,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body>
         <AuthProvider>
-          <Header />
-          <main>{children}</main>
-          <Footer />
+          <ApplicationShell>{children}</ApplicationShell>
         </AuthProvider>
       </body>
     </html>

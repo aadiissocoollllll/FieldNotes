@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArticleList } from "@/components/article-list";
 import { serverApiBase } from "@/lib/server-config";
+import { FollowButton } from "@/components/reader-actions";
 
 type Topic = { name: string; slug: string };
 
@@ -30,6 +31,7 @@ export default async function TopicPage({ params }: { params: Promise<{ topic: s
         <Link href="/topics" className="eyebrow">← ALL TOPICS</Link>
         <h1>{topic.name}</h1>
         <p>Published work filed under {topic.name}.</p>
+        <FollowButton kind="topics" value={topic.slug} label={topic.name} />
       </header>
       <section className="public-feed">
         <div className="feed-heading"><div><span className="eyebrow">PUBLIC REPORTING</span><h2>Stories in the record</h2></div></div>

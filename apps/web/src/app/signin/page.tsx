@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, apiUrl, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -13,6 +13,7 @@ export default function SignInPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [registrationSent, setRegistrationSent] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     setCreateAccount(new URLSearchParams(window.location.search).get("create") === "1");
@@ -64,14 +65,48 @@ export default function SignInPage() {
           <p className="auth-lede">{createAccount ? "A little space for the work that moves us forward." : "Pick up where your questions left off."}</p>
           <a className="button button-outline auth-google" href={apiUrl("/auth/google")}><span className="google-g">G</span> Continue with Google <span>↗</span></a>
           <div className="form-divider"><span /> OR WITH EMAIL <span /></div>
-          <form className="auth-form" onSubmit={submit}>
+          <form className="auth-form" ref={formRef} onSubmit={submit}>
             {createAccount && <label>Full name<input autoComplete="name" name="name" required minLength={2} maxLength={100} placeholder="How should we address you?" /></label>}
             <label>Email address<input autoComplete="email" name="email" type="email" required placeholder="you@example.com" /></label>
             {createAccount && <label>Username <span className="optional-label">OPTIONAL</span><input autoComplete="username" name="username" minLength={3} maxLength={30} pattern="[A-Za-z0-9_-]+" placeholder="your-byline" /></label>}
             <label>Password<input autoComplete={createAccount ? "new-password" : "current-password"} name="password" type="password" required minLength={createAccount ? 12 : 1} maxLength={128} placeholder={createAccount ? "At least 12 characters" : "Your password"} /></label>
             {registrationSent && <div className="notice" role="status">If the address can be registered, a verification email will be sent. Check your inbox, then <Link href="/verify-email">verify your email</Link>.</div>}
             {error && <div className="notice notice-error" role="alert">{error}</div>}
-            <button className="button button-dark auth-submit" type="submit" disabled={busy}>{busy ? "One moment…" : createAccount ? "Create your account" : "Sign in"} <span>↗</span></button>
+            <button className="button button-dark auth-submit" type="button" disabled={busy} onClick={() => {
+              if (!formRef.current) return;
+              const form = new FormData(formRef.current);
+              setBusy(true);
+              setError("");
+              setRegistrationSent(false);
+              void (async () => {
+                try {
+                  if (createAccount) {
+                    await api("/auth/register", {
+                      method: "POST",
+                      body: JSON.stringify({
+                        name: form.get("name"),
+                        email: form.get("email"),
+                        username: form.get("username") || undefined,
+                        password: form.get("password")
+                      })
+                    });
+                    setRegistrationSent(true);
+                    return;
+                  }
+                  await api("/auth/login", {
+                    method: "POST",
+                    body: JSON.stringify({ email: form.get("email"), password: form.get("password") })
+                  });
+                  await refresh();
+                  router.push("/studio");
+                  router.refresh();
+                } catch (problem) {
+                  setError(problem instanceof ApiError ? problem.message : "Could not connect to FIELDNOTES. Try again.");
+                } finally {
+                  setBusy(false);
+                }
+              })();
+            }}>{busy ? "One moment…" : createAccount ? "Create your account" : "Sign in"} <span>↗</span></button>
           </form>
           {!createAccount && <p className="auth-toggle"><Link href="/forgot-password">Forgot your password?</Link> · <Link href="/verify-email">Resend verification email</Link></p>}
           <p className="auth-toggle">{createAccount ? "Already have an account?" : "New to Fieldnotes?"} <button onClick={() => { setCreateAccount(!createAccount); setError(""); }}>{createAccount ? "Sign in" : "Create an account"}</button></p>

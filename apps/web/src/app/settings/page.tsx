@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ApiError, api, apiUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { exportPrivateKeyBackup, importPrivateKeyBackup } from "@/lib/e2e";
+import { WorkspaceSidebar } from "@/components/workspace-sidebar";
 
 type Session = {
   id: string;
@@ -142,6 +144,37 @@ export default function SettingsPage() {
     }
   }
 
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const newPassword = String(form.get("newPassword") || "");
+    const confirmation = String(form.get("confirmation") || "");
+    if (newPassword !== confirmation) {
+      setError("New passwords do not match.");
+      return;
+    }
+    setBusy("change-password");
+    setError("");
+    setNotice("");
+    try {
+      const result = await api<{ message: string }>("/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify({
+          currentPassword: form.get("currentPassword"),
+          newPassword
+        })
+      });
+      event.currentTarget.reset();
+      await signOut();
+      setNotice(result.message);
+      router.replace("/signin");
+    } catch (problem) {
+      setError(problem instanceof ApiError ? problem.message : "Password could not be changed.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function addMember(publicationId: string, event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -213,6 +246,44 @@ export default function SettingsPage() {
     }
   }
 
+  async function exportEncryptedKey() {
+    const passphrase = window.prompt("Create a recovery passphrase (at least 12 characters)");
+    if (!passphrase) return;
+    setBusy("private-key-export");
+    setError("");
+    try {
+      const backup = await exportPrivateKeyBackup(passphrase);
+      await navigator.clipboard.writeText(backup).catch(() => undefined);
+      const download = new Blob([backup], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(download);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "fieldnotes-private-key-backup.txt";
+      link.click();
+      URL.revokeObjectURL(url);
+      setNotice("Encrypted private-key backup downloaded and copied to the clipboard when available.");
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Private-key backup could not be created.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function importEncryptedKey() {
+    const backup = window.prompt("Paste your FIELDNOTES-PRIVATE-KEY backup");
+    if (!backup) return;
+    setBusy("private-key-import");
+    setError("");
+    try {
+      await importPrivateKeyBackup(backup);
+      setNotice("Private-key backup imported. Encrypted notes can now be opened on this device.");
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Private-key backup could not be imported.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function deleteAccount() {
     const confirmed = window.confirm(
       "Delete this account? Private investigations, notes, and un-published stories will be removed. Published stories stay public under an anonymized byline. This cannot be undone."
@@ -235,16 +306,7 @@ export default function SettingsPage() {
 
   return (
     <div className="workspace-page">
-      <aside className="workspace-sidebar">
-        <Link href="/studio" className="workspace-logo"><span>F</span> FIELDNOTES</Link>
-        <div className="workspace-label">YOUR ACCOUNT</div>
-        <nav className="workspace-nav">
-          <Link href="/studio"><span>◫</span> Research studio</Link>
-          <Link className="workspace-nav-active" href="/settings"><span>⚙</span> Account settings</Link>
-          <Link href={`/authors/${user.username}`}><span>↗</span> Public profile</Link>
-        </nav>
-        <div className="sidebar-security"><span>◇</span><b>Account privacy</b><p>Email and private research are not shown on your public author profile.</p></div>
-      </aside>
+      <WorkspaceSidebar active="overview" />
       <main className="workspace-main settings-main">
         <div className="workspace-topline"><span>YOUR ACCOUNT <b>/</b> SETTINGS</span><span>PRIVATE <i /></span></div>
         <section className="workspace-welcome"><div><span className="eyebrow"><span className="eyebrow-line" /> YOUR ACCOUNT</span><h1>Profile &amp; <em>security.</em></h1><p>Manage your public byline, sessions, and publication access.</p></div></section>
@@ -263,6 +325,17 @@ export default function SettingsPage() {
         </section>
 
         <section className="settings-card">
+          <div className="settings-card-heading">
+            <div><span className="eyebrow">PRIVATE NOTE ENCRYPTION</span><h2>Recovery key</h2></div>
+          </div>
+          <p className="settings-help">Encrypted notes use a browser-held AES-GCM key. Export an encrypted backup to move that key to another device. The passphrase is never sent to FIELDNOTES.</p>
+          <div className="settings-actions">
+            <button className="button button-outline button-small" onClick={() => void exportEncryptedKey()} disabled={busy === "private-key-export"}>{busy === "private-key-export" ? "Preparing…" : "Export encrypted key"} <span>↓</span></button>
+            <button className="text-button" onClick={() => void importEncryptedKey()} disabled={busy === "private-key-import"}>{busy === "private-key-import" ? "Importing…" : "Import backup"} </button>
+          </div>
+        </section>
+
+        <section className="settings-card">
           <div className="settings-card-heading"><div><span className="eyebrow">CONNECTED SIGN-IN</span><h2>Linked accounts</h2></div></div>
           <div className="settings-linked-list">
             <div><b>Google</b><span>{user.linkedAccounts?.google ? "Connected" : "Not connected"}</span></div>
@@ -274,6 +347,16 @@ export default function SettingsPage() {
             <button className="text-button" onClick={() => void signOutAndReturn()}>Sign out</button>
           </div>
         </section>
+
+        {user.linkedAccounts?.password && <section className="settings-card">
+          <div className="settings-card-heading"><div><span className="eyebrow">PASSWORD SECURITY</span><h2>Change password</h2></div></div>
+          <form className="settings-form" onSubmit={changePassword}>
+            <label>Current password<input name="currentPassword" type="password" required minLength={1} maxLength={128} autoComplete="current-password" /></label>
+            <label>New password<input name="newPassword" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label>
+            <label>Confirm new password<input name="confirmation" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label>
+            <button className="button button-dark button-small" disabled={busy === "change-password"}>{busy === "change-password" ? "Changing…" : "Change password"}</button>
+          </form>
+        </section>}
 
         <section className="settings-card">
           <div className="settings-card-heading"><div><span className="eyebrow">SESSION SECURITY</span><h2>Active sessions</h2></div><button className="button button-outline button-small" onClick={() => void logoutAll()} disabled={busy === "logout-all"}>{busy === "logout-all" ? "Signing out…" : "Sign out all"}</button></div>
