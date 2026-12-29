@@ -50,6 +50,12 @@ app.use((request, _response, next) => {
   }
   next();
 });
+app.use((request, response, next) => {
+  const requestId = request.get("x-request-id") || randomUUID();
+  response.setHeader("x-request-id", requestId);
+  request.log = request.log.child({ requestId });
+  next();
+});
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.use(pinoHttp({
@@ -59,12 +65,6 @@ app.use(pinoHttp({
     censor: "[Redacted]"
   }
 }));
-app.use((request, response, next) => {
-  const requestId = request.get("x-request-id") || randomUUID();
-  response.setHeader("x-request-id", requestId);
-  request.log = request.log.child({ requestId });
-  next();
-});
 
 app.use("/api/v1/auth", authRateLimit("auth-global", 20, 15 * 60), authRoutes);
 app.use("/api/v1/files", fileRoutes);

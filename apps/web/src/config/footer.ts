@@ -49,7 +49,6 @@ export const footerGroups: FooterGroup[] = [
       { label: "Cookies", href: "/legal/cookies", availability: "draft" },
       { label: "Content policy", href: "/legal/content-policy", availability: "draft" },
       { label: "Copyright", href: "/legal/copyright", availability: "draft" },
-      { label: "Legal centre", href: "/legal", availability: "available" },
       { label: "Accessibility", href: "/legal/accessibility", availability: "draft" },
       { label: "Research integrity", href: "/legal/research-integrity", availability: "draft" },
       { label: "Data retention", href: "/legal/data-retention", availability: "draft" },
