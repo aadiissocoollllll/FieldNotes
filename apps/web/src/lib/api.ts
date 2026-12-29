@@ -1,4 +1,6 @@
-const baseUrl = process.env.NEXT_PUBLIC_API_URL;
+const baseUrl = typeof window === "undefined"
+  ? process.env.THANATOS_API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL
+  : "/api/v1";
 if (!baseUrl) throw new Error("NEXT_PUBLIC_API_URL is required");
 
 export class ApiError extends Error {
