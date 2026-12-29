@@ -46,6 +46,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     sendEmailChangeEmail,
     ...overrides
   };
+
   const routes = Router();
   const registration = z.object({
     email: z.string().email().max(254).transform((value) => value.toLowerCase()),
@@ -1063,6 +1064,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     await issueSession(user.id, response);
     response.redirect(new URL("/studio", env.WEB_ORIGIN).toString());
   }));
+
   return routes;
 }
 
