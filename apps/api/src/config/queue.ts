@@ -4,10 +4,10 @@ import { env } from "./env";
 const connection = {
   url: env.REDIS_URL,
   maxRetriesPerRequest: null,
-  connectTimeout: 5_000,
+  connectTimeout: 10_000,
   enableReadyCheck: false,
   lazyConnect: true,
-  retryStrategy: (attempt: number) => Math.min(attempt * 1_000, 5_000)
+  retryStrategy: (attempt: number) => Math.min(attempt * 500, 5_000)
 };
 
 export const notifications = new Queue("fieldnotes-notifications", {
