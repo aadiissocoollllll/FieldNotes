@@ -5,7 +5,7 @@ import { closeStorageConnections } from "./services/storage";
 import app from "./app";
 
 const server = app.listen(env.API_PORT, () => {
-  console.info(`FIELDNOTES API listening on port ${env.API_PORT}`);
+  console.info(`THANATOS API listening on port ${env.API_PORT}`);
 });
 
 async function shutdown(signal: string): Promise<void> {

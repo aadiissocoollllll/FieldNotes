@@ -5,7 +5,9 @@ import Redis from "ioredis";
 config({ path: resolve(__dirname, "../../../.env") });
 
 async function showWorkerStatus(): Promise<void> {
-  const redis = new Redis(process.env.REDIS_URL || "redis://localhost:6379", { maxRetriesPerRequest: null });
+  const redisUrl = process.env.REDIS_URL;
+  if (!redisUrl) throw new Error("REDIS_URL is required");
+  const redis = new Redis(redisUrl, { maxRetriesPerRequest: null });
   try {
     const value = await redis.get("fieldnotes:worker:last-seen");
     if (!value) {

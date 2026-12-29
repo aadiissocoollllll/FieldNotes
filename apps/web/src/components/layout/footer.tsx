@@ -67,11 +67,11 @@ export function Footer() {
     <footer className="site-footer">
       <div className="footer-main">
         <div className="footer-intro">
-          <Link href="/" className="footer-wordmark" aria-label="Fieldnotes home">
-            <span className="brand-mark">F</span> FIELDNOTES
+          <Link href="/" className="footer-wordmark" aria-label="THANATOS home">
+            <span className="brand-mark">F</span> THANATOS
           </Link>
-          <h2>Independent journalism.<br /><em>Built on research.</em></h2>
-          <p>A publishing and research platform for independent journalists, writers, and editorial organizations.</p>
+          <h2>Research, evidence<br /><em>and knowledge.</em></h2>
+          <p>Editorial publishing, scholarly documents, research projects and references in a connected platform.</p>
           <div className="footer-actions">
             <Link href="/signin?create=1">Create a publication <span aria-hidden="true">↗</span></Link>
             <Link href="/discover">Explore reporting <span aria-hidden="true">↗</span></Link>
@@ -97,8 +97,8 @@ export function Footer() {
         </div>
       </div>
       <div className="footer-bottom">
-        <span>© {new Date().getFullYear()} FIELDNOTES. All rights reserved.</span>
-        <span className="footer-bottom-motto">Independent journalism. Built on research.</span>
+        <span>© {new Date().getFullYear()} THANATOS. All rights reserved.</span>
+        <span className="footer-bottom-motto">Research, Evidence &amp; Knowledge Infrastructure</span>
         <nav aria-label="Legal">
           <Link href="/legal/privacy">Privacy</Link>
           <Link href="/legal/terms">Terms</Link>

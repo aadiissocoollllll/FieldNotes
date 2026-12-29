@@ -30,7 +30,7 @@ export async function GET() {
     const pubDate = article.publishedAt ? new Date(article.publishedAt).toUTCString() : "";
     return [`<item><title>${escapeXml(article.title)}</title><link>${link}</link><guid isPermaLink="true">${link}</guid><description>${escapeXml(article.excerpt)}</description><dc:creator>${escapeXml(article.author.name)}</dc:creator>${pubDate ? `<pubDate>${pubDate}</pubDate>` : ""}</item>`];
   }).join("");
-  const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>FIELDNOTES — Published reporting</title><link>${canonicalSiteUrl}</link><description>Recently published journalism and investigations from FIELDNOTES.</description><language>en</language>${items}</channel></rss>`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>THANATOS — Published reporting</title><link>${canonicalSiteUrl}</link><description>Recently published journalism and investigations from THANATOS.</description><language>en</language>${items}</channel></rss>`;
   return new Response(xml, {
     headers: { "content-type": "application/rss+xml; charset=utf-8", "cache-control": "public, max-age=300, s-maxage=300" }
   });

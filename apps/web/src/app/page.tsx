@@ -11,7 +11,7 @@ export default function HomePage() {
         <div className="hero-copy">
           <div className="eyebrow"><span className="eyebrow-line" /> AN INDEPENDENT JOURNALISM PLATFORM <span className="eyebrow-index">INDEPENDENT, ALWAYS</span></div>
           <h1>Independent journalism.<br />Built on <em>research.</em></h1>
-          <p className="hero-intro">FIELDNOTES gives independent journalists and editorial teams a place to investigate, document, and publish stories with clarity and accountability.</p>
+          <p className="hero-intro">THANATOS gives independent journalists and editorial teams a place to investigate, document, and publish stories with clarity and accountability.</p>
           <div className="hero-actions">
             <Link href="/publications" className="button button-lime">Explore publications <span>↗</span></Link>
             <Link href="/signin?create=1" className="button button-ghost">Start publishing <span>→</span></Link>
@@ -31,7 +31,7 @@ export default function HomePage() {
         <div className="hero-bottom"><span>01 — THE WORKSPACE</span><span>02 — THE PUBLICATION</span><span>SCROLL TO EXPLORE <b>↓</b></span></div>
       </section>
       <section className="intro-strip">
-        <span className="section-index">FIELDNOTES / 001</span>
+        <span className="section-index">THANATOS / 001</span>
         <p>Reporting is a process, not a post.<br /><em>Keep every part of it connected.</em></p>
         <span className="intro-note">From the first source<br />to the published correction.</span>
       </section>
@@ -46,6 +46,13 @@ export default function HomePage() {
       <section className="latest-section">
         <div className="latest-heading"><div><span className="eyebrow"><span className="eyebrow-line" /> THE PUBLIC RECORD</span><h2>Stories worth<br /><em>staying with.</em></h2></div><Link className="button button-outline" href="/discover">All reporting <span>↗</span></Link></div>
         <ArticleList />
+      </section>
+      <section className="home-research-section">
+        <div className="home-research-heading">
+          <div><span className="eyebrow"><span className="eyebrow-line" /> SCHOLARLY WORK</span><h2>Research, with<br /><em>room to examine.</em></h2></div>
+          <div><p>Read documents with their methods, findings, limitations and references intact.</p><Link className="button button-outline" href="/research">Explore research <span>↗</span></Link></div>
+        </div>
+        <ArticleList contentType="RESEARCH_PAPER" />
       </section>
       <section className="home-publications-section">
         <div className="home-publications-heading">
@@ -64,7 +71,7 @@ export default function HomePage() {
         <blockquote>“The work behind a story<br />should be <em>as trustworthy</em><br />as the story itself.”</blockquote>
         <div className="manifesto-bottom"><span>RESEARCH PRIVATELY.<br />PUBLISH TRANSPARENTLY.</span><span className="manifesto-mark">F<span>/</span>N</span><span>BUILT FOR INDEPENDENT<br />REPORTING, EVERYWHERE.</span></div>
       </section>
-      <section className="closing-cta"><div><span className="eyebrow"><span className="eyebrow-line" /> YOUR NEXT QUESTION STARTS HERE</span><h2>Make room for<br /><em>the whole story.</em></h2></div><Link className="button button-dark" href="/signin?create=1">Start your Fieldnotes <span>↗</span></Link></section>
+      <section className="closing-cta"><div><span className="eyebrow"><span className="eyebrow-line" /> YOUR NEXT QUESTION STARTS HERE</span><h2>Make room for<br /><em>the whole story.</em></h2></div><Link className="button button-dark" href="/signin?create=1">Start your Thanatos <span>↗</span></Link></section>
     </>
   );
 }

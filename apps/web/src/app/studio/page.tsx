@@ -9,13 +9,15 @@ import { WorkspaceSidebar } from "@/components/workspace-sidebar";
 
 type Investigation = { id: string; title: string; description: string; status: string; updatedAt: string; _count?: { sourceLinks: number; notes: number; articles: number } };
 type Publication = { id: string; name: string; slug: string; members: { role: string }[]; _count: { articles: number } };
-type Article = { id: string; title: string; status: string; updatedAt: string; publication: { name: string } | null; topics: { name: string; slug: string }[] };
+type ResearchProject = { id: string; title: string };
+type Article = { id: string; title: string; status: string; updatedAt: string; contentType: string; publication: { name: string } | null; topics: { name: string; slug: string }[] };
 
 export default function StudioPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const [investigations, setInvestigations] = useState<Investigation[]>([]);
   const [publications, setPublications] = useState<Publication[]>([]);
+  const [researchProjects, setResearchProjects] = useState<ResearchProject[]>([]);
   const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -26,14 +28,16 @@ export default function StudioPage() {
 
   const load = useCallback(async () => {
     try {
-      const [investigationResult, publicationResult, articleResult] = await Promise.all([
+      const [investigationResult, publicationResult, articleResult, projectResult] = await Promise.all([
         api<{ investigations: Investigation[] }>("/investigations"),
         api<{ publications: Publication[] }>("/publications"),
-        api<{ articles: Article[] }>("/articles")
+        api<{ articles: Article[] }>("/articles"),
+        api<{ projects: ResearchProject[] }>("/research/projects")
       ]);
       setInvestigations(investigationResult.investigations);
       setPublications(publicationResult.publications);
       setArticles(articleResult.articles);
+      setResearchProjects(projectResult.projects);
       setError("");
     } catch (problem) {
       if (problem instanceof ApiError && problem.status === 401) router.replace("/signin");
@@ -76,7 +80,9 @@ export default function StudioPage() {
         method: "POST",
         body: JSON.stringify({
           title: form.get("title"),
+          contentType: form.get("contentType"),
           publicationId: form.get("publicationId") || undefined,
+          projectId: form.get("projectId") || undefined,
           investigationId: form.get("investigationId") || undefined
         })
       });
@@ -113,8 +119,8 @@ export default function StudioPage() {
       <main className="workspace-main">
         <div className="workspace-topline"><span>RESEARCH STUDIO <b>/</b> OVERVIEW</span><span>PRIVATE WORKSPACE <i /></span></div>
         <section className="workspace-welcome">
-          <div><span className="eyebrow"><span className="eyebrow-line" /> YOUR FIELDNOTES, IN ONE PLACE</span><h1>Good morning,<br /><em>{user?.name.split(" ")[0]}.</em></h1><p>Pick up the thread. Your next story is already taking shape.</p></div>
-          <button className="button button-dark" onClick={() => setPanel("article")}>New story <span>＋</span></button>
+          <div><span className="eyebrow"><span className="eyebrow-line" /> YOUR THANATOS, IN ONE PLACE</span><h1>Good morning,<br /><em>{user?.name.split(" ")[0]}.</em></h1><p>Pick up the thread. Your next story is already taking shape.</p></div>
+          <button className="button button-dark" onClick={() => setPanel("article")}>New work <span>＋</span></button>
         </section>
         {error && <div className="notice notice-error" role="alert">{error}</div>}
         <div className="metric-row">
@@ -156,10 +162,17 @@ export default function StudioPage() {
           <button className="modal-close" onClick={() => setPanel(null)} aria-label="Close">×</button>
           <span className="eyebrow"><span className="eyebrow-line" /> {panel === "investigation" ? "A PRIVATE SPACE" : panel === "publication" ? "YOUR PUBLIC IDENTITY" : "THE NEXT STORY"}</span>
           <h2 id="modal-title">{panel === "investigation" ? "Start an investigation." : panel === "publication" ? "Create a publication." : "Open a new draft."}</h2>
-          <p>{panel === "investigation" ? "Keep the record, sources, and open questions together." : panel === "publication" ? "Give your reporting a public home." : "Start a story, then save every draft as you work."}</p>
+          <p>{panel === "investigation" ? "Keep the record, sources, and open questions together." : panel === "publication" ? "Give your reporting a public home." : "Choose the kind of work you intend to create. The editor and validation rules will follow."}</p>
           {panel === "investigation" ? <form onSubmit={createInvestigation} className="modal-form"><label>Investigation title<input name="title" required minLength={3} maxLength={180} autoFocus placeholder="What are you looking into?" /></label><label>Working description<textarea name="description" maxLength={5000} rows={3} placeholder="A note to your future self…" /></label><button className="button button-dark" disabled={saving}>{saving ? "Creating…" : "Create private workspace"} <span>↗</span></button></form> :
             panel === "publication" ? <form onSubmit={createPublication} className="modal-form"><label>Publication name<input name="name" required minLength={2} maxLength={120} autoFocus placeholder="The name readers will see" /></label><label>About this publication<textarea name="description" maxLength={2000} rows={3} placeholder="What does this publication cover?" /></label><button className="button button-dark" disabled={saving}>{saving ? "Creating…" : "Create publication"} <span>↗</span></button></form> :
-              <form onSubmit={createArticle} className="modal-form"><label>Working title<input name="title" required maxLength={240} autoFocus defaultValue="Untitled investigation" /></label><label>Publication<select name="publicationId" defaultValue="" required><option value="" disabled>Choose a publication</option>{publications.map((publication) => <option value={publication.id} key={publication.id}>{publication.name}</option>)}</select></label><label>Connected investigation <span className="optional-label">OPTIONAL</span><select name="investigationId" defaultValue=""><option value="">None yet</option>{investigations.map((investigation) => <option value={investigation.id} key={investigation.id}>{investigation.title}</option>)}</select></label>{publications.length === 0 && <p className="inline-hint">Create a publication first so your story has an editorial home.</p>}<button className="button button-dark" disabled={saving || publications.length === 0}>{saving ? "Opening…" : "Start writing"} <span>↗</span></button></form>}
+              <form onSubmit={createArticle} className="modal-form">
+                <label>What are you creating?<select name="contentType" defaultValue="STORY" required><optgroup label="Editorial"><option value="STORY">Story</option><option value="ARTICLE">Article</option><option value="INVESTIGATION">Investigation</option><option value="INTERVIEW">Interview</option><option value="ESSAY">Essay</option><option value="ANALYSIS">Analysis</option><option value="OPINION">Opinion</option><option value="REVIEW">Review</option><option value="EXPLAINER">Explainer</option></optgroup><optgroup label="Research"><option value="RESEARCH_PAPER">Research paper</option><option value="RESEARCH_NOTE">Research note</option><option value="WHITE_PAPER">White paper</option><option value="TECHNICAL_REPORT">Technical report</option><option value="RESEARCH_BRIEF">Research brief</option><option value="POLICY_BRIEF">Policy brief</option><option value="WORKING_PAPER">Working paper</option><option value="CASE_STUDY">Case study</option><option value="DATASET">Dataset</option></optgroup></select></label>
+                <label>Working title<input name="title" required maxLength={240} autoFocus defaultValue="Untitled work" /></label>
+                <label>Publication <span className="optional-label">OPTIONAL</span><select name="publicationId" defaultValue=""><option value="">Publish directly on THANATOS</option>{publications.map((publication) => <option value={publication.id} key={publication.id}>{publication.name}</option>)}</select></label>
+                <label>Research project <span className="optional-label">OPTIONAL</span><select name="projectId" defaultValue=""><option value="">No project</option>{researchProjects.map((project) => <option value={project.id} key={project.id}>{project.title}</option>)}</select></label>
+                <label>Connected investigation <span className="optional-label">OPTIONAL</span><select name="investigationId" defaultValue=""><option value="">None yet</option>{investigations.map((investigation) => <option value={investigation.id} key={investigation.id}>{investigation.title}</option>)}</select></label>
+                <button className="button button-dark" disabled={saving}>{saving ? "Opening…" : "Start writing"} <span>↗</span></button>
+              </form>}
           {error && <div className="notice notice-error" role="alert">{error}</div>}
         </section>
       </div>}

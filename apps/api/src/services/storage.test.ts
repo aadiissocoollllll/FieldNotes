@@ -5,7 +5,7 @@ import test from "node:test";
 
 test("S3-compatible storage writes, reads, and deletes objects through a private endpoint", async () => {
   const objects = new Map<string, Buffer>();
-  const bucket = "fieldnotes-test";
+  const bucket = "thanatos-test";
   const server = createServer(async (request, response) => {
     const path = new URL(request.url ?? "/", `http://${request.headers.host}`).pathname;
     const key = path.slice(`/${bucket}/`.length);

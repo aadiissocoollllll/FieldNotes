@@ -2,7 +2,7 @@
 
 ## Current use
 
-The API uses Redis through BullMQ for the `fieldnotes-notifications` queue and queries queue counts in `GET /health`. The separate worker uses BullMQ/ioredis and currently runs with `concurrency: 5`. Submission-created and submission-updated events are enqueued. The worker currently logs the event type and ID; it does **not** deliver notifications or email.
+The API uses Redis through BullMQ for the `thanatos-notifications` queue and queries queue counts in `GET /health`. The separate worker uses BullMQ/ioredis and currently runs with `concurrency: 5`. Submission-created and submission-updated events are enqueued. The worker currently logs the event type and ID; it does **not** deliver notifications or email.
 
 Redis is therefore a current service dependency. MongoDB, Kafka, RabbitMQ, and WebSockets are not used by the repository.
 
@@ -23,8 +23,8 @@ Deploy one independent worker process, not a worker inside each API replica:
 
 ```sh
 npm ci
-npm run build -w @fieldnotes/worker
-npm run start -w @fieldnotes/worker
+npm run build -w @thanatos/worker
+npm run start -w @thanatos/worker
 ```
 
 Required worker environment: `REDIS_URL`. `LOG_LEVEL` is optional (defaults to `info`). The worker has no HTTP port or health endpoint. Use the host's process health/restart status and logs; add queue-depth/oldest-job alerts before relying on it for important work.

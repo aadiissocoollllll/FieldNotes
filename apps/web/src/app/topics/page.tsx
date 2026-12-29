@@ -3,7 +3,7 @@ import { TopicsDirectory } from "@/components/topics-directory";
 
 export const metadata: Metadata = {
   title: "Topics",
-  description: "Explore subjects attached to published FIELDNOTES reporting."
+  description: "Explore subjects attached to published THANATOS reporting."
 };
 
 export default function TopicsPage() {

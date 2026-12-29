@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ArticleFormat, ArticleStatus, EditorialSection } from "../generated/prisma/client";
+import { ArticleFormat, ArticleStatus, ContentType, ContentVisibility, EditorialSection } from "../generated/prisma/client";
 import { buildPublicArticleWhere } from "./discovery";
 
-test("public article queries always exclude drafts and publication-less articles", () => {
+test("public article queries include direct publication and exclude drafts and private content", () => {
   const where = buildPublicArticleWhere({});
   assert.equal(where.status, ArticleStatus.PUBLISHED);
-  assert.deepEqual(where.publicationId, { not: null });
+  assert.equal(where.visibility, ContentVisibility.PUBLIC);
+});
+
+test("public article queries filter by first-class content type", () => {
+  const where = buildPublicArticleWhere({ contentType: ContentType.RESEARCH_PAPER });
+  assert.equal(where.contentType, ContentType.RESEARCH_PAPER);
 });
 
 test("discovery applies section, format, topic, publication, author, and text filters together", () => {

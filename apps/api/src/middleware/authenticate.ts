@@ -43,18 +43,18 @@ export async function issueSession(
   response.cookie(cookieName, token, {
     httpOnly: true,
     secure: env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: env.NODE_ENV === "production" ? "none" : "lax",
     maxAge: 2 * 60 * 60 * 1000,
     path: "/"
   });
 }
 
 export function clearSession(response: Response): void {
-  response.clearCookie(cookieName, { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: "lax", path: "/" });
+  response.clearCookie(cookieName, { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: env.NODE_ENV === "production" ? "none" : "lax", path: "/" });
 }
 
 export function clearOAuthState(response: Response): void {
-  response.clearCookie(oauthStateCookieName, { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: "lax", path: "/" });
+  response.clearCookie(oauthStateCookieName, { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: env.NODE_ENV === "production" ? "none" : "lax", path: "/" });
 }
 
 export async function revokeCurrentSession(

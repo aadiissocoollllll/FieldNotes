@@ -8,14 +8,12 @@ import { useAuth } from "@/lib/auth";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const publicLinks = [
-  { label: "Home", href: "/" },
   { label: "Discover", href: "/discover" },
+  { label: "Editorial", href: "/stories" },
+  { label: "Research", href: "/research" },
   { label: "Publications", href: "/publications" },
-  { label: "Investigations", href: "/investigations" },
-  { label: "Disciplines", href: "/disciplines" },
   { label: "Topics", href: "/topics" },
-  { label: "Engineering", href: "/sections/engineering" },
-  { label: "About", href: "/about" }
+  { label: "Authors", href: "/search?type=authors" },
 ];
 
 export function Header() {
@@ -61,23 +59,23 @@ export function Header() {
   return (
     <>
       <header className="site-header">
-        <Link className="brand" href="/" aria-label="Fieldnotes home" onClick={closeMenu}>
+        <Link className="brand" href="/" aria-label="Thanatos home" onClick={closeMenu}>
           <span className="brand-mark" aria-hidden="true">F</span>
-          <span>FIELDNOTES</span>
+          <span>THANATOS</span>
         </Link>
         <nav id="main-navigation" className={menuOpen ? "main-nav main-nav-open" : "main-nav"} aria-label="Main navigation">
           {publicLinks.map(({ label, href }) => {
             const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
             return <Link key={href} className={active ? "active" : ""} href={href} onClick={closeMenu}>{label}</Link>;
           })}
-          <Link className="mobile-search-link" href="/search" onClick={closeMenu}>Search FIELDNOTES</Link>
+          <Link className="mobile-search-link" href="/search" onClick={closeMenu}>Search THANATOS</Link>
           {user && <Link className="mobile-studio-link" href="/studio" onClick={closeMenu}>Research studio</Link>}
           {user && <Link className="mobile-studio-link" href="/settings" onClick={closeMenu}>Account settings</Link>}
           {user && <button className="mobile-sign-in mobile-menu-sign-out" onClick={() => { closeMenu(); void handleSignOutAndReturn(); }}>Sign out</button>}
           {!loading && !user && <Link className="mobile-sign-in" href="/signin" onClick={closeMenu}>Sign in</Link>}
         </nav>
         <div className="header-actions">
-          <Link className="search-link" href="/search" aria-label="Search FIELDNOTES" title="Search FIELDNOTES">
+          <Link className="search-link" href="/search" aria-label="Search THANATOS" title="Search THANATOS">
             <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
           </Link>
           {user && <Link className="header-notification-link" href="/notifications" aria-label="Notifications" title="Notifications">◇</Link>}

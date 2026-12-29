@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: { params: Promise<RouteParams
       description: article.excerpt || article.subtitle,
       publishedTime: article.publishedAt,
       authors: [article.author.name],
-      siteName: "FIELDNOTES"
+      siteName: "THANATOS"
     }
   };
 }

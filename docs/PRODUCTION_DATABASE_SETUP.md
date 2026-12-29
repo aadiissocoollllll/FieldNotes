@@ -21,14 +21,14 @@ The Prisma runtime uses `new PrismaPg({ connectionString: env.DATABASE_URL })`. 
 
 ## Migrations and seed data
 
-There is no seed script. No demo user, publication, or editorial content is created automatically. The migration runner is `npm run db:migrate -w @fieldnotes/api`; the migration directory is `apps/api/prisma/migrations`.
+There is no seed script. No demo user, publication, or editorial content is created automatically. The migration runner is `npm run db:migrate -w @thanatos/api`; the migration directory is `apps/api/prisma/migrations`.
 
 The profile/session release adds `20261225200000_profile_sessions`, which adds public profile fields and the `UserSession` table. Apply it before deploying code that lists or revokes sessions; do not create the table manually.
 
 Before applying migrations, take a provider snapshot or verified logical backup. Run migrations once, from a deployment/pre-deploy job with `MIGRATION_DATABASE_URL` set to the direct URI, before serving code that depends on the new schema:
 
 ```sh
-npm run db:migrate -w @fieldnotes/api
+npm run db:migrate -w @thanatos/api
 ```
 
 This command runs `prisma migrate deploy`; it applies only checked-in migrations and does not create a shadow database. Do not use `prisma migrate dev` against production.
@@ -38,7 +38,7 @@ For the current release pipeline, the API build needs the Prisma client generate
 ```sh
 npm ci
 npm run db:generate
-npm run build -w @fieldnotes/api
+npm run build -w @thanatos/api
 ```
 
 Use additive, backward-compatible migrations for rolling deployments. Review generated SQL before applying it, particularly destructive `DROP`/`ALTER` statements. Do not run migrations once per API replica.
@@ -65,7 +65,7 @@ The local commands in this repository are:
 
 ```sh
 npm run db:generate
-npm run db:migrate -w @fieldnotes/api
+npm run db:migrate -w @thanatos/api
 ```
 
 With secrets stored in a platform shell/job, run the migration there. Avoid putting credentials directly in shell command history or CI logs.
@@ -80,8 +80,8 @@ With secrets stored in a platform shell/job, run the migration there. Avoid putt
   ```sh
   pg_dump --format=custom --no-owner --no-acl \
     --dbname="$MIGRATION_DATABASE_URL" \
-    --file=fieldnotes-production-YYYY-MM-DD.dump
-  pg_restore --list fieldnotes-production-YYYY-MM-DD.dump
+    --file=thanatos-production-YYYY-MM-DD.dump
+  pg_restore --list thanatos-production-YYYY-MM-DD.dump
   ```
 
 - Restore only into a new, isolated staging database first:
@@ -89,7 +89,7 @@ With secrets stored in a platform shell/job, run the migration there. Avoid putt
   ```sh
   pg_restore --exit-on-error --no-owner --no-acl \
     --dbname="$RESTORE_DATABASE_URL" \
-    fieldnotes-production-YYYY-MM-DD.dump
+    thanatos-production-YYYY-MM-DD.dump
   ```
 
 - Encrypt exports at rest, restrict access, define retention/deletion dates, and keep backup credentials separate from runtime credentials. Never commit a dump or upload it to a public bucket.

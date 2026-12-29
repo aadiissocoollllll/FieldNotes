@@ -1,4 +1,4 @@
-const databaseName = "fieldnotes-private-vault";
+const databaseName = "thanatos-private-vault";
 const storeName = "keys";
 const keyName = "research-note-key";
 
@@ -102,14 +102,14 @@ export async function exportPrivateKeyBackup(passphrase: string): Promise<string
     nonce: bytesToBase64(nonce),
     ciphertext: bytesToBase64(new Uint8Array(ciphertext))
   });
-  return `FIELDNOTES-PRIVATE-KEY:${btoa(payload)}`;
+  return `THANATOS-PRIVATE-KEY:${btoa(payload)}`;
 }
 
 export async function importPrivateKeyBackup(backup: string): Promise<void> {
   const passphrase = window.prompt("Enter your recovery passphrase");
   if (!passphrase) throw new Error("Recovery passphrase is required.");
-  if (!backup.startsWith("FIELDNOTES-PRIVATE-KEY:")) throw new Error("This is not a FIELDNOTES private-key backup.");
-  const payload = JSON.parse(atob(backup.slice("FIELDNOTES-PRIVATE-KEY:".length))) as {
+  if (!backup.startsWith("THANATOS-PRIVATE-KEY:")) throw new Error("This is not a THANATOS private-key backup.");
+  const payload = JSON.parse(atob(backup.slice("THANATOS-PRIVATE-KEY:".length))) as {
     version: number;
     algorithm: string;
     kdf: string;

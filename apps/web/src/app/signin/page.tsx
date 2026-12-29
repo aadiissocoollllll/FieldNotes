@@ -45,7 +45,7 @@ export default function SignInPage() {
       router.push("/studio");
       router.refresh();
     } catch (problem) {
-      setError(problem instanceof ApiError ? problem.message : "Could not connect to FIELDNOTES. Try again.");
+      setError(problem instanceof ApiError ? problem.message : "Could not connect to THANATOS. Try again.");
     } finally {
       setBusy(false);
     }
@@ -54,16 +54,20 @@ export default function SignInPage() {
   return (
     <section className="auth-page">
       <div className="auth-aside">
-        <Link href="/" className="auth-wordmark">FIELDNOTES<span> / THE WORKSPACE</span></Link>
+        <Link href="/" className="auth-wordmark">THANATOS<span> / THE WORKSPACE</span></Link>
         <div className="auth-aside-copy"><span className="eyebrow eyebrow-light"><span className="eyebrow-line" /> FOR THE QUESTIONS THAT MATTER</span><h1>Your work.<br />Your sources.<br /><em>Your story.</em></h1><p>A private space to follow the evidence, and a public home for what you uncover.</p></div>
         <span className="auth-aside-footer">RESEARCH PRIVATELY. PUBLISH TRANSPARENTLY.</span>
       </div>
       <div className="auth-form-side">
         <div className="auth-form-wrap">
           <span className="eyebrow"><span className="eyebrow-line" /> {createAccount ? "MAKE YOURSELF AT HOME" : "GOOD TO HAVE YOU BACK"}</span>
-          <h2>{createAccount ? "Start your\nFieldnotes." : "Welcome\nback."}</h2>
+          <h2>{createAccount ? "Start your\nThanatos." : "Welcome\nback."}</h2>
           <p className="auth-lede">{createAccount ? "A little space for the work that moves us forward." : "Pick up where your questions left off."}</p>
           <a className="button button-outline auth-google" href={apiUrl("/auth/google")}><span className="google-g">G</span> Continue with Google <span>↗</span></a>
+          <div className="auth-provider-actions">
+            <a className="button button-outline" href={apiUrl("/auth/github")}><span aria-hidden="true">GH</span> Continue with GitHub <span>↗</span></a>
+            <a className="button button-outline" href={apiUrl("/auth/ieee")}><span aria-hidden="true">IEEE</span> Continue with IEEE <span>↗</span></a>
+          </div>
           <div className="form-divider"><span /> OR WITH EMAIL <span /></div>
           <form className="auth-form" ref={formRef} onSubmit={submit}>
             {createAccount && <label>Full name<input autoComplete="name" name="name" required minLength={2} maxLength={100} placeholder="How should we address you?" /></label>}
@@ -101,7 +105,7 @@ export default function SignInPage() {
                   router.push("/studio");
                   router.refresh();
                 } catch (problem) {
-                  setError(problem instanceof ApiError ? problem.message : "Could not connect to FIELDNOTES. Try again.");
+                  setError(problem instanceof ApiError ? problem.message : "Could not connect to THANATOS. Try again.");
                 } finally {
                   setBusy(false);
                 }
@@ -109,7 +113,7 @@ export default function SignInPage() {
             }}>{busy ? "One moment…" : createAccount ? "Create your account" : "Sign in"} <span>↗</span></button>
           </form>
           {!createAccount && <p className="auth-toggle"><Link href="/forgot-password">Forgot your password?</Link> · <Link href="/verify-email">Resend verification email</Link></p>}
-          <p className="auth-toggle">{createAccount ? "Already have an account?" : "New to Fieldnotes?"} <button onClick={() => { setCreateAccount(!createAccount); setError(""); }}>{createAccount ? "Sign in" : "Create an account"}</button></p>
+          <p className="auth-toggle">{createAccount ? "Already have an account?" : "New to Thanatos?"} <button onClick={() => { setCreateAccount(!createAccount); setError(""); }}>{createAccount ? "Sign in" : "Create an account"}</button></p>
           <p className="auth-terms">By continuing, you agree to use this space responsibly. Protect sensitive sources and only upload materials you are authorized to store.</p>
         </div>
       </div>

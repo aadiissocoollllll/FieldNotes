@@ -1,4 +1,5 @@
 import express from "express";
+import { randomUUID } from "node:crypto";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import helmet from "helmet";
@@ -58,11 +59,30 @@ app.use(pinoHttp({
     censor: "[Redacted]"
   }
 }));
+app.use((request, response, next) => {
+  const requestId = request.get("x-request-id") || randomUUID();
+  response.setHeader("x-request-id", requestId);
+  request.log = request.log.child({ requestId });
+  next();
+});
 
 app.use("/api/v1/auth", authRateLimit("auth-global", 20, 15 * 60), authRoutes);
 app.use("/api/v1/files", fileRoutes);
 app.use("/api/v1/investigations", investigationRoutes);
 app.use("/api/v1", platformRoutes);
+
+app.get(["/live", "/api/live"], (_request, response) => {
+  response.status(200).json({ status: "alive" });
+});
+
+app.get(["/ready", "/api/ready"], async (_request, response) => {
+  const databaseReady = await database.$queryRaw`SELECT 1`.then(() => true).catch(() => false);
+  const redisReady = await notifications.getJobCounts().then(() => true).catch(() => false);
+  response.status(databaseReady && redisReady ? 200 : 503).json({
+    status: databaseReady && redisReady ? "ready" : "not-ready",
+    services: { database: databaseReady, redis: redisReady }
+  });
+});
 
 app.get(["/health", "/api/health"], async (_request, response) => {
   let databaseHealthy = false;

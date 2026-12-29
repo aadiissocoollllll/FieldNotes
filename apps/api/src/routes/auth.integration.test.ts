@@ -168,7 +168,7 @@ test("password registration, verification, reset, session invalidation, and rate
     const deletion = await request("/account", "DELETE", undefined, deletionSession);
     assert.equal(deletion.status, 204);
     const deletedUser = await database.user.findUniqueOrThrow({ where: { id: userId } });
-    assert.equal(deletedUser.name, "Former FIELDNOTES contributor");
+    assert.equal(deletedUser.name, "Former THANATOS contributor");
     assert.equal(deletedUser.bio, "");
     assert.equal(deletedUser.passwordHash, null);
     assert.ok(deletedUser.deletedAt);

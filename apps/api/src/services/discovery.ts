@@ -1,4 +1,4 @@
-import { ArticleFormat, ArticleStatus, EditorialSection } from "../generated/prisma/client";
+import { ArticleFormat, ArticleStatus, ContentVisibility, ContentType, EditorialSection } from "../generated/prisma/client";
 import type { Prisma } from "../generated/prisma/client";
 
 export type DiscoveryFilters = {
@@ -9,12 +9,14 @@ export type DiscoveryFilters = {
   publication?: string;
   author?: string;
   since?: "7d" | "30d" | "365d";
+  contentType?: ContentType;
 };
 
 export function buildPublicArticleWhere(filters: DiscoveryFilters): Prisma.ArticleWhereInput {
   return {
     status: ArticleStatus.PUBLISHED,
-    publicationId: { not: null },
+    visibility: ContentVisibility.PUBLIC,
+    ...(filters.contentType ? { contentType: filters.contentType } : {}),
     ...(filters.section ? { section: filters.section } : {}),
     ...(filters.format ? { format: filters.format } : {}),
     ...(filters.topic ? { topics: { some: { topic: { slug: filters.topic } } } } : {}),

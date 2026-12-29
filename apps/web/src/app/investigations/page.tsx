@@ -4,7 +4,7 @@ import { ArticleList } from "@/components/article-list";
 
 export const metadata: Metadata = {
   title: "Investigations",
-  description: "Read published reporting from FIELDNOTES publications."
+  description: "Read published reporting from THANATOS publications."
 };
 
 export default function InvestigationsPage() {
@@ -16,7 +16,7 @@ export default function InvestigationsPage() {
       </header>
       <section className="public-feed">
         <div className="feed-heading"><div><span className="eyebrow">PUBLISHED STORIES</span><h2>Latest reporting</h2></div><Link href="/discover">Search the archive ↗</Link></div>
-        <ArticleList section="INVESTIGATIONS" />
+        <ArticleList contentType="INVESTIGATION" section="INVESTIGATIONS" />
       </section>
     </div>
   );

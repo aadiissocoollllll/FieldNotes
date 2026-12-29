@@ -2,15 +2,15 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: fieldnotes
-      POSTGRES_USER: fieldnotes
-      POSTGRES_PASSWORD: fieldnotes_local
+      POSTGRES_DB: thanatos
+      POSTGRES_USER: thanatos
+      POSTGRES_PASSWORD: thanatos_local
     ports:
       - "5432:5432"
     volumes:
-      - fieldnotes-postgres:/var/lib/postgresql/data
+      - thanatos-postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fieldnotes -d fieldnotes"]
+      test: ["CMD-SHELL", "pg_isready -U thanatos -d thanatos"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -19,7 +19,7 @@ services:
     ports:
       - "6379:6379"
     volumes:
-      - fieldnotes-redis:/data
+      - thanatos-redis:/data
     command: ["redis-server", "--appendonly", "yes"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -32,7 +32,7 @@ services:
       dockerfile: apps/api/Dockerfile
       target: migration
     environment:
-      DATABASE_URL: postgresql://fieldnotes:fieldnotes_local@postgres:5432/fieldnotes?schema=public
+      DATABASE_URL: postgresql://thanatos:thanatos_local@postgres:5432/thanatos?schema=public
       DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-}
     depends_on:
       postgres:
@@ -47,7 +47,7 @@ services:
       NODE_ENV: production
       API_PORT: 4000
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
-      DATABASE_URL: postgresql://fieldnotes:fieldnotes_local@postgres:5432/fieldnotes?schema=public
+      DATABASE_URL: postgresql://thanatos:thanatos_local@postgres:5432/thanatos?schema=public
       DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-}
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?Run npm run setup first}
@@ -55,6 +55,15 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:4000/api/v1/auth/google/callback}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_REDIRECT_URI: ${GITHUB_REDIRECT_URI:-http://localhost:4000/api/v1/auth/github/callback}
+      IEEE_CLIENT_ID: ${IEEE_CLIENT_ID:-}
+      IEEE_CLIENT_SECRET: ${IEEE_CLIENT_SECRET:-}
+      IEEE_AUTHORIZATION_URL: ${IEEE_AUTHORIZATION_URL:-}
+      IEEE_TOKEN_URL: ${IEEE_TOKEN_URL:-}
+      IEEE_USERINFO_URL: ${IEEE_USERINFO_URL:-}
+      IEEE_REDIRECT_URI: ${IEEE_REDIRECT_URI:-http://localhost:4000/api/v1/auth/ieee/callback}
       STORAGE_CONNECTION_STRING: ${STORAGE_CONNECTION_STRING:-}
       STORAGE_CONTAINER: ${STORAGE_CONTAINER:-private-sources}
       S3_ENDPOINT: ${S3_ENDPOINT:-}
@@ -68,14 +77,14 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
-      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-FIELDNOTES}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-THANATOS}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MALWARE_SCAN_URL: ${MALWARE_SCAN_URL:-}
       MALWARE_SCAN_TOKEN: ${MALWARE_SCAN_TOKEN:-}
     ports:
       - "4000:4000"
     volumes:
-      - fieldnotes-uploads:/app/apps/api/uploads
+      - thanatos-uploads:/app/apps/api/uploads
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -95,7 +104,7 @@ services:
       NODE_ENV: production
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?Run npm run setup first}
-      FIELDNOTES_API_INTERNAL_URL: http://api:4000/api/v1
+      THANATOS_API_INTERNAL_URL: http://api:4000/api/v1
     depends_on:
       redis:
         condition: service_healthy
@@ -118,13 +127,13 @@ services:
       PORT: 3000
       HOSTNAME: 0.0.0.0
       SITE_URL: ${SITE_URL:-http://localhost:3000}
-      FIELDNOTES_API_INTERNAL_URL: http://api:4000/api/v1
+      THANATOS_API_INTERNAL_URL: http://api:4000/api/v1
     ports:
       - "3000:3000"
     depends_on:
       api:
         condition: service_healthy
 volumes:
-  fieldnotes-postgres:
-  fieldnotes-redis:
-  fieldnotes-uploads:
+  thanatos-postgres:
+  thanatos-redis:
+  thanatos-uploads:

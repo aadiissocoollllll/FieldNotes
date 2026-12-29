@@ -11,7 +11,7 @@ export default async function DisciplinePage({ params }: { params: Promise<{ slu
     <div className="discipline-detail-page">
       <header className="discipline-detail-header">
         <Link href="/disciplines" className="eyebrow">← ALL DISCIPLINES</Link>
-        <span className="eyebrow"><span className="eyebrow-line" /> FIELDNOTES DISCIPLINE</span>
+        <span className="eyebrow"><span className="eyebrow-line" /> THANATOS DISCIPLINE</span>
         <h1>{discipline.title}</h1>
         <p>{discipline.description}</p>
       </header>

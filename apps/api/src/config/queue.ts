@@ -16,3 +16,18 @@ export const notifications = new Queue("fieldnotes-notifications", {
     removeOnFail: { age: 7 * 24 * 60 * 60, count: 500 }
   }
 });
+
+export const accountLifecycle = new Queue("fieldnotes-account-lifecycle", {
+  connection: {
+    url: env.REDIS_URL,
+    maxRetriesPerRequest: null,
+    connectTimeout: 15_000,
+    enableReadyCheck: false
+  },
+  defaultJobOptions: {
+    attempts: 5,
+    backoff: { type: "exponential", delay: 10_000 },
+    removeOnComplete: { age: 7 * 24 * 60 * 60, count: 2_000 },
+    removeOnFail: { age: 30 * 24 * 60 * 60, count: 1_000 }
+  }
+});

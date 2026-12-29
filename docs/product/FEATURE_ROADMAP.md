@@ -1,4 +1,4 @@
-# FIELDNOTES Feature Roadmap
+# THANATOS Feature Roadmap
 
 ## Implemented baseline
 

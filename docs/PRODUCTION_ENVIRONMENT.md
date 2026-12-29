@@ -11,7 +11,7 @@ Configure separate values in local, staging, and production. Never copy producti
 | `SITE_URL` | Server canonical website URL for feeds/sitemaps | Required for canonical production links; non-secret | Web; canonical public origin |
 | `NEXT_PUBLIC_SITE_URL` | Build-time public canonical website URL | Optional fallback; public | Web build |
 | `NEXT_PUBLIC_API_URL` | Browser API base path | Required; public | Web build; e.g. `https://api.<owned-domain>/api/v1` |
-| `FIELDNOTES_API_INTERNAL_URL` | Private API base for server-side Next.js requests | Optional; non-secret URL | Web runtime; provider private API URL |
+| `THANATOS_API_INTERNAL_URL` | Private API base for server-side Next.js requests | Optional; non-secret URL | Web runtime; provider private API URL |
 | `DATABASE_URL` | Runtime PostgreSQL connection | Required; secret | API; provider connection URI; may be pooled after compatibility testing |
 | `DATABASE_DIRECT_URL` | Direct/non-pooled PostgreSQL URI for Prisma migrations | Optional; secret | API deployment/migration job; provider direct URI |
 | `REDIS_URL` | BullMQ/ioredis connection | Required; secret | API and worker; use provider TLS endpoint (`rediss://`) when required |

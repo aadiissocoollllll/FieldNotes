@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ topic: st
   const topic = await getTopic((await params).topic);
   return {
     title: topic.name,
-    description: `Published FIELDNOTES reporting filed under ${topic.name}.`
+    description: `Published THANATOS reporting filed under ${topic.name}.`
   };
 }
 

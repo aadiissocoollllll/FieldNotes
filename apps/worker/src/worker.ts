@@ -6,7 +6,8 @@ import pino from "pino";
 
 config({ path: resolve(__dirname, "../../../.env") });
 const logger = pino({ level: process.env.LOG_LEVEL || "info" });
-const redisUrl = process.env.REDIS_URL || "redis://localhost:6379";
+const redisUrl = process.env.REDIS_URL;
+if (!redisUrl) throw new Error("REDIS_URL is required");
 const heartbeatIntervalMs = Number(process.env.WORKER_HEARTBEAT_INTERVAL_MS || 30_000);
 if (!Number.isSafeInteger(heartbeatIntervalMs) || heartbeatIntervalMs < 1_000) {
   throw new Error("WORKER_HEARTBEAT_INTERVAL_MS must be an integer of at least 1000");
@@ -19,7 +20,8 @@ const worker = new Worker("fieldnotes-notifications", async (job) => {
   if (job.name === "schedule-publish") {
     const articleId = String(job.data?.articleId || "");
     if (!articleId) throw new Error("Scheduled publishing job is missing articleId");
-    const apiUrl = process.env.FIELDNOTES_API_INTERNAL_URL || "http://api:4000/api/v1";
+    const apiUrl = process.env.THANATOS_API_INTERNAL_URL || process.env.FIELDNOTES_API_INTERNAL_URL;
+    if (!apiUrl) throw new Error("THANATOS_API_INTERNAL_URL or FIELDNOTES_API_INTERNAL_URL is required");
     const secret = process.env.JWT_SECRET;
     if (!secret) throw new Error("JWT_SECRET is required for scheduled publishing");
     const response = await fetch(`${apiUrl.replace(/\/$/, "")}/internal/scheduled/${encodeURIComponent(articleId)}/publish`, {

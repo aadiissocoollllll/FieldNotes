@@ -41,7 +41,7 @@ export async function consumeAuthRateLimit(
     count = Number(await redis.eval(
       incrementWithExpiry,
       1,
-      `fieldnotes:auth:rate:${name}:${dimension}:${digest}`,
+      `thanatos:auth:rate:${name}:${dimension}:${digest}`,
       String(windowSeconds)
     ));
   } catch {

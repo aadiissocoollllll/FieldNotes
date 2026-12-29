@@ -36,7 +36,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="notifications-page">
-      <header className="notifications-header"><div><span className="eyebrow"><span className="eyebrow-line" /> FIELDNOTES / ACCOUNT</span><h1>Updates.</h1></div><button type="button" className="button button-outline button-small" onClick={() => void markRead()} disabled={unreadCount === 0}>Mark all read</button></header>
+      <header className="notifications-header"><div><span className="eyebrow"><span className="eyebrow-line" /> THANATOS / ACCOUNT</span><h1>Updates.</h1></div><button type="button" className="button button-outline button-small" onClick={() => void markRead()} disabled={unreadCount === 0}>Mark all read</button></header>
       <main className="notifications-list">
         {error && <div className="notice notice-error" role="alert">{error}</div>}
         {loading ? <div className="page-loading">Loading updates…</div> : notifications.length === 0 ? <div className="empty-state"><span className="empty-icon">◇</span><h3>You are all caught up</h3><p>Submission and review updates will appear here.</p></div> : notifications.map((notification) => <article className={notification.readAt ? "notification-row" : "notification-row notification-unread"} key={notification.id}><span className="notification-mark" aria-hidden="true">{notification.readAt ? "◇" : "●"}</span><div><h2>{notification.title}</h2>{notification.body && <p>{notification.body}</p>}<time>{new Date(notification.createdAt).toLocaleString()}</time></div>{notification.href ? <Link href={notification.href}>Open ↗</Link> : null}</article>)}

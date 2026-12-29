@@ -1,0 +1,5 @@
+import type { Metadata } from "next";
+import { ContentDirectory } from "@/components/content-directory";
+
+export const metadata: Metadata = { title: "Datasets", description: "Published THANATOS datasets." };
+export default function DatasetsPage() { return <ContentDirectory contentType="DATASET" />; }

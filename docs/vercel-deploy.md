@@ -1,4 +1,4 @@
-# FIELDNOTES Vercel + free managed data pilot
+# THANATOS Vercel + free managed data pilot
 
 ## Short ordered runbook
 
@@ -7,7 +7,7 @@
 3. Put API secrets and database/service URLs in the Vercel **API project** environment; put Next.js public/site/API-origin variables in the **web project** environment. Put the worker's `REDIS_URL` and heartbeat interval in the root local `.env`. Never paste secrets into chat.
 4. From your machine, configure the Neon URLs in `.env`, then run `npm ci`, `npm run db:generate`, and `npm run db:migrate`. No seed script exists.
 5. Add Supabase S3 credentials to local `.env`; build the API and run the real storage smoke test. Complete the Neon scratch-branch backup/restore drill.
-6. Import the repository into **two Vercel projects**: API root `apps/api` and web root `apps/web`. API routes use the root catch-all plus a Vercel function under `api/v1/` for the versioned API prefix; both export the same Express app. The web rewrite proxies `/api/*` to the API project. Production URLs: `https://fieldnotes-snowy.vercel.app` (web) and `https://fieldnotes-api.vercel.app` (API).
+6. Import the repository into **two Vercel projects**: API root `apps/api` and web root `apps/web`. API routes use the root catch-all plus a Vercel function under `api/v1/` for the versioned API prefix; both export the same Express app. The web rewrite proxies `/api/*` to the API project. Production URLs: `https://thanatos-snowy.vercel.app` (web) and `https://thanatos-api.vercel.app` (API).
 7. Start the worker on your machine: `docker compose -f docker-compose.worker.yml up --build -d`. It uses Upstash, not a local Redis/Postgres container. It stops when your machine or Docker stops.
 8. Run the checks below: production web/API URLs and health, OAuth, API upload/download limits, worker heartbeat, offline queue/drain, and job retry inspection.
 
@@ -15,13 +15,13 @@
 
 Use two Vercel projects to keep the Next.js build and Express functions independent:
 
-- **API project:** GitHub repository root directory `apps/api`; configure the production API build command from `apps/api/vercel.json`. Enable access to repository files outside the project root if Vercel offers that monorepo option. Production URL: `https://fieldnotes-api.vercel.app`.
-- **Web project:** same GitHub repository, root directory `apps/web`, Next.js framework preset. `apps/web/vercel.json` proxies `/api/*` to `https://fieldnotes-api.vercel.app/api/*`. Production URL: `https://fieldnotes-snowy.vercel.app`.
+- **API project:** GitHub repository root directory `apps/api`; configure the production API build command from `apps/api/vercel.json`. Enable access to repository files outside the project root if Vercel offers that monorepo option. Production URL: `https://thanatos-api.vercel.app`.
+- **Web project:** same GitHub repository, root directory `apps/web`, Next.js framework preset. `apps/web/vercel.json` proxies `/api/*` to `https://thanatos-api.vercel.app/api/*`. Production URL: `https://thanatos-snowy.vercel.app`.
 
-The browser uses `NEXT_PUBLIC_API_URL=https://fieldnotes-snowy.vercel.app/api/v1`. The sign-in link appends `/auth/google`; the resulting `/api/v1/auth/google` request is proxied to the matching path on the API project. The rewrite preserves the complete `/api/...` path, so the existing secure, HTTP-only session cookie works without third-party-cookie settings. The API's `WEB_ORIGIN` must be the exact production web origin. The Google redirect URI is the existing API route proxied through that origin:
+The browser uses `NEXT_PUBLIC_API_URL=https://thanatos-snowy.vercel.app/api/v1`. The sign-in link appends `/auth/google`; the resulting `/api/v1/auth/google` request is proxied to the matching path on the API project. The rewrite preserves the complete `/api/...` path, so the existing secure, HTTP-only session cookie works without third-party-cookie settings. The API's `WEB_ORIGIN` must be the exact production web origin. The Google redirect URI is the existing API route proxied through that origin:
 
 ```text
-https://fieldnotes-snowy.vercel.app/api/v1/auth/google/callback
+https://thanatos-snowy.vercel.app/api/v1/auth/google/callback
 ```
 
 This app's callback is **not** `/auth/google/callback` without `/api/v1`. Add the exact URI to the Google OAuth client's authorized redirect URIs. Add the web origin as an authorized JavaScript origin. While the Google consent screen is in testing mode, add the account used for the round-trip test as a test user.
@@ -29,21 +29,21 @@ This app's callback is **not** `/auth/google/callback` without `/api/v1`. Add th
 Set these five URL variables in **Production on both Vercel projects**. The API URL has the `/api/v1` prefix exactly once; do not add trailing slashes:
 
 ```text
-APP_URL=https://fieldnotes-snowy.vercel.app
-WEB_ORIGIN=https://fieldnotes-snowy.vercel.app
-NEXT_PUBLIC_API_URL=https://fieldnotes-snowy.vercel.app/api/v1
-FIELDNOTES_API_INTERNAL_URL=https://fieldnotes-api.vercel.app/api/v1
-GOOGLE_REDIRECT_URI=https://fieldnotes-snowy.vercel.app/api/v1/auth/google/callback
+APP_URL=https://thanatos-snowy.vercel.app
+WEB_ORIGIN=https://thanatos-snowy.vercel.app
+NEXT_PUBLIC_API_URL=https://thanatos-snowy.vercel.app/api/v1
+THANATOS_API_INTERNAL_URL=https://thanatos-api.vercel.app/api/v1
+GOOGLE_REDIRECT_URI=https://thanatos-snowy.vercel.app/api/v1/auth/google/callback
 ```
 
 Google Cloud Console values:
 
 ```text
 Authorized JavaScript origin:
-https://fieldnotes-snowy.vercel.app
+https://thanatos-snowy.vercel.app
 
 Authorized redirect URI:
-https://fieldnotes-snowy.vercel.app/api/v1/auth/google/callback
+https://thanatos-snowy.vercel.app/api/v1/auth/google/callback
 ```
 
 Redeploy **both** projects after changing these settings. `NEXT_PUBLIC_API_URL` is embedded at Next.js build time, so changing it only at runtime does not update the web bundle.
@@ -55,7 +55,7 @@ Redeploy **both** projects after changing these settings. `NEXT_PUBLIC_API_URL` 
 | GitHub | Repository settings | Repository URL; give Vercel access to this repository. Keep the repository private if desired. |
 | Neon | Console → project → **Connect** | Copy the **pooled** connection string for runtime `DATABASE_URL` and the **direct** connection string for `MIGRATION_DATABASE_URL`. Keep `sslmode=require`; use the pooled `-pooler` hostname only for runtime. |
 | Upstash | Console → Redis database → **Connect** | Copy the `rediss://` TLS URL for `REDIS_URL`. Keep the URL's password private. |
-| Supabase | Dashboard → project → **Storage** → create bucket | Create a private bucket named `fieldnotes`. Under Storage S3 settings/credentials, create an S3 access key and secret. Copy the project S3 endpoint and region. |
+| Supabase | Dashboard → project → **Storage** → create bucket | Create a private bucket named `thanatos`. Under Storage S3 settings/credentials, create an S3 access key and secret. Copy the project S3 endpoint and region. |
 | Brevo | SMTP & API → SMTP | Verify a sender identity/domain; copy SMTP host, port, login, SMTP key, and sender address. These are used for verification and password-reset email. |
 | Google Cloud | APIs & Services → Credentials | Create a Web OAuth client; copy the client ID and secret. Add the Vercel web origin and exact callback above. |
 | Vercel | New Project → Import Git Repository | Create both projects, confirm root directories and production branch, and copy each project's production URL. Do not enable paid options or add a card. |
@@ -65,7 +65,7 @@ Supabase S3 settings for this adapter:
 ```text
 S3_ENDPOINT=https://<project-ref>.supabase.co/storage/v1/s3
 S3_REGION=<region shown by Supabase S3 settings, commonly us-east-1>
-S3_BUCKET=fieldnotes
+S3_BUCKET=thanatos
 S3_ACCESS_KEY=<Supabase S3 access key>
 S3_SECRET_KEY=<Supabase S3 secret>
 S3_FORCE_PATH_STYLE=true
@@ -83,10 +83,10 @@ Set these in Vercel → API project → Settings → Environment Variables:
 
 ```text
 NODE_ENV=production
-APP_URL=https://fieldnotes-snowy.vercel.app
-WEB_ORIGIN=https://fieldnotes-snowy.vercel.app
-NEXT_PUBLIC_API_URL=https://fieldnotes-snowy.vercel.app/api/v1
-FIELDNOTES_API_INTERNAL_URL=https://fieldnotes-api.vercel.app/api/v1
+APP_URL=https://thanatos-snowy.vercel.app
+WEB_ORIGIN=https://thanatos-snowy.vercel.app
+NEXT_PUBLIC_API_URL=https://thanatos-snowy.vercel.app/api/v1
+THANATOS_API_INTERNAL_URL=https://thanatos-api.vercel.app/api/v1
 DATABASE_URL=<Neon pooled connection string>
 MIGRATION_DATABASE_URL=<Neon direct connection string>
 DATABASE_POOL_MAX=1
@@ -98,10 +98,10 @@ ALLOW_PUBLIC_SIGNUP=true
 ALLOW_PASSWORD_SIGNUP=false
 GOOGLE_CLIENT_ID=<Google client ID>
 GOOGLE_CLIENT_SECRET=<Google client secret>
-GOOGLE_REDIRECT_URI=https://fieldnotes-snowy.vercel.app/api/v1/auth/google/callback
+GOOGLE_REDIRECT_URI=https://thanatos-snowy.vercel.app/api/v1/auth/google/callback
 S3_ENDPOINT=<Supabase S3 endpoint>
 S3_REGION=<Supabase S3 region>
-S3_BUCKET=fieldnotes
+S3_BUCKET=thanatos
 S3_ACCESS_KEY=<Supabase S3 access key>
 S3_SECRET_KEY=<Supabase S3 secret>
 S3_FORCE_PATH_STYLE=true
@@ -125,16 +125,16 @@ Set:
 
 ```text
 NODE_ENV=production
-SITE_URL=https://fieldnotes-snowy.vercel.app
-NEXT_PUBLIC_SITE_URL=https://fieldnotes-snowy.vercel.app
-APP_URL=https://fieldnotes-snowy.vercel.app
-WEB_ORIGIN=https://fieldnotes-snowy.vercel.app
-NEXT_PUBLIC_API_URL=https://fieldnotes-snowy.vercel.app/api/v1
-FIELDNOTES_API_INTERNAL_URL=https://fieldnotes-api.vercel.app/api/v1
-GOOGLE_REDIRECT_URI=https://fieldnotes-snowy.vercel.app/api/v1/auth/google/callback
+SITE_URL=https://thanatos-snowy.vercel.app
+NEXT_PUBLIC_SITE_URL=https://thanatos-snowy.vercel.app
+APP_URL=https://thanatos-snowy.vercel.app
+WEB_ORIGIN=https://thanatos-snowy.vercel.app
+NEXT_PUBLIC_API_URL=https://thanatos-snowy.vercel.app/api/v1
+THANATOS_API_INTERNAL_URL=https://thanatos-api.vercel.app/api/v1
+GOOGLE_REDIRECT_URI=https://thanatos-snowy.vercel.app/api/v1/auth/google/callback
 ```
 
-Optional social URLs can be added as `NEXT_PUBLIC_SOCIAL_*_URL`. They are public values, not secrets. `FIELDNOTES_API_INTERNAL_URL` is for server-rendered Next.js requests; the browser uses the same-origin rewrite.
+Optional social URLs can be added as `NEXT_PUBLIC_SOCIAL_*_URL`. They are public values, not secrets. `THANATOS_API_INTERNAL_URL` is for server-rendered Next.js requests; the browser uses the same-origin rewrite.
 
 ### Local root `.env`
 
@@ -155,7 +155,7 @@ GOOGLE_CLIENT_SECRET=<only if testing local OAuth>
 GOOGLE_REDIRECT_URI=<Google-authorized local callback>
 S3_ENDPOINT=<Supabase S3 endpoint>
 S3_REGION=<Supabase S3 region>
-S3_BUCKET=fieldnotes
+S3_BUCKET=thanatos
 S3_ACCESS_KEY=<Supabase S3 access key>
 S3_SECRET_KEY=<Supabase S3 secret>
 S3_FORCE_PATH_STYLE=true
@@ -194,13 +194,13 @@ set +a
 export SCRATCH_DATABASE_URL='<scratch branch direct URL>'
 umask 077
 pg_dump --format=custom --no-owner --no-acl "$MIGRATION_DATABASE_URL" \
-  | gpg --symmetric --cipher-algo AES256 --output fieldnotes-neon.dump.gpg
+  | gpg --symmetric --cipher-algo AES256 --output thanatos-neon.dump.gpg
 ```
 
 GPG prompts for a passphrase; keep it separate from the dump. Restore only to the scratch branch, replacing its cloned tables:
 
 ```sh
-gpg --decrypt fieldnotes-neon.dump.gpg \
+gpg --decrypt thanatos-neon.dump.gpg \
   | pg_restore --clean --if-exists --no-owner --no-acl --dbname="$SCRATCH_DATABASE_URL"
 ```
 
@@ -211,9 +211,9 @@ table_counts() {
   psql "$1" -XAtc "SELECT format('SELECT %L, count(*) FROM %I.%I;', schemaname || '.' || tablename, schemaname, tablename) FROM pg_tables WHERE schemaname = 'public' ORDER BY 1" \
     | psql "$1" -XAt
 }
-table_counts "$MIGRATION_DATABASE_URL" | sort > fieldnotes-source-counts.txt
-table_counts "$SCRATCH_DATABASE_URL" | sort > fieldnotes-restored-counts.txt
-diff -u fieldnotes-source-counts.txt fieldnotes-restored-counts.txt
+table_counts "$MIGRATION_DATABASE_URL" | sort > thanatos-source-counts.txt
+table_counts "$SCRATCH_DATABASE_URL" | sort > thanatos-restored-counts.txt
+diff -u thanatos-source-counts.txt thanatos-restored-counts.txt
 ```
 
 Require an empty `diff` and inspect the schema/tables in Neon before deleting the scratch branch in the Console. Remove local dump/count files securely after the drill, and retain any needed encrypted backup in a separate protected location. This is a manual restore test, not automated PITR or an off-site backup service.
@@ -226,11 +226,11 @@ The script uses the application's configured S3 adapter, not its unit-test mock.
 npm ci
 npm run setup
 # Edit .env with the Supabase S3 settings and a valid local ENCRYPTION_KEY.
-npm run build -w @fieldnotes/api
-npm run storage:smoke -w @fieldnotes/api
+npm run build -w @thanatos/api
+npm run storage:smoke -w @thanatos/api
 ```
 
-The command fails if `S3_ENDPOINT` is missing or any storage operation fails. Confirm the random object is absent from the private `fieldnotes` bucket after success. A live attempt from the configured local environment returned HTTP 403 `SignatureDoesNotMatch`; **the put/read/delete round trip has not passed**. The configured `S3_SECRET_KEY` is still a placeholder. Create or rotate the S3 credential pair in Supabase Storage → S3 settings and enter both values directly in local `.env`; do not send them in chat. The local `ENCRYPTION_KEY` also needs to be a valid base64-encoded 32-byte key. Generate one locally with `openssl rand -base64 32`, store it securely, then rerun the smoke command. Do not reuse the temporary smoke-only key used during diagnosis for application data.
+The command fails if `S3_ENDPOINT` is missing or any storage operation fails. Confirm the random object is absent from the private `thanatos` bucket after success. A live attempt from the configured local environment returned HTTP 403 `SignatureDoesNotMatch`; **the put/read/delete round trip has not passed**. The configured `S3_SECRET_KEY` is still a placeholder. Create or rotate the S3 credential pair in Supabase Storage → S3 settings and enter both values directly in local `.env`; do not send them in chat. The local `ENCRYPTION_KEY` also needs to be a valid base64-encoded 32-byte key. Generate one locally with `openssl rand -base64 32`, store it securely, then rerun the smoke command. Do not reuse the temporary smoke-only key used during diagnosis for application data.
 
 Vercel Functions impose a request/response body limit around 4.5 MB. The existing upload route previously accepted 20 MB, so the API now reads `UPLOAD_MAX_BYTES`; set it to `4000000` for Vercel. This keeps single uploads/downloads under the function payload limit but is a deliberate pilot cap. Do not increase it on Vercel. Larger files need a separately designed direct-to-storage encrypted upload flow.
 
@@ -244,11 +244,11 @@ docker compose -f docker-compose.worker.yml up --build -d
 docker compose -f docker-compose.worker.yml logs -f worker
 ```
 
-The worker opens an outbound TLS `rediss://` connection to Upstash. It does not run PostgreSQL/Redis locally, expose a port, or need a tunnel. It writes `fieldnotes:worker:last-seen` to Upstash every 30 seconds by default:
+The worker opens an outbound TLS `rediss://` connection to Upstash. It does not run PostgreSQL/Redis locally, expose a port, or need a tunnel. It writes `thanatos:worker:last-seen` to Upstash every 30 seconds by default:
 
 ```sh
-npm run build -w @fieldnotes/worker
-npm run status -w @fieldnotes/worker
+npm run build -w @thanatos/worker
+npm run status -w @thanatos/worker
 ```
 
 `status` prints `Worker last seen X ago` and labels a heartbeat older than three intervals as stale. It keeps only a timestamp in Redis; no job payload is stored in the heartbeat.
@@ -256,17 +256,17 @@ npm run status -w @fieldnotes/worker
 BullMQ jobs live in Upstash Redis independently of the worker. The API uses five attempts with exponential backoff starting at 5 seconds. Completed jobs are retained for at most 24 hours/1,000 jobs; failed jobs for at most 7 days/500 jobs. Inspect waiting and failed jobs, or retry a failed job:
 
 ```sh
-npm run queue:waiting -w @fieldnotes/worker
-npm run queue:failed -w @fieldnotes/worker
-npm run queue:retry -w @fieldnotes/worker -- <jobId>
+npm run queue:waiting -w @thanatos/worker
+npm run queue:failed -w @thanatos/worker
+npm run queue:retry -w @thanatos/worker -- <jobId>
 ```
 
 To verify offline persistence against your real Upstash database, stop the worker, enqueue a harmless test job, verify it remains waiting, then restart the worker and confirm it drains:
 
 ```sh
 docker compose -f docker-compose.worker.yml stop worker
-npm run queue:test -w @fieldnotes/worker
-npm run queue:waiting -w @fieldnotes/worker
+npm run queue:test -w @thanatos/worker
+npm run queue:waiting -w @thanatos/worker
 docker compose -f docker-compose.worker.yml start worker
 ```
 
@@ -274,10 +274,10 @@ The worker's current processor only logs queued editorial events. Verification a
 
 ## Verification checklist
 
-Run the flow tests only against an empty disposable local/test PostgreSQL database with this migration applied. Create `fieldnotes_auth_test` once using your local PostgreSQL admin role. The integration test uses a fake mail sender, creates a unique account, and removes it afterward; it does not send real email. Configure the variables below in your shell (the session/encryption values are test-only), then run:
+Run the flow tests only against an empty disposable local/test PostgreSQL database with this migration applied. Create `thanatos_auth_test` once using your local PostgreSQL admin role. The integration test uses a fake mail sender, creates a unique account, and removes it afterward; it does not send real email. Configure the variables below in your shell (the session/encryption values are test-only), then run:
 
 ```sh
-export AUTH_TEST_DATABASE_URL='postgresql://fieldnotes:fieldnotes_local@localhost:5432/fieldnotes_auth_test'
+export AUTH_TEST_DATABASE_URL='postgresql://thanatos:thanatos_local@localhost:5432/thanatos_auth_test'
 export DATABASE_URL="$AUTH_TEST_DATABASE_URL"
 export MIGRATION_DATABASE_URL="$AUTH_TEST_DATABASE_URL"
 export APP_URL=http://localhost:3000
@@ -288,9 +288,9 @@ export ENCRYPTION_KEY=test-only-key
 export NODE_ENV=test
 export ALLOW_PUBLIC_SIGNUP=true
 export ALLOW_PASSWORD_SIGNUP=true
-npm run db:generate -w @fieldnotes/api
-npm run db:migrate -w @fieldnotes/api
-npm test -w @fieldnotes/api
+npm run db:generate -w @thanatos/api
+npm run db:migrate -w @thanatos/api
+npm test -w @thanatos/api
 ```
 
 Expected API test summary: 12 tests, 12 pass, 0 fail, 0 skipped. The opt-in integration flow test is skipped if `AUTH_TEST_DATABASE_URL` is unset. Never point it at production or a database with user data.
@@ -298,7 +298,7 @@ Expected API test summary: 12 tests, 12 pass, 0 fail, 0 skipped. The opt-in inte
 Then run the live Brevo smoke test separately:
 
 ```sh
-npm run test:smtp -w @fieldnotes/api
+npm run test:smtp -w @thanatos/api
 ```
 
 Expected output is `SMTP delivery test accepted. Check the verified sender inbox.` and the test message must arrive. The command sends one plain test message to `SMTP_FROM`; it does not reveal credentials. A provider acceptance response alone does not confirm inbox delivery.
@@ -310,21 +310,21 @@ Run the rest of the local checks before connecting Vercel:
 ```sh
 npm run typecheck
 npm run build
-docker build -f apps/api/Dockerfile --target runtime -t fieldnotes-api:local .
-docker build -f apps/web/Dockerfile -t fieldnotes-web:local .
-docker build -f apps/worker/Dockerfile --target runtime -t fieldnotes-worker:local .
+docker build -f apps/api/Dockerfile --target runtime -t thanatos-api:local .
+docker build -f apps/web/Dockerfile -t thanatos-web:local .
+docker build -f apps/worker/Dockerfile --target runtime -t thanatos-worker:local .
 docker compose -f docker-compose.worker.yml config --quiet
 ```
 
 Then record each remote check separately:
 
-1. `GET https://fieldnotes-api.vercel.app/api/health` returns healthy database and Redis checks. The Vercel function is routed under `/api/*`; local Docker continues to use `/health`.
-2. `GET https://fieldnotes-snowy.vercel.app/api/v1/public/sections` passes through the Vercel rewrite.
+1. `GET https://thanatos-api.vercel.app/api/health` returns healthy database and Redis checks. The Vercel function is routed under `/api/*`; local Docker continues to use `/health`.
+2. `GET https://thanatos-snowy.vercel.app/api/v1/public/sections` passes through the Vercel rewrite.
 3. Complete Google OAuth from the production web URL; verify callback, HTTP-only session cookie, `/studio` redirect, and authenticated `/auth/me`.
 4. With password signup still disabled, verify/reset a test account in a safe environment and confirm the new password signs in while its prior session is rejected.
 5. Run the local Supabase storage smoke test and confirm put/get/delete succeeded.
 6. Complete the Neon encrypted dump → scratch-branch restore → table/row-count comparison.
-7. Stop worker, enqueue test, observe waiting job, restart worker, and verify it drains; check `npm run status -w @fieldnotes/worker`.
+7. Stop worker, enqueue test, observe waiting job, restart worker, and verify it drains; check `npm run status -w @thanatos/worker`.
 8. Create a test failed job only in a safe test environment; inspect it with `queue:failed` and exercise `queue:retry`.
 9. Verify a file above 4,000,000 bytes is rejected on Vercel and a smaller supported file uploads/downloads successfully.
 

@@ -1,5 +1,6 @@
 {
-  "name": "fieldnotes",
+  "name": "thanatos",
+  "description": "THANATOS research, evidence and knowledge infrastructure",
   "version": "1.0.0",
   "private": true,
   "workspaces": [
@@ -10,14 +11,14 @@
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "dev:infra": "docker compose up -d postgres redis",
-    "dev": "concurrently -k -n api,web,worker -c green,blue,yellow \"npm run dev -w @fieldnotes/api\" \"npm run dev -w @fieldnotes/web\" \"npm run dev -w @fieldnotes/worker\"",
-    "build": "npm run build -w @fieldnotes/api && npm run build -w @fieldnotes/worker && npm run build -w @fieldnotes/web",
-    "typecheck": "npm run typecheck -w @fieldnotes/api && npm run typecheck -w @fieldnotes/worker && npm run typecheck -w @fieldnotes/web",
-    "lint": "npm run lint -w @fieldnotes/web",
-    "test": "npm test -w @fieldnotes/api",
-    "test:e2e": "npm run test:e2e -w @fieldnotes/web",
-    "db:generate": "npm run db:generate -w @fieldnotes/api",
-    "db:migrate": "npm run db:migrate -w @fieldnotes/api"
+    "dev": "concurrently -k -n api,web,worker -c green,blue,yellow \"npm run dev -w @thanatos/api\" \"npm run dev -w @thanatos/web\" \"npm run dev -w @thanatos/worker\"",
+    "build": "npm run build -w @thanatos/api && npm run build -w @thanatos/worker && npm run build -w @thanatos/web",
+    "typecheck": "npm run typecheck -w @thanatos/api && npm run typecheck -w @thanatos/worker && npm run typecheck -w @thanatos/web",
+    "lint": "npm run lint -w @thanatos/web",
+    "test": "npm test -w @thanatos/api",
+    "test:e2e": "npm run test:e2e -w @thanatos/web",
+    "db:generate": "npm run db:generate -w @thanatos/api",
+    "db:migrate": "npm run db:migrate -w @thanatos/api"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

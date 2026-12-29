@@ -11,15 +11,15 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       const theme = (event as CustomEvent<"light" | "dark">).detail;
       setDark(theme === "dark");
     };
-    window.addEventListener("fieldnotes-theme-change", syncTheme);
-    return () => window.removeEventListener("fieldnotes-theme-change", syncTheme);
+    window.addEventListener("thanatos-theme-change", syncTheme);
+    return () => window.removeEventListener("thanatos-theme-change", syncTheme);
   }, []);
 
   function toggleTheme() {
     const nextTheme = dark ? "light" : "dark";
     document.documentElement.dataset.theme = nextTheme;
-    window.localStorage.setItem("fieldnotes-theme", nextTheme);
-    window.dispatchEvent(new CustomEvent("fieldnotes-theme-change", { detail: nextTheme }));
+    window.localStorage.setItem("thanatos-theme", nextTheme);
+    window.dispatchEvent(new CustomEvent("thanatos-theme-change", { detail: nextTheme }));
     setDark(nextTheme === "dark");
   }
 

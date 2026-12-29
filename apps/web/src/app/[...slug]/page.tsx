@@ -26,7 +26,7 @@ export default async function InformationPage({ params }: { params: Promise<{ sl
 
   return (
     <div className="information-page">
-      <div className="information-breadcrumb"><Link href="/">FIELDNOTES</Link><span>/</span><span>{title}</span></div>
+      <div className="information-breadcrumb"><Link href="/">THANATOS</Link><span>/</span><span>{title}</span></div>
       <header className="information-header">
         <span className="eyebrow"><span className="eyebrow-line" /> {page.eyebrow}</span>
         <h1>{page.title}</h1>

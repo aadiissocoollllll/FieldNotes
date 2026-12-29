@@ -40,7 +40,7 @@ investigationRoutes.post("/:id/members", asyncHandler(async (request, response) 
     where: { email: input.email },
     select: { id: true, name: true, username: true, email: true, deletedAt: true }
   });
-  if (!user || user.deletedAt) throw new HttpError(404, "No active FIELDNOTES account was found");
+  if (!user || user.deletedAt) throw new HttpError(404, "No active THANATOS account was found");
   try {
     await database.investigationMember.create({
       data: { investigationId: investigation.id, userId: user.id, role: input.role as MemberRole }

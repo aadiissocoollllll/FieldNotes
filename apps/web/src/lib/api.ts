@@ -1,4 +1,5 @@
-const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
+const baseUrl = process.env.NEXT_PUBLIC_API_URL;
+if (!baseUrl) throw new Error("NEXT_PUBLIC_API_URL is required");
 
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number) {
@@ -13,7 +14,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     credentials: "include",
     headers: {
       ...(init.body instanceof FormData ? {} : { "content-type": "application/json" }),
-      "x-fieldnotes-client": "web",
+      "x-thanatos-client": "web",
       ...init.headers
     },
     cache: "no-store"

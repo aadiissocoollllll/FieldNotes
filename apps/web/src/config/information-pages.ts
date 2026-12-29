@@ -15,7 +15,13 @@ const makePage = (
 ): InformationPage => ({ eyebrow, title, lede, sections, status });
 
 export const informationPages: Record<string, InformationPage> = {
-  "/about": makePage("ABOUT FIELDNOTES", "Independent journalism deserves a considered home.", "FIELDNOTES connects the private work of reporting with the public record of publication.", [
+  "/docs/deployment": makePage("DOCUMENTATION", "Production deployment", "THANATOS uses Vercel for the Next.js frontend and persistent hosts for the Express API and BullMQ worker.", [
+    { title: "Frontend", body: "Deploy apps/web as a Next.js project. Set NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SITE_URL, SITE_URL and THANATOS_API_INTERNAL_URL to the deployed HTTPS origins." },
+    { title: "API", body: "Build and run apps/api as a persistent service. Run migrations before release, use /ready for traffic eligibility and supply PostgreSQL, Redis, signing keys, storage and email configuration." },
+    { title: "Worker", body: "Build and run apps/worker as a separate always-on process using the same Redis instance and queue name as the API. Configure restart-on-failure and observe fieldnotes:worker:last-seen." },
+    { title: "External dependencies", body: "Managed PostgreSQL, Redis, object storage, transactional email and OAuth credentials are operator-supplied. No production deployment is claimed until those services are configured and verified." }
+  ]),
+  "/about": makePage("ABOUT THANATOS", "Independent journalism deserves a considered home.", "THANATOS connects the private work of reporting with the public record of publication.", [
     { title: "A place for the work behind the story", body: "Journalists can organize investigations, preserve source details and notes privately, then develop articles from that research. Private workspaces remain separate from publications unless material is deliberately shared." },
     { title: "A publication built around accountability", body: "Publications provide a home for published reporting, selected references, editorial review and visible corrections. The aim is to make the reporting process easier to follow without exposing confidential working material." }
   ]),
@@ -23,11 +29,11 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Research before reach", body: "The platform is designed around the work that precedes publication: collecting sources, recording context and keeping research connected to a developing story." },
     { title: "Transparency with boundaries", body: "A public reference is an intentional editorial choice. A private source, note or investigation does not become public simply because an article is published." }
   ]),
-  "/our-approach": makePage("OUR APPROACH", "Useful tools, clear boundaries.", "FIELDNOTES joins a private research studio to a public publishing workflow while keeping each environment distinct.", [
+  "/our-approach": makePage("OUR APPROACH", "Useful tools, clear boundaries.", "THANATOS joins a private research studio to a public publishing workflow while keeping each environment distinct.", [
     { title: "Keep the record connected", body: "Investigations, notes, source records and drafts are organized together so writers can return to the evidence behind their work." },
     { title: "Publish deliberately", body: "Articles move through submission and editorial review before publication. Authors choose which source references readers can see." }
   ]),
-  "/platform": makePage("PLATFORM", "One workflow, from first lead to published story.", "FIELDNOTES brings private investigation workspaces and public editorial publications together without making them the same thing.", [
+  "/platform": makePage("PLATFORM", "One workflow, from first lead to published story.", "THANATOS brings private investigation workspaces and public editorial publications together without making them the same thing.", [
     { title: "Private research", body: "Create investigations, add sources, write notes and keep a timeline. Access is controlled by investigation membership, not publication membership." },
     { title: "Editorial publishing", body: "Create publications, draft stories, submit them for review and publish approved work with selected public references and a correction record." },
     { title: "Built on a clear boundary", body: "Publication editors receive the article and its review context; private investigation notes and unselected source material are not automatically shared." }
@@ -57,11 +63,11 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Clear correction history", body: "Correction entries include a category, description and timestamp. When revised article text is saved, the previous article version is retained." },
     { title: "Editorial responsibility", body: "A correction feature supports accountability; it does not replace a publication's own standards, fact-checking or legal review." }
   ]),
-  "/developers": makePage("DEVELOPER RESOURCES", "An honest guide to the current API.", "The FIELDNOTES API is versioned under /api/v1. These pages describe routes present in the application today; endpoints that do not exist are not presented as available.", [
+  "/developers": makePage("DEVELOPER RESOURCES", "An honest guide to the current API.", "The THANATOS API is versioned under /api/v1. These pages describe routes present in the application today; endpoints that do not exist are not presented as available.", [
     { title: "Start with the implemented surface", body: "Public discovery, authentication, publication, article, investigation, file, editorial review and correction routes are implemented. See the API overview for route groups and access requirements." },
     { title: "No published SDKs or webhook guarantees", body: "There are currently no official SDKs or webhook delivery endpoints. Those capabilities are marked as planned rather than documented as available." }
   ]),
-  "/developers/api": makePage("API OVERVIEW", "The current API, by route group.", "Base path: /api/v1. JSON endpoints use standard HTTP status codes. Authenticated routes use the FIELDNOTES session cookie; public discovery routes do not require a session.", [
+  "/developers/api": makePage("API OVERVIEW", "The current API, by route group.", "Base path: /api/v1. JSON endpoints use standard HTTP status codes. Authenticated routes use the THANATOS session cookie; public discovery routes do not require a session.", [
     { title: "Public routes", body: "GET /public/articles (optional q search, up to 30 results); GET /public/publications (up to 50); GET /public/publications/:slug; GET /public/articles/:publicationSlug/:articleSlug; GET /public/authors/:username." },
     { title: "Authentication", body: "POST /auth/register creates an unverified account and emails a link; GET /auth/verify-email?token=... verifies it; POST /auth/resend-verification can resend the link. POST /auth/login creates a session after verification; POST /auth/logout clears it; GET /auth/me returns the current account. POST /auth/request-password-reset and POST /auth/reset-password recover a password. Google OAuth is available at GET /auth/google and GET /auth/google/callback when configured. Production signup is disabled unless enabled; password signup requires both ALLOW_PUBLIC_SIGNUP=true and ALLOW_PASSWORD_SIGNUP=true. Auth limits use Redis, including per-IP and per-email limits on sensitive actions." },
     { title: "Research, articles and editorial", body: "Authenticated routes include GET/POST /investigations, GET/PATCH /investigations/:id, source/note/timeline creation under an investigation, POST /files/:sourceId, GET /files/:fileId/content, article create/read/update/submit/reference/publish routes, publication create/list, editorial submission list/review, and article corrections. Investigation and publication roles are checked by the API." },
@@ -71,7 +77,7 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Sign in and registration", body: "Register with an email address, name and password of at least 12 characters. Verify the emailed link before signing in. Password-reset requests use a generic response; resetting a password invalidates prior sessions. Google OAuth is also available when configured." },
     { title: "Recovery endpoints", body: "POST /auth/resend-verification resends verification instructions; POST /auth/request-password-reset starts password recovery; POST /auth/reset-password consumes the emailed token and sets a new password. Email delivery uses the API's server-only SMTP settings." },
     { title: "Request access", body: "Browser API requests include credentials. Do not copy a user's session cookie into logs, client-side storage or shared examples. Protected endpoints enforce authentication and role checks." },
-    { title: "Google OAuth callback", body: "The default local callback is http://localhost:4000/api/v1/auth/google/callback. In production, use https://fieldnotes-snowy.vercel.app/api/v1/auth/google/callback and proxy /api/* to https://fieldnotes-api.vercel.app. Configure the exact same URL in Google Cloud Console and in GOOGLE_REDIRECT_URI." }
+    { title: "Google OAuth callback", body: "The default local callback is http://localhost:4000/api/v1/auth/google/callback. In production, use https://thanatos-snowy.vercel.app/api/v1/auth/google/callback and proxy /api/* to https://thanatos-api.vercel.app. Configure the exact same URL in Google Cloud Console and in GOOGLE_REDIRECT_URI." }
   ]),
   "/developers/webhooks": makePage("DEVELOPER ROADMAP", "Webhooks are not available yet.", "The current API does not deliver webhook events. Do not rely on webhook behavior for integrations.", [
     { title: "Current alternative", body: "Use the documented HTTP routes and their current response behavior. There is no event signing secret, retry policy or delivery guarantee to configure at this time." }
@@ -79,7 +85,7 @@ export const informationPages: Record<string, InformationPage> = {
   "/developers/changelog": makePage("DEVELOPER ROADMAP", "A public changelog is not available yet.", "A maintained public API changelog has not been published. Route availability is described in the API overview.", [
     { title: "Current API version", body: "The application mounts its API at /api/v1. Breaking-change policy and version support windows have not yet been published." }
   ], "coming-soon"),
-  "/developers/status": makePage("SERVICE STATUS", "No public status feed is configured.", "FIELDNOTES does not currently publish a hosted service-status page or uptime history.", [
+  "/developers/status": makePage("SERVICE STATUS", "No public status feed is configured.", "THANATOS does not currently publish a hosted service-status page or uptime history.", [
     { title: "Self-hosted deployments", body: "For a local deployment, inspect Docker Compose health for the API, PostgreSQL and Redis services. The API health route is /health on the API host." }
   ], "coming-soon"),
   "/use-cases/independent-journalists": makePage("FOR JOURNALISTS", "A working home for independent reporting.", "Keep investigations, sources and notes organized, then publish stories through an editorial workflow when you are ready.", [
@@ -102,7 +108,7 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Keep notes and sources together", body: "Private notes and source records live in the investigation workspace. Dated timeline entries help retain the sequence of research." },
     { title: "A readable public story", body: "Published articles have a dedicated reading page with author information and any source references explicitly selected for readers." }
   ]),
-  "/engineering": makePage("ENGINEERING", "Technology should support the reporting.", "FIELDNOTES is built as a web application with separate public publishing and private research workflows.", [
+  "/engineering": makePage("ENGINEERING", "Technology should support the reporting.", "THANATOS is built as a web application with separate public publishing and private research workflows.", [
     { title: "Practical architecture", body: "The current application uses a Next.js web client, an Express API, PostgreSQL, Redis and a background worker. Files can use local encrypted storage or configured Azure Blob Storage." },
     { title: "A precise security posture", body: "Design descriptions should match the implemented controls. Encryption at rest for selected data is not end-to-end encryption, and no anonymity guarantee is made." }
   ]),
@@ -110,21 +116,21 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Application services", body: "The web application serves public pages and authenticated research views. The API owns validation, access checks and data operations; the worker handles queued notification jobs." },
     { title: "Data and file storage", body: "PostgreSQL stores application records. Redis supports BullMQ. Source files are encrypted before storage and use the configured local or Azure Blob backend." }
   ]),
-  "/engineering/security": makePage("SECURITY PRINCIPLES", "Describe protections precisely; keep improving them.", "FIELDNOTES applies server-side access checks, secure session handling, input validation, rate limits and encryption for selected private data.", [
+  "/engineering/security": makePage("SECURITY PRINCIPLES", "Describe protections precisely; keep improving them.", "THANATOS applies server-side access checks, secure session handling, input validation, rate limits and encryption for selected private data.", [
     { title: "Implemented protections", body: "Session cookies are HttpOnly; passwords are hashed; private investigation and publication access are checked on the API; selected private fields and uploaded files are encrypted at rest." },
     { title: "What is not promised", body: "The product does not provide end-to-end encryption, anonymity, or a complete whistleblower protection system. Production operators must still configure secrets, TLS, backups, storage permissions and monitoring." }
   ]),
-  "/engineering/accessibility": makePage("ACCESSIBILITY", "Readable, navigable, and usable by more people.", "FIELDNOTES is being built with semantic page structure, keyboard-accessible controls, visible focus states and responsive layouts.", [
+  "/engineering/accessibility": makePage("ACCESSIBILITY", "Readable, navigable, and usable by more people.", "THANATOS is being built with semantic page structure, keyboard-accessible controls, visible focus states and responsive layouts.", [
     { title: "Current experience", body: "The public navigation and footer support keyboard interaction; forms and application controls should expose labels and error feedback. Accessibility is an ongoing quality requirement, not a certification claim." },
     { title: "Report a barrier", body: "If a page or workflow prevents you from completing a task, use the contact route to describe the page and the assistive technology or input method involved." }
   ]),
-  "/journalism/standards": makePage("JOURNALISM", "Standards belong to the publication.", "FIELDNOTES provides editorial review and correction records; it does not replace a newsroom's independent standards or verification.", [
+  "/journalism/standards": makePage("JOURNALISM", "Standards belong to the publication.", "THANATOS provides editorial review and correction records; it does not replace a newsroom's independent standards or verification.", [
     { title: "Evidence and context", body: "Writers should verify claims against reliable records, represent uncertainty honestly and preserve enough context for editors to assess the work." },
     { title: "Editorial responsibility", body: "Each publication remains responsible for its commissioning, fact-checking, right-of-reply practices, legal review and decisions about publication." }
   ]),
   "/journalism/source-transparency": makePage("SOURCE TRANSPARENCY", "Show readers what supports a story—by choice.", "Article references are selected by the author for public display; private source material is not automatically exposed.", [
     { title: "A deliberate public reference", body: "When attaching a source to an article, the author can provide a public label and note. Only explicitly attached references are returned on public article pages." },
-    { title: "Protect confidential details", body: "Do not include confidential source identities or private notes in a public label or note. FIELDNOTES does not claim to provide an anonymous-source protection service." }
+    { title: "Protect confidential details", body: "Do not include confidential source identities or private notes in a public label or note. THANATOS does not claim to provide an anonymous-source protection service." }
   ]),
   "/journalism/corrections": makePage("JOURNALISM", "Corrections should be visible and specific.", "The product supports dated correction entries on published articles and retained article versions when revised text is submitted.", [
     { title: "A record readers can find", body: "Corrections appear with the published story and include a category, description and date. Publications should explain the substance and significance of a correction clearly." },
@@ -149,13 +155,13 @@ export const informationPages: Record<string, InformationPage> = {
   "/help": makePage("HELP CENTRE", "Guided support is coming soon.", "A staffed help centre and support ticket system are not yet available.", [
     { title: "Find current guidance", body: "Use the Getting Started, Journalist Guide and Editor Guide pages for the current product workflows. For a product issue, use the contact page." }
   ], "coming-soon"),
-  "/contact": makePage("CONTACT", "Get in touch with the FIELDNOTES team.", "A public support inbox is not configured in this deployment. This page does not send or store a contact message.", [
+  "/contact": makePage("CONTACT", "Get in touch with the THANATOS team.", "A public support inbox is not configured in this deployment. This page does not send or store a contact message.", [
     { title: "For local development", body: "Use the repository issue tracker or your project team's established contact channel. Do not include credentials or confidential source information in a support request." }
   ], "coming-soon"),
   "/updates": makePage("UPDATES", "Product updates will be published here.", "A public release-notes feed is not yet available.", [
     { title: "Current changes", body: "The application's API version and available endpoint groups are summarized in the developer API overview." }
   ], "coming-soon"),
-  "/press": makePage("PRESS & MEDIA", "Press resources are not yet available.", "FIELDNOTES has not published a press kit, media contact or approved brand asset package.", [
+  "/press": makePage("PRESS & MEDIA", "Press resources are not yet available.", "THANATOS has not published a press kit, media contact or approved brand asset package.", [
     { title: "Use the product accurately", body: "For current product capabilities and limitations, refer to the platform overview and developer documentation." }
   ], "coming-soon"),
   "/legal/terms": makePage("LEGAL / DRAFT", "Terms of service", "DRAFT FOR LEGAL REVIEW — this page is not an agreement and is not legal advice.", [
@@ -178,10 +184,26 @@ export const informationPages: Record<string, InformationPage> = {
   "/legal/copyright": makePage("LEGAL / DRAFT", "Copyright policy", "DRAFT FOR LEGAL REVIEW — this page is not legal advice or a takedown procedure.", [
     { title: "Review required before launch", body: "Counsel should define rights in user content, permitted platform use, notice-and-response procedures, repeat infringement handling and the responsible contact." }
   ], "draft"),
-  "/legal/editorial-standards": makePage("EDITORIAL POLICY / DRAFT", "Editorial standards", "DRAFT FOR PUBLICATION REVIEW — FIELDNOTES provides workflow tools but does not set standards for every publication.", [
+  "/legal/editorial-standards": makePage("EDITORIAL POLICY / DRAFT", "Editorial standards", "DRAFT FOR PUBLICATION REVIEW — THANATOS provides workflow tools but does not set standards for every publication.", [
     { title: "Review required before adoption", body: "A final standard should describe verification, sourcing, conflicts of interest, corrections, right of reply, sensitive material and the independent editorial accountability of each publication." }
   ], "draft"),
   "/legal/corrections": makePage("EDITORIAL POLICY / DRAFT", "Corrections policy", "DRAFT FOR EDITORIAL AND LEGAL REVIEW — publications should adopt and disclose their own correction standards.", [
     { title: "Review required before adoption", body: "Define how readers can report errors, who evaluates them, how material corrections are labeled, how updated text is recorded and how retractions are handled." }
+  ], "draft"),
+  "/legal/research-integrity": makePage("LEGAL / DRAFT", "Research integrity policy", "DRAFT FOR RESEARCH AND LEGAL REVIEW — actual misconduct procedures and responsible persons must be supplied before publication.", [
+    { title: "Evidence and attribution", body: "The final policy must define responsible authorship, source attribution, data handling, reproducibility expectations, conflicts of interest and misconduct reporting." },
+    { title: "No institutional assurance", body: "THANATOS does not claim peer review, institutional affiliation, certification or external indexing unless a configured publication explicitly establishes that process." }
+  ], "draft"),
+  "/legal/data-retention": makePage("LEGAL / DRAFT", "Data retention policy", "DRAFT FOR OPERATIONS AND LEGAL REVIEW — retention periods must be configured and verified for each deployment.", [
+    { title: "Account and deletion lifecycle", body: "The implemented account deletion flow provides a configurable grace period and cancellation. Final retention of backups, audit records and legal holds must be documented by the operator." },
+    { title: "Operational placeholders", body: "No production backup retention period or deletion completion SLA is asserted here. Supply and verify these values before production launch." }
+  ], "draft"),
+  "/legal/security": makePage("LEGAL / DRAFT", "Security disclosure policy", "DRAFT FOR SECURITY AND LEGAL REVIEW — provide monitored reporting channels before public launch.", [
+    { title: "Responsible reporting", body: "The final policy must specify an authenticated reporting channel, acknowledgement expectations, response coordination, embargo handling and safe-harbour language." },
+    { title: "No certification claim", body: "Security controls implemented in the repository do not constitute SOC 2, ISO 27001 or other certification." }
+  ], "draft"),
+  "/legal/accessibility": makePage("LEGAL / DRAFT", "Accessibility statement", "DRAFT FOR ACCESSIBILITY REVIEW — the implementation is working toward WCAG-aligned interaction, but no conformance claim is made.", [
+    { title: "Known limitations", body: "Test keyboard navigation, screen-reader behavior, contrast and responsive behavior in every production workflow before adopting a formal conformance statement." },
+    { title: "Feedback", body: "Provide a monitored accessibility contact channel before publication." }
   ], "draft")
 };

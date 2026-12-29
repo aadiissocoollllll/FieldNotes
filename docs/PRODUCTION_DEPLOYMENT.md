@@ -50,11 +50,11 @@ Use the repo root as the service build context so npm workspaces can resolve. Bu
 
 | Service | Build command | Start command | Health |
 | --- | --- | --- | --- |
-| Web | `npm ci && npm run build -w @fieldnotes/web` | `npm run start -w @fieldnotes/web` | HTTP `GET /` |
-| API | `npm ci && npm run db:generate && npm run build -w @fieldnotes/api` | `npm run start -w @fieldnotes/api` | HTTP `GET /health` |
-| Worker | `npm ci && npm run build -w @fieldnotes/worker` | `npm run start -w @fieldnotes/worker` | Host process status/logs; no worker HTTP health route |
+| Web | `npm ci && npm run build -w @thanatos/web` | `npm run start -w @thanatos/web` | HTTP `GET /` |
+| API | `npm ci && npm run db:generate && npm run build -w @thanatos/api` | `npm run start -w @thanatos/api` | HTTP `GET /health` |
+| Worker | `npm ci && npm run build -w @thanatos/worker` | `npm run start -w @thanatos/worker` | Host process status/logs; no worker HTTP health route |
 
-The API now uses the hosting-provided `PORT` if `API_PORT` is unset. Set `NODE_ENV=production`. Configure all other values from [the environment inventory](./PRODUCTION_ENVIRONMENT.md). `NEXT_PUBLIC_API_URL` and social URLs must be available at Next.js build time. `SITE_URL` must be available to the running web server. If the host offers an internal private API address, set `FIELDNOTES_API_INTERNAL_URL` on web for server-side API calls.
+The API now uses the hosting-provided `PORT` if `API_PORT` is unset. Set `NODE_ENV=production`. Configure all other values from [the environment inventory](./PRODUCTION_ENVIRONMENT.md). `NEXT_PUBLIC_API_URL` and social URLs must be available at Next.js build time. `SITE_URL` must be available to the running web server. If the host offers an internal private API address, set `THANATOS_API_INTERNAL_URL` on web for server-side API calls.
 
 ## Database migrations
 
@@ -63,7 +63,7 @@ The API now uses the hosting-provided `PORT` if `API_PORT` is unset. Set `NODE_E
 3. Confirm the checked-in `20261225200000_profile_sessions` migration is included, then run migrations **once** from a pre-deploy/one-off job before deploying code that depends on the new schema:
 
    ```sh
-   npm run db:migrate -w @fieldnotes/api
+   npm run db:migrate -w @thanatos/api
    ```
 
 4. Do not set a pooled URL as `MIGRATION_DATABASE_URL` (or `DATABASE_DIRECT_URL`); do not launch one migration per replica.
@@ -79,7 +79,7 @@ Use `www.<your-domain>` and `api.<your-domain>`; follow [domain setup](./PRODUCT
 - `NEXT_PUBLIC_SITE_URL=https://www.<your-domain>`
 - `GOOGLE_REDIRECT_URI=https://api.<your-domain>/api/v1/auth/google/callback`
 
-Use the exact origins in Cloudflare, Render, and Google Console. Set `FIELDNOTES_API_INTERNAL_URL` only to the host-provided private URL, if available. Browser API requests need credentials; the API CORS configuration is exact-origin, credentialed, and uses `WEB_ORIGIN`.
+Use the exact origins in Cloudflare, Render, and Google Console. Set `THANATOS_API_INTERNAL_URL` only to the host-provided private URL, if available. Browser API requests need credentials; the API CORS configuration is exact-origin, credentialed, and uses `WEB_ORIGIN`.
 
 ## Verification gate
 
@@ -110,4 +110,4 @@ No cloud account or deployment has been created by this work. External setup, cr
 
 - [Cloudflare Next.js deployment guidance](https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/)
 - [Render pricing and supported services](https://render.com/pricing)
-- [FieldNotes API health route](../apps/api/src/server.ts)
+- [Thanatos API health route](../apps/api/src/server.ts)

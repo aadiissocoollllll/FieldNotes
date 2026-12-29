@@ -31,7 +31,7 @@ NEXT_PUBLIC_API_URL=https://api.<your-domain>/api/v1
 GOOGLE_REDIRECT_URI=https://api.<your-domain>/api/v1/auth/google/callback
 ```
 
-`WEB_ORIGIN` is an exact origin (scheme + host, no path) and is the API's credentialed CORS allowlist plus the Google callback redirect target. `NEXT_PUBLIC_API_URL` is browser-visible and included by Next.js at build time. `SITE_URL` is the server canonical origin used by web metadata/feed/sitemap code. `NEXT_PUBLIC_SITE_URL` is the build-time fallback. The server-rendered web application may additionally use `FIELDNOTES_API_INTERNAL_URL` with the hosting provider's private API address.
+`WEB_ORIGIN` is an exact origin (scheme + host, no path) and is the API's credentialed CORS allowlist plus the Google callback redirect target. `NEXT_PUBLIC_API_URL` is browser-visible and included by Next.js at build time. `SITE_URL` is the server canonical origin used by web metadata/feed/sitemap code. `NEXT_PUBLIC_SITE_URL` is the build-time fallback. The server-rendered web application may additionally use `THANATOS_API_INTERNAL_URL` with the hosting provider's private API address.
 
 Cookies are host-only (no broad cookie `Domain` is configured), HttpOnly, Secure in production, and SameSite=Lax. With separate `www` and `api` subdomains, browser requests must include credentials and the API must allow the exact `WEB_ORIGIN`. Do not broaden CORS to `*`. Confirm that login/session/logout work across the final HTTPS hostnames.
 
@@ -48,4 +48,4 @@ Do not copy example TXT values from docs into DNS. Never publish secrets in TXT 
 
 ## URLs
 
-Until the custom domain is connected, use the host-assigned HTTPS URL (for example, Render's `*.onrender.com`). Cloudflare Pages/Workers can assign `*.pages.dev`/`*.workers.dev`, but FIELDNOTES's Next.js build has not been validated on Cloudflare's beta Next adapter path. OCI gives a VM public IP; it does not automatically provide a stable branded HTTPS website URL.
+Until the custom domain is connected, use the host-assigned HTTPS URL (for example, Render's `*.onrender.com`). Cloudflare Pages/Workers can assign `*.pages.dev`/`*.workers.dev`, but THANATOS's Next.js build has not been validated on Cloudflare's beta Next adapter path. OCI gives a VM public IP; it does not automatically provide a stable branded HTTPS website URL.

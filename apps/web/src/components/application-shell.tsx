@@ -9,7 +9,13 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
   const privateEnvironment = pathname === "/studio" ||
     pathname.startsWith("/studio/") ||
     pathname === "/editorial" ||
-    pathname.startsWith("/editorial/");
+    pathname.startsWith("/editorial/") ||
+    pathname === "/settings" ||
+    pathname === "/signin" ||
+    pathname === "/signup" ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
+    pathname === "/verify-email";
 
   return (
     <>

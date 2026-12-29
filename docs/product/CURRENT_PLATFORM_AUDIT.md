@@ -1,10 +1,10 @@
-# FIELDNOTES Current Platform Audit
+# THANATOS Current Platform Audit
 
 Audit date: 2026-12-29
 
 ## Product source of truth
 
-`FIELDNOTES.pdf` was successfully read and summarized in `FIELDNOTES_PRODUCT_OVERVIEW.md`.
+`THANATOS.pdf` was successfully read and summarized in `THANATOS_PRODUCT_OVERVIEW.md`.
 
 ## What exists and works
 

@@ -38,7 +38,7 @@ export function PublicationList() {
       {publications.map((publication) => (
         <Link className="home-publication-row" href={`/publications/${publication.slug}`} key={publication.id}>
           <span className="publication-monogram" aria-hidden="true">{publication.name.slice(0, 1).toUpperCase()}</span>
-          <span className="home-publication-copy"><b>{publication.name}</b><small>{publication.description || "Independent publication on FIELDNOTES."}</small></span>
+          <span className="home-publication-copy"><b>{publication.name}</b><small>{publication.description || "Independent publication on THANATOS."}</small></span>
           <span className="home-publication-count">{publication._count.articles} {publication._count.articles === 1 ? "story" : "stories"}</span>
           <span aria-hidden="true">↗</span>
         </Link>

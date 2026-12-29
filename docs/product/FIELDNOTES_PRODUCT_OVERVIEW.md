@@ -1,12 +1,12 @@
-# FIELDNOTES Product Overview
+# THANATOS Product Overview
 
 ## Source
 
-The primary specification is `FIELDNOTES.pdf` (45 pages). It defines a pre-development product and initial public beta target.
+The primary specification is `THANATOS.pdf` (45 pages). It defines a pre-development product and initial public beta target.
 
 ## Product vision
 
-FIELDNOTES is an editorial publishing and investigative research platform for independent journalists, writers, editors, and small editorial organizations.
+THANATOS is an editorial publishing and investigative research platform for independent journalists, writers, editors, and small editorial organizations.
 
 Its central proposition is:
 

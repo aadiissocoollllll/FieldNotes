@@ -1,5 +1,6 @@
 {
   "name": "@fieldnotes/web",
+  "description": "THANATOS web application",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -11,6 +12,9 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "@fontsource/inter": "^6.0.1",
+    "@fontsource/source-serif-4": "^6.0.2",
     "@tiptap/extension-image": "^3.35.3",
     "@tiptap/extension-link": "^3.35.3",
     "@tiptap/extension-placeholder": "^3.35.3",
@@ -25,7 +29,7 @@
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.55.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.13.10",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",

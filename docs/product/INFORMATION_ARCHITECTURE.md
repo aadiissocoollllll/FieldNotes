@@ -1,4 +1,4 @@
-# FIELDNOTES Information Architecture
+# THANATOS Information Architecture
 
 ## Public environment
 

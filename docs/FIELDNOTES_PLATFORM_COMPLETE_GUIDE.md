@@ -1,8 +1,8 @@
-# FIELDNOTES: Complete Platform Guide
+# THANATOS: Complete Platform Guide
 
 ## Purpose
 
-FIELDNOTES is a public editorial and intellectual discovery platform connected to an authenticated research and publishing workspace. It supports independent journalism, investigative research, long-form articles, disciplines, topics, publications, authors, source organization, private notes, timelines, editorial review, publishing, reader bookmarks, follows, and notifications.
+THANATOS is a public editorial and intellectual discovery platform connected to an authenticated research and publishing workspace. It supports independent journalism, investigative research, long-form articles, disciplines, topics, publications, authors, source organization, private notes, timelines, editorial review, publishing, reader bookmarks, follows, and notifications.
 
 ## Two environments
 
@@ -49,7 +49,7 @@ Primary routes:
 
 ### Email/password
 
-FIELDNOTES supports registration with name, email, username, and bcrypt-hashed password. Passwords require at least 12 characters for registration and password-change flows.
+THANATOS supports registration with name, email, username, and bcrypt-hashed password. Passwords require at least 12 characters for registration and password-change flows.
 
 Registration creates an unverified account. Verification and reset tokens are cryptographically random, stored only as hashes, single-use, and expire after 30 minutes.
 
@@ -334,7 +334,7 @@ Validation commands:
 ```sh
 npm run db:generate
 npm run typecheck
-npm run lint -w @fieldnotes/web
+npm run lint -w @thanatos/web
 npm test
 npm run test:e2e
 npm run build
@@ -344,8 +344,8 @@ npm run build
 
 Playwright runs desktop and mobile projects. Public and unauthorized private-route cases run without credentials. The authenticated journey requires:
 
-- `FIELDNOTES_E2E_EMAIL`
-- `FIELDNOTES_E2E_PASSWORD`
+- `THANATOS_E2E_EMAIL`
+- `THANATOS_E2E_PASSWORD`
 
 The authenticated desktop journey verifies login, workspace access, documents, and AES-GCM key export/import.
 

@@ -60,10 +60,10 @@ export default function SearchPage() {
   return (
     <div className="search-page">
       <header className="search-page-header">
-        <span className="eyebrow"><span className="eyebrow-line" /> FIELDNOTES / GLOBAL SEARCH</span>
+        <span className="eyebrow"><span className="eyebrow-line" /> THANATOS / GLOBAL SEARCH</span>
         <h1>Follow a question.</h1>
         <form className="global-search-form" onSubmit={submit}>
-          <label className="sr-only" htmlFor="global-search">Search FIELDNOTES</label>
+          <label className="sr-only" htmlFor="global-search">Search THANATOS</label>
           <input id="global-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search articles, topics, authors, publications" />
           <button className="button button-dark" type="submit" disabled={!query.trim()}>Search</button>
         </form>

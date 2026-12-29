@@ -64,6 +64,42 @@ enum ArticleFormat {
   OPINION
 }
 
+enum ContentType {
+  STORY
+  ARTICLE
+  INVESTIGATION
+  INTERVIEW
+  ESSAY
+  ANALYSIS
+  OPINION
+  REVIEW
+  EXPLAINER
+  RESEARCH_PAPER
+  RESEARCH_NOTE
+  WHITE_PAPER
+  TECHNICAL_REPORT
+  RESEARCH_BRIEF
+  POLICY_BRIEF
+  WORKING_PAPER
+  CASE_STUDY
+  DATASET
+}
+
+enum ContentVisibility {
+  PUBLIC
+  PRIVATE
+  UNLISTED
+}
+
+enum PublicationKind {
+  EDITORIAL
+  RESEARCH
+  INSTITUTIONAL
+  JOURNAL
+  MAGAZINE
+  GENERAL
+}
+
 enum SubmissionStatus {
   SUBMITTED
   IN_REVIEW
@@ -89,10 +125,25 @@ model User {
   bio            String              @default("")
   passwordHash   String?
   googleSubject  String?             @unique
+  githubSubject  String?             @unique
+  ieeeSubject    String?             @unique
   avatarUrl      String?
+  coverUrl       String?
   emailVerified  Boolean             @default(false)
   sessionVersion Int                 @default(0)
   deletedAt      DateTime?
+  profileVisibility String @default("PUBLIC")
+  showEmail      Boolean @default(false)
+  location       String @default("")
+  website        String @default("")
+  socialLinks    Json @default("{}")
+  emailNotifications Boolean @default(true)
+  inAppNotifications Boolean @default(true)
+  securityNotifications Boolean @default(true)
+  searchIndexing Boolean @default(true)
+  publicAuthorAttribution Boolean @default(true)
+  deletionRequestedAt DateTime?
+  deletionState  String @default("ACTIVE")
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
   sessions       UserSession[]
@@ -106,6 +157,9 @@ model User {
   notes          ResearchNote[]      @relation("NoteAuthor")
   timelineEntries TimelineEntry[]    @relation("TimelineAuthor")
   articles       Article[]           @relation("ArticleAuthor")
+  articleContributions ArticleContributor[]
+  researchProjects ResearchProject[]
+  references Reference[]
   versions       ArticleVersion[]    @relation("VersionAuthor")
   comments       ReviewComment[]     @relation("CommentAuthor")
   corrections    Correction[]        @relation("CorrectionAuthor")
@@ -117,6 +171,46 @@ model User {
   topicFollows  TopicFollow[]
   notifications Notification[]
   investigationActivities InvestigationActivity[]
+  dataExports    DataExport[]
+  deletionRequests AccountDeletionRequest[]
+}
+
+model DataExport {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  format String
+  status String @default("QUEUED")
+  storageKey String @default("")
+  checksum String @default("")
+  fileCount Int @default(0)
+  expiresAt DateTime?
+  completedAt DateTime?
+  progress Int @default(0)
+  errorCode String @default("")
+  errorDetail String @default("")
+  downloadTokenHash String @default("")
+  requestedFormat String @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+}
+
+model AccountDeletionRequest {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  state String @default("DELETION_REQUESTED")
+  reason String @default("")
+  graceEndsAt DateTime
+  cancelledAt DateTime?
+  completedAt DateTime?
+  progress Int @default(0)
+  errorCode String @default("")
+  errorDetail String @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, state, createdAt])
 }
 
 model UserSession {
@@ -138,6 +232,7 @@ model VerificationToken {
   userId    String    @db.Uuid
   expiresAt DateTime
   usedAt    DateTime?
+  targetEmail String?
   createdAt DateTime  @default(now())
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -162,6 +257,7 @@ model Publication {
   slug             String              @unique
   description      String              @default("")
   editorialPolicy  String              @default("")
+  kind             PublicationKind     @default(GENERAL)
   createdById      String              @db.Uuid
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
@@ -239,6 +335,59 @@ model Source {
   @@index([createdById, updatedAt])
 }
 
+model ResearchProject {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String @db.Uuid
+  title String
+  description String @default("")
+  status String @default("ACTIVE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  documents Article[]
+  references Reference[]
+  @@index([ownerId, status, updatedAt])
+}
+
+model Reference {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String @db.Uuid
+  projectId String? @db.Uuid
+  title String
+  authors String @default("")
+  year Int?
+  publication String @default("")
+  volume String @default("")
+  issue String @default("")
+  pages String @default("")
+  publisher String @default("")
+  doi String @default("")
+  url String @default("")
+  isbn String @default("")
+  issn String @default("")
+  abstract String @default("")
+  keywords String @default("")
+  publicationType String @default("ARTICLE")
+  accessDate DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  project ResearchProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  documentLinks ArticleReference[]
+  @@index([ownerId, projectId, updatedAt])
+  @@index([doi])
+}
+
+model ArticleReference {
+  articleId String @db.Uuid
+  referenceId String @db.Uuid
+  citationKey String @default("")
+  createdAt DateTime @default(now())
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  reference Reference @relation(fields: [referenceId], references: [id], onDelete: Cascade)
+  @@id([articleId, referenceId])
+}
+
 model InvestigationSource {
   investigationId String        @db.Uuid
   sourceId        String        @db.Uuid
@@ -299,8 +448,12 @@ model InvestigationActivity {
 model Article {
   id                 String           @id @default(uuid()) @db.Uuid
   publicationId      String?          @db.Uuid
+  projectId          String?          @db.Uuid
   authorId           String           @db.Uuid
   investigationId    String?          @db.Uuid
+  contentType        ContentType      @default(ARTICLE)
+  visibility         ContentVisibility @default(PUBLIC)
+  typeMetadata       Json             @default("{}")
   section            EditorialSection @default(NEWS_REPORTING)
   format             ArticleFormat    @default(ARTICLE)
   title              String           @default("Untitled investigation")
@@ -314,6 +467,7 @@ model Article {
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
   publication        Publication?      @relation(fields: [publicationId], references: [id], onDelete: SetNull)
+  project            ResearchProject?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
   author             User              @relation("ArticleAuthor", fields: [authorId], references: [id], onDelete: Cascade)
   investigation      Investigation?    @relation(fields: [investigationId], references: [id], onDelete: SetNull)
   versions           ArticleVersion[]
@@ -322,11 +476,26 @@ model Article {
   submissions        Submission[]
   corrections        Correction[]
   bookmarks          ArticleBookmark[]
+  contributors       ArticleContributor[]
+  referenceLinks     ArticleReference[]
 
   @@unique([publicationId, slug])
   @@index([authorId, updatedAt])
   @@index([status, publishedAt])
   @@index([section, format, status, publishedAt])
+  @@index([contentType, status, visibility, publishedAt])
+}
+
+model ArticleContributor {
+  articleId String   @db.Uuid
+  userId    String   @db.Uuid
+  role      String   @default("CONTRIBUTOR")
+  createdAt DateTime @default(now())
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, userId])
+  @@index([userId, articleId])
 }
 
 model ArticleBookmark {

@@ -1,5 +1,6 @@
 {
   "name": "@fieldnotes/worker",
+  "description": "THANATOS BullMQ worker",
   "version": "1.0.0",
   "private": true,
   "scripts": {

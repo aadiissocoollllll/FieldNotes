@@ -9,7 +9,7 @@ import { RichTextEditor } from "@/components/rich-text-editor";
 
 type Article = {
   id: string; slug: string; title: string; subtitle: string; excerpt: string; body: string; status: string; updatedAt: string;
-  section: string; format: string; topics: { name: string; slug: string }[]; canManagePublication?: boolean;
+  contentType: string; typeMetadata: Record<string, unknown>; section: string; format: string; topics: { name: string; slug: string }[]; canManagePublication?: boolean;
   publication: { name: string; slug: string } | null;
   availableSources?: { id: string; title: string; type: string; status: string }[];
   references?: { sourceId: string; publicLabel: string; publicNote: string; publicUrl: string; source: { title: string; type: string; originalUrl: string | null } }[];
@@ -21,7 +21,7 @@ export default function ArticleEditorPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const [article, setArticle] = useState<Article | null>(null);
-  const [fields, setFields] = useState({ title: "", subtitle: "", excerpt: "", body: "", section: "NEWS_REPORTING", format: "ARTICLE", topics: "" });
+  const [fields, setFields] = useState({ title: "", subtitle: "", excerpt: "", body: "", section: "NEWS_REPORTING", format: "ARTICLE", topics: "", typeMetadata: "{}" });
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "unsaved" | "error">("saved");
@@ -47,6 +47,7 @@ export default function ArticleEditorPage() {
         body: JSON.stringify({
           ...data,
           topics: data.topics.split(",").map((topic) => topic.trim()).filter(Boolean),
+          typeMetadata: JSON.parse(data.typeMetadata),
           updatedAt: baseUpdatedAt
         })
       });
@@ -76,7 +77,8 @@ export default function ArticleEditorPage() {
           body: item.body,
           section: item.section,
           format: item.format,
-          topics: item.topics.map(({ name }) => name).join(", ")
+          topics: item.topics.map(({ name }) => name).join(", "),
+          typeMetadata: JSON.stringify(item.typeMetadata ?? {}, null, 2)
         };
         setFields(next);
         latest.current = next;
@@ -125,6 +127,26 @@ export default function ArticleEditorPage() {
     if (timer.current) clearTimeout(timer.current);
     if (article?.status === "DRAFT" || article?.status === "REVISION_REQUESTED") {
       timer.current = setTimeout(() => void save(next), 900);
+    }
+  }
+
+  function updateTypeMetadata(key: string, value: string) {
+    let metadata: Record<string, unknown> = {};
+    try {
+      metadata = JSON.parse(fields.typeMetadata);
+    } catch {
+      metadata = {};
+    }
+    metadata[key] = value;
+    update("typeMetadata", JSON.stringify(metadata, null, 2));
+  }
+
+  function metadataValue(key: string): string {
+    try {
+      const metadata = JSON.parse(fields.typeMetadata) as Record<string, unknown>;
+      return typeof metadata[key] === "string" ? metadata[key] : "";
+    } catch {
+      return "";
     }
   }
 
@@ -218,7 +240,7 @@ export default function ArticleEditorPage() {
       <div className="editor-layout">
         <aside className="editor-outline"><span className="eyebrow">IN THIS STORY</span><a href="#headline">Headline</a><a href="#dek">The summary</a><a href="#body">Story body</a><a href="#editorial-help">Editorial process</a><div className="editor-private"><span>◇</span><b>Drafts are private</b><p>Editors only see your story after you submit it for review.</p></div></aside>
         <main className="editor-canvas">
-          <div className="editor-meta"><span>FIELDNOTES / ARTICLE EDITOR</span><span>{published ? "PUBLISHED STORY" : "WORKING DRAFT"} <i /></span></div>
+          <div className="editor-meta"><span>THANATOS / {article.contentType.replaceAll("_", " ")} EDITOR</span><span>{published ? "PUBLISHED WORK" : "WORKING DRAFT"} <i /></span></div>
           <section className="article-writing">
             <label className="editor-field-title" htmlFor="article-title">HEADLINE</label>
             <input id="article-title" className="editor-title-input" value={fields.title} onChange={(event) => update("title", event.target.value)} disabled={!editable} placeholder="A clear, considered headline" maxLength={240} />
@@ -238,6 +260,56 @@ export default function ArticleEditorPage() {
               <label className="editor-field-title" htmlFor="article-topics">TOPICS <span className="optional-label">SEPARATE WITH COMMAS</span></label>
               <input id="article-topics" value={fields.topics} onChange={(event) => update("topics", event.target.value)} disabled={!editable} maxLength={600} placeholder="e.g. public records, water policy" />
             </div>
+            {article.contentType === "RESEARCH_PAPER" && <section className="document-editor-fields" aria-labelledby="research-paper-fields">
+              <span id="research-paper-fields" className="eyebrow">RESEARCH PAPER STRUCTURE</span>
+              <label className="editor-field-title" htmlFor="research-abstract">ABSTRACT</label>
+              <textarea id="research-abstract" value={metadataValue("abstract")} onChange={(event) => updateTypeMetadata("abstract", event.target.value)} disabled={!editable} rows={5} />
+              <label className="editor-field-title" htmlFor="research-question">RESEARCH QUESTION</label>
+              <textarea id="research-question" value={metadataValue("researchQuestion")} onChange={(event) => updateTypeMetadata("researchQuestion", event.target.value)} disabled={!editable} rows={3} />
+              <label className="editor-field-title" htmlFor="research-methodology">METHODOLOGY</label>
+              <textarea id="research-methodology" value={metadataValue("methodology")} onChange={(event) => updateTypeMetadata("methodology", event.target.value)} disabled={!editable} rows={5} />
+              <label className="editor-field-title" htmlFor="research-findings">RESULTS / FINDINGS</label>
+              <textarea id="research-findings" value={metadataValue("findings")} onChange={(event) => updateTypeMetadata("findings", event.target.value)} disabled={!editable} rows={5} />
+              <label className="editor-field-title" htmlFor="research-limitations">LIMITATIONS</label>
+              <textarea id="research-limitations" value={metadataValue("limitations")} onChange={(event) => updateTypeMetadata("limitations", event.target.value)} disabled={!editable} rows={4} />
+              <label className="editor-field-title" htmlFor="research-affiliations">AFFILIATIONS</label>
+              <input id="research-affiliations" value={metadataValue("affiliations")} onChange={(event) => updateTypeMetadata("affiliations", event.target.value)} disabled={!editable} />
+              <label className="editor-field-title" htmlFor="research-keywords">KEYWORDS <span className="optional-label">SEPARATE WITH COMMAS</span></label>
+              <input id="research-keywords" value={Array.isArray(JSON.parse(fields.typeMetadata || "{}").keywords) ? (JSON.parse(fields.typeMetadata || "{}").keywords as string[]).join(", ") : ""} onChange={(event) => {
+                let metadata: Record<string, unknown> = {};
+                try { metadata = JSON.parse(fields.typeMetadata); } catch { metadata = {}; }
+                metadata.keywords = event.target.value.split(",").map((item) => item.trim()).filter(Boolean);
+                update("typeMetadata", JSON.stringify(metadata, null, 2));
+              }} disabled={!editable} />
+              <label className="editor-field-title" htmlFor="research-version">VERSION</label>
+              <input id="research-version" value={metadataValue("version")} onChange={(event) => updateTypeMetadata("version", event.target.value)} disabled={!editable} />
+            </section>}
+            {article.contentType === "RESEARCH_NOTE" && <section className="document-editor-fields" aria-labelledby="research-note-fields">
+              <span id="research-note-fields" className="eyebrow">RESEARCH NOTE STRUCTURE</span>
+              {[
+                ["researchQuestion", "RESEARCH QUESTION"],
+                ["background", "BACKGROUND"],
+                ["observations", "OBSERVATIONS"],
+                ["analysis", "ANALYSIS"],
+                ["findings", "FINDINGS"],
+                ["uncertainties", "UNCERTAINTIES"],
+                ["openQuestions", "OPEN QUESTIONS"]
+              ].map(([key, label]) => <div key={key}><label className="editor-field-title" htmlFor={`note-${key}`}>{label}</label><textarea id={`note-${key}`} value={metadataValue(key)} onChange={(event) => updateTypeMetadata(key, event.target.value)} disabled={!editable} rows={4} /></div>)}
+            </section>}
+            {["WHITE_PAPER", "TECHNICAL_REPORT", "RESEARCH_BRIEF", "POLICY_BRIEF"].includes(article.contentType) && <section className="document-editor-fields" aria-labelledby="document-fields">
+              <span id="document-fields" className="eyebrow">DOCUMENT STRUCTURE</span>
+              {[
+                ["executiveSummary", "EXECUTIVE SUMMARY"],
+                ["problemStatement", "PROBLEM STATEMENT"],
+                ["scope", "SCOPE"],
+                ["methodology", "METHODOLOGY"],
+                ["analysis", "ANALYSIS"],
+                ["findings", "FINDINGS"],
+                ["limitations", "LIMITATIONS"],
+                ["recommendations", "RECOMMENDATIONS"],
+                ["version", "VERSION"]
+              ].map(([key, label]) => <div key={key}><label className="editor-field-title" htmlFor={`document-${key}`}>{label}</label>{key === "version" ? <input id={`document-${key}`} value={metadataValue(key)} onChange={(event) => updateTypeMetadata(key, event.target.value)} disabled={!editable} /> : <textarea id={`document-${key}`} value={metadataValue(key)} onChange={(event) => updateTypeMetadata(key, event.target.value)} disabled={!editable} rows={4} />}</div>)}
+            </section>}
             <div className="editor-separator"><span>THE STORY</span><i /></div>
             <label className="sr-only" htmlFor="article-body">Article body</label>
             <div id="article-body"><RichTextEditor value={fields.body} onChange={(value) => update("body", value)} disabled={!editable} placeholder="Start with what you know. Build on what you can show. Separate fact from what remains uncertain." /></div>

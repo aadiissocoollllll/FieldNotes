@@ -6,7 +6,7 @@ import { closeStorageConnections, deletePrivateFile, readPrivateFile, storePriva
 
 async function run(): Promise<void> {
   if (!env.S3_ENDPOINT) throw new Error("S3_ENDPOINT is required; refusing to test local or Azure storage instead");
-  const expected = Buffer.from(encrypt(`fieldnotes-storage-smoke:${randomUUID()}`), "utf8");
+  const expected = Buffer.from(encrypt(`thanatos-storage-smoke:${randomUUID()}`), "utf8");
   let key: string | undefined;
   try {
     key = await storePrivateFile(expected);

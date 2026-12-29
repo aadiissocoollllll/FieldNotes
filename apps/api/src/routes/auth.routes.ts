@@ -1,19 +1,22 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { ArticleStatus } from "../generated/prisma/client";
 import { z } from "zod";
 import { database } from "../config/database";
+import { accountLifecycle } from "../config/queue";
 import { env } from "../config/env";
 import { authRateLimit, consumeAuthRateLimit } from "../config/auth-rate-limit";
 import { authenticate, clearOAuthState, clearSession, issueSession, revokeCurrentSession } from "../middleware/authenticate";
 import { asyncHandler, HttpError } from "../middleware/errors";
-import { sendPasswordResetEmail, sendPasswordChangedEmail, sendVerificationEmail } from "../services/auth-email";
+import { sendPasswordResetEmail, sendPasswordChangedEmail, sendVerificationEmail, sendEmailChangeEmail } from "../services/auth-email";
 import { createAuthToken, hashAuthToken } from "../services/auth-tokens";
 import { resolveGoogleAccount } from "../services/google-identity";
 import { deletePrivateFile } from "../services/storage";
 import { isPasswordSignupAllowed, isPublicSignupAllowed } from "../services/signup-policy";
 import { slugify } from "../services/slug";
+import { decrypt } from "../config/encryption";
+
 
 export type AuthRouteDependencies = {
   database: typeof database;
@@ -22,6 +25,7 @@ export type AuthRouteDependencies = {
   authenticate: typeof authenticate;
   sendVerificationEmail: typeof sendVerificationEmail;
   sendPasswordResetEmail: typeof sendPasswordResetEmail;
+  sendEmailChangeEmail: typeof sendEmailChangeEmail;
 };
 
 export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {}) {
@@ -31,7 +35,8 @@ const {
   consumeRateLimit,
   authenticate: authenticateMiddleware,
   sendVerificationEmail: sendVerification,
-  sendPasswordResetEmail: sendPasswordReset
+  sendPasswordResetEmail: sendPasswordReset,
+  sendEmailChangeEmail: sendEmailChange
 } = {
   database,
   rateLimit: authRateLimit,
@@ -39,6 +44,7 @@ const {
   authenticate,
   sendVerificationEmail,
   sendPasswordResetEmail,
+  sendEmailChangeEmail,
   ...overrides
 };
 const routes = Router();
@@ -155,10 +161,28 @@ routes.get("/verify-email", asyncHandler(async (request, response) => {
   const now = new Date();
   const token = await db.verificationToken.findUnique({
     where: { tokenHash: hashAuthToken(request.query.token) },
-    select: { id: true, userId: true, expiresAt: true, usedAt: true, user: { select: { email: true } } }
+    select: { id: true, userId: true, expiresAt: true, usedAt: true, targetEmail: true, user: { select: { email: true } } }
   });
   if (!token || token.usedAt || token.expiresAt <= now) throw new HttpError(400, "Verification link is invalid or expired.");
   await consumeRateLimit("verify-email", "email", token.user.email, 10, 15 * 60);
+  if (token.targetEmail) {
+    const existing = await db.user.findUnique({ where: { email: token.targetEmail }, select: { id: true } });
+    if (existing) throw new HttpError(409, "That email address is no longer available");
+    await db.$transaction(async (transaction) => {
+      const consumed = await transaction.verificationToken.updateMany({
+        where: { id: token.id, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now }
+      });
+      if (consumed.count !== 1) throw new HttpError(400, "Verification link is invalid or expired.");
+      await transaction.user.update({
+        where: { id: token.userId },
+        data: { email: token.targetEmail!, emailVerified: true, sessionVersion: { increment: 1 } }
+      });
+      await transaction.userSession.updateMany({ where: { userId: token.userId, revokedAt: null }, data: { revokedAt: now } });
+    });
+    response.json({ message: "Email address changed. Sign in again with the new address." });
+    return;
+  }
   await db.$transaction(async (transaction) => {
     const consumed = await transaction.verificationToken.updateMany({
       where: { id: token.id, usedAt: null, expiresAt: { gt: now } },
@@ -329,16 +353,24 @@ routes.get("/me", authenticateMiddleware, asyncHandler(async (request, response)
   const user = await db.user.findUnique({
     where: { id: request.userId },
     select: {
-      id: true, email: true, name: true, username: true, avatarUrl: true, bio: true,
-      passwordHash: true, googleSubject: true
+      id: true, email: true, name: true, username: true, avatarUrl: true, coverUrl: true, bio: true,
+      passwordHash: true, googleSubject: true, githubSubject: true, ieeeSubject: true, profileVisibility: true, showEmail: true,
+      location: true, website: true, socialLinks: true, emailNotifications: true,
+      inAppNotifications: true, securityNotifications: true, searchIndexing: true,
+      publicAuthorAttribution: true, createdAt: true
     }
   });
   if (!user) throw new HttpError(401, "Account no longer exists");
   response.json({
     user: {
       id: user.id, email: user.email, name: user.name, username: user.username,
-      avatarUrl: user.avatarUrl, bio: user.bio,
-      linkedAccounts: { google: Boolean(user.googleSubject), password: Boolean(user.passwordHash) }
+      avatarUrl: user.avatarUrl, coverUrl: user.coverUrl, bio: user.bio,
+      profileVisibility: user.profileVisibility, showEmail: user.showEmail, location: user.location,
+      website: user.website, socialLinks: user.socialLinks, emailNotifications: user.emailNotifications,
+      inAppNotifications: user.inAppNotifications, securityNotifications: user.securityNotifications,
+      searchIndexing: user.searchIndexing, publicAuthorAttribution: user.publicAuthorAttribution,
+      createdAt: user.createdAt,
+      linkedAccounts: { google: Boolean(user.googleSubject), github: Boolean(user.githubSubject), ieee: Boolean(user.ieeeSubject), password: Boolean(user.passwordHash) }
     }
   });
 }));
@@ -353,14 +385,42 @@ routes.patch("/me", authenticateMiddleware, asyncHandler(async (request, respons
         const url = new URL(value);
         return url.protocol === "https:" && !url.username && !url.password;
       }, "Avatar URLs must use HTTPS and contain no credentials")
-    ]).optional()
+    ]).optional(),
+    coverUrl: z.union([
+      z.literal(""),
+      z.string().url().max(2048).refine((value) => {
+        const url = new URL(value);
+        return url.protocol === "https:" && !url.username && !url.password;
+      }, "Cover URLs must use HTTPS and contain no credentials")
+    ]).optional(),
+    profileVisibility: z.enum(["PUBLIC", "PRIVATE", "UNLISTED"]).optional(),
+    showEmail: z.boolean().optional(),
+    location: z.string().trim().max(120).optional(),
+    website: z.union([z.literal(""), z.string().url().max(2048)]).optional(),
+    socialLinks: z.record(z.string(), z.string().url().max(2048)).optional(),
+    emailNotifications: z.boolean().optional(),
+    inAppNotifications: z.boolean().optional(),
+    securityNotifications: z.boolean().optional(),
+    searchIndexing: z.boolean().optional(),
+    publicAuthorAttribution: z.boolean().optional()
   }).parse(request.body);
   const user = await db.user.update({
     where: { id: request.userId },
     data: {
       name: input.name,
       bio: input.bio,
-      avatarUrl: input.avatarUrl === undefined ? undefined : input.avatarUrl || null
+      avatarUrl: input.avatarUrl === undefined ? undefined : input.avatarUrl || null,
+      coverUrl: input.coverUrl === undefined ? undefined : input.coverUrl || null,
+      profileVisibility: input.profileVisibility,
+      showEmail: input.showEmail,
+      location: input.location,
+      website: input.website,
+      socialLinks: input.socialLinks,
+      emailNotifications: input.emailNotifications,
+      inAppNotifications: input.inAppNotifications,
+      securityNotifications: input.securityNotifications,
+      searchIndexing: input.searchIndexing,
+      publicAuthorAttribution: input.publicAuthorAttribution
     },
     select: { id: true, email: true, name: true, username: true, avatarUrl: true, bio: true }
   });
@@ -400,6 +460,177 @@ routes.post("/logout-all", authenticateMiddleware, asyncHandler(async (request, 
   clearSession(response);
   clearOAuthState(response);
   response.status(204).end();
+}));
+
+routes.delete("/linked-accounts/:provider", authenticateMiddleware, asyncHandler(async (request, response) => {
+  const provider = request.params.provider;
+  if (!["google", "github", "ieee"].includes(provider)) throw new HttpError(400, "Unsupported identity provider");
+  const user = await db.user.findUnique({ where: { id: request.userId }, select: { passwordHash: true, googleSubject: true, githubSubject: true, ieeeSubject: true } });
+  if (!user) throw new HttpError(404, "Account not found");
+  const field = provider === "google" ? "googleSubject" : provider === "github" ? "githubSubject" : "ieeeSubject";
+  const connectedCount = [user.googleSubject, user.githubSubject, user.ieeeSubject].filter(Boolean).length;
+  if (connectedCount <= 1 && !user.passwordHash) throw new HttpError(409, "Keep at least one sign-in method");
+  await db.user.update({ where: { id: request.userId }, data: { [field]: null } });
+  response.status(204).end();
+}));
+
+routes.post("/email-change", authenticateMiddleware, asyncHandler(async (request, response) => {
+  const input = z.object({ email: z.string().email().max(254).transform((value) => value.toLowerCase()), password: z.string().min(1).max(128) }).parse(request.body);
+  const user = await db.user.findUnique({ where: { id: request.userId }, select: { passwordHash: true, email: true } });
+  if (!user?.passwordHash || !(await bcrypt.compare(input.password, user.passwordHash))) throw new HttpError(401, "Reauthentication failed");
+  if (input.email === user.email) throw new HttpError(409, "Choose a different email address");
+  const existing = await db.user.findUnique({ where: { email: input.email }, select: { id: true } });
+  if (existing) throw new HttpError(409, "That email address is already associated with an account");
+  const token = createAuthToken();
+  await db.verificationToken.create({
+    data: { userId: request.userId!, tokenHash: token.tokenHash, expiresAt: token.expiresAt, targetEmail: input.email }
+  });
+  try {
+    await sendEmailChange(input.email, "THANATOS user", token.token);
+  } catch (error) {
+    request.log.error({ errorCode: safeErrorCode(error) }, "Email-change verification could not be sent");
+  }
+  response.status(202).json({ message: "Verification sent to the requested email address." });
+}));
+
+routes.get("/email-change/verify", asyncHandler(async (request, response) => {
+  const tokenValue = typeof request.query.token === "string" ? request.query.token : "";
+  if (tokenValue.length < 32) throw new HttpError(400, "Invalid verification link");
+  const token = await db.verificationToken.findUnique({
+    where: { tokenHash: hashAuthToken(tokenValue) },
+    select: { id: true, userId: true, targetEmail: true, expiresAt: true, usedAt: true }
+  });
+  if (!token?.targetEmail || token.usedAt || token.expiresAt <= new Date()) throw new HttpError(400, "Invalid or expired verification link");
+  const existing = await db.user.findUnique({ where: { email: token.targetEmail }, select: { id: true } });
+  if (existing) throw new HttpError(409, "That email address is no longer available");
+  await db.$transaction(async (transaction) => {
+    await transaction.verificationToken.update({ where: { id: token.id }, data: { usedAt: new Date() } });
+    await transaction.user.update({ where: { id: token.userId }, data: { email: token.targetEmail!, emailVerified: true, sessionVersion: { increment: 1 } } });
+    await transaction.userSession.updateMany({ where: { userId: token.userId, revokedAt: null }, data: { revokedAt: new Date() } });
+  });
+  response.json({ message: "Email address changed. Sign in again with the new address." });
+}));
+
+routes.get("/account/export", authenticateMiddleware, asyncHandler(async (request, response) => {
+  const exports = await db.dataExport.findMany({
+    where: { userId: request.userId },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+    select: { id: true, format: true, status: true, checksum: true, fileCount: true, expiresAt: true, completedAt: true, createdAt: true }
+  });
+  response.json({ exports });
+}));
+
+routes.post("/account/export", authenticateMiddleware, asyncHandler(async (request, response) => {
+  const input = z.object({ format: z.enum(["json", "markdown", "csv", "html", "zip"]).default("json") }).parse(request.body);
+  const user = await db.user.findUnique({
+    where: { id: request.userId },
+    select: {
+      id: true, email: true, name: true, username: true, bio: true, avatarUrl: true,
+      location: true, website: true, socialLinks: true, profileVisibility: true,
+      emailNotifications: true, inAppNotifications: true, securityNotifications: true,
+      searchIndexing: true, publicAuthorAttribution: true, showEmail: true, createdAt: true
+    }
+  });
+  if (!user) throw new HttpError(404, "Account not found");
+  const [articles, investigations, notes, sources, submissions, comments, bookmarks, follows] = await Promise.all([
+    db.article.findMany({ where: { authorId: request.userId }, include: { topics: { include: { topic: true } }, references: true, versions: true } }),
+    db.investigation.findMany({ where: { ownerId: request.userId }, include: { members: true, sourceLinks: true, notes: true, timeline: true } }),
+    db.researchNote.findMany({ where: { authorId: request.userId } }),
+    db.source.findMany({ where: { createdById: request.userId } }),
+    db.submission.findMany({ where: { submittedById: request.userId }, include: { article: { select: { id: true, title: true, contentType: true } }, publication: { select: { id: true, name: true, slug: true } } } }),
+    db.reviewComment.findMany({ where: { authorId: request.userId }, include: { submission: { select: { id: true, articleId: true } } } }),
+    db.articleBookmark.findMany({ where: { userId: request.userId }, include: { article: { select: { id: true, title: true, slug: true, contentType: true } } } }),
+    Promise.all([
+      db.authorFollow.findMany({ where: { followerId: request.userId }, include: { author: { select: { id: true, username: true, name: true } } } }),
+      db.publicationFollow.findMany({ where: { userId: request.userId }, include: { publication: { select: { id: true, name: true, slug: true } } } }),
+      db.topicFollow.findMany({ where: { userId: request.userId }, include: { topic: true } })
+    ])
+  ]);
+  const archive = {
+    manifest: { thanatosExportVersion: "1.0", generatedAt: new Date().toISOString(), format: input.format, accountId: user.id },
+    account: { profile: user, preferences: { emailNotifications: user.emailNotifications, inAppNotifications: user.inAppNotifications, securityNotifications: user.securityNotifications, searchIndexing: user.searchIndexing, publicAuthorAttribution: user.publicAuthorAttribution } },
+    editorial: articles,
+    research: { investigations, notes, sources },
+    collaborations: { submissions, comments, bookmarks },
+    follows: { authors: follows[0], publications: follows[1], topics: follows[2] }
+  };
+  const payload = input.format === "json"
+    ? JSON.stringify(archive, null, 2)
+    : input.format === "markdown"
+      ? `# THANATOS data export\n\nGenerated ${archive.manifest.generatedAt}\n\n## Profile\n\n- ${user.name} (@${user.username})\n- ${user.email}\n\n## Editorial and research\n\n${articles.map((article) => `### ${article.title}\n\n${article.excerpt}\n\n${decrypt(article.bodyCipher)}`).join("\n\n")}\n`
+      : input.format === "csv"
+        ? ["id,title,contentType,status,publishedAt", ...articles.map((article) => [article.id, `"${article.title.replaceAll("\"", "\"\"")}"`, article.contentType, article.status, article.publishedAt?.toISOString() ?? ""].join(","))].join("\n")
+        : `<!doctype html><html><head><meta charset="utf-8\"><title>THANATOS data export</title></head><body><h1>THANATOS data export</h1><pre>${JSON.stringify(archive, null, 2).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</pre></body></html>`;
+  let exportPayload: Buffer | string = payload;
+  if (input.format === "zip") {
+    const yazl = require("yazl") as { ZipFile: new () => { addBuffer(buffer: Buffer, name: string): void; end(): void; outputStream: NodeJS.ReadableStream } };
+    const zip = new yazl.ZipFile();
+    const chunks: Buffer[] = [];
+    zip.outputStream.on("data", (chunk: Buffer) => chunks.push(chunk));
+    const completed = new Promise<void>((resolve, reject) => {
+      zip.outputStream.on("end", resolve);
+      zip.outputStream.on("error", reject);
+    });
+    zip.addBuffer(Buffer.from(JSON.stringify(archive, null, 2)), "thanatos-export/manifest.json");
+    zip.addBuffer(Buffer.from(JSON.stringify(user, null, 2)), "thanatos-export/account/profile.json");
+    zip.addBuffer(Buffer.from(JSON.stringify(articles, null, 2)), "thanatos-export/editorial/content.json");
+    zip.addBuffer(Buffer.from(JSON.stringify({ investigations, notes, sources }, null, 2)), "thanatos-export/research/content.json");
+    zip.addBuffer(Buffer.from(JSON.stringify({ submissions, comments, bookmarks }, null, 2)), "thanatos-export/collaboration/activity.json");
+    zip.addBuffer(Buffer.from("THANATOS archive. This export contains only data owned or authorized for the requesting account."), "thanatos-export/README.txt");
+    zip.end();
+    await completed;
+    exportPayload = Buffer.concat(chunks);
+  }
+  const checksum = createHash("sha256").update(exportPayload).digest("hex");
+  const record = await db.dataExport.create({
+    data: {
+      userId: request.userId!,
+      format: input.format,
+      status: "READY",
+      storageKey: `exports/${request.userId}/${crypto.randomUUID()}.${input.format === "markdown" ? "md" : input.format}`,
+      checksum,
+      fileCount: input.format === "zip" ? 6 : 1,
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      completedAt: new Date()
+    }
+  });
+  response.setHeader("Content-Type", input.format === "json" ? "application/json" : input.format === "html" ? "text/html" : input.format === "csv" ? "text/csv" : input.format === "zip" ? "application/zip" : "text/markdown");
+  response.setHeader("Content-Disposition", `attachment; filename="thanatos-export-${record.id}.${input.format === "markdown" ? "md" : input.format}"`);
+  response.setHeader("X-Export-Id", record.id);
+  response.setHeader("X-Export-Checksum-Sha256", checksum);
+  response.send(exportPayload);
+}));
+
+routes.post("/account/deletion-request", authenticateMiddleware, asyncHandler(async (request, response) => {
+  const input = z.object({ password: z.string().min(1).max(128), confirmation: z.literal("DELETE MY ACCOUNT"), reason: z.string().max(1000).default("") }).parse(request.body);
+  const user = await db.user.findUnique({ where: { id: request.userId }, select: { passwordHash: true } });
+  if (!user?.passwordHash || !(await bcrypt.compare(input.password, user.passwordHash))) throw new HttpError(401, "Reauthentication failed");
+  const ownedPublications = await db.publication.findMany({ where: { createdById: request.userId }, select: { id: true, name: true } });
+  if (ownedPublications.length) throw new HttpError(409, "Transfer ownership of all publications before requesting deletion.");
+  const requestRecord = await db.accountDeletionRequest.create({
+    data: { userId: request.userId!, state: "GRACE_PERIOD", reason: input.reason, graceEndsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) }
+  });
+  await db.user.update({ where: { id: request.userId }, data: { deletionRequestedAt: new Date(), deletionState: "GRACE_PERIOD" } });
+  response.status(202).json({ request: requestRecord });
+}));
+
+routes.get("/account/deletion-request", authenticateMiddleware, asyncHandler(async (request, response) => {
+  const active = await db.accountDeletionRequest.findFirst({
+    where: { userId: request.userId, state: { in: ["DELETION_REQUESTED", "GRACE_PERIOD", "DELETION_PROCESSING"] } },
+    orderBy: { createdAt: "desc" }
+  });
+  response.json({ request: active });
+}));
+
+routes.post("/account/deletion-request/cancel", authenticateMiddleware, asyncHandler(async (request, response) => {
+  const active = await db.accountDeletionRequest.findFirst({ where: { userId: request.userId, state: "GRACE_PERIOD", cancelledAt: null, graceEndsAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
+  if (!active) throw new HttpError(404, "No cancellable deletion request was found");
+  await db.$transaction([
+    db.accountDeletionRequest.update({ where: { id: active.id }, data: { state: "ACTIVE", cancelledAt: new Date() } }),
+    db.user.update({ where: { id: request.userId }, data: { deletionRequestedAt: null, deletionState: "ACTIVE" } })
+  ]);
+  response.json({ cancelled: true });
 }));
 
 routes.delete(
@@ -456,7 +687,7 @@ routes.delete(
       : [];
     const retainedSourceIds = new Set(publiclyReferencedSources.map(({ sourceId }) => sourceId));
     const removedSourceIds = privateSourceIds.filter((id) => !retainedSourceIds.has(id));
-    const deletedEmail = `deleted-${userId}@deleted.fieldnotes.invalid`;
+    const deletedEmail = `deleted-${userId}@deleted.thanatos.invalid`;
 
     await db.$transaction(async (transaction) => {
       await transaction.userSession.updateMany({
@@ -503,11 +734,13 @@ routes.delete(
         where: { id: userId },
         data: {
           email: deletedEmail,
-          name: "Former FIELDNOTES contributor",
+          name: "Former THANATOS contributor",
           bio: "",
           avatarUrl: null,
           passwordHash: null,
           googleSubject: null,
+          githubSubject: null,
+          ieeeSubject: null,
           emailVerified: false,
           deletedAt: new Date(),
           sessionVersion: { increment: 1 }
@@ -526,7 +759,7 @@ routes.get("/google", (_request, response) => {
   response.cookie("fieldnotes_oauth_state", state, {
     httpOnly: true,
     secure: env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: env.NODE_ENV === "production" ? "none" : "lax",
     maxAge: 10 * 60 * 1000,
     path: "/"
   });
@@ -542,14 +775,241 @@ routes.get("/google", (_request, response) => {
   response.redirect(url.toString());
 });
 
-routes.get("/google/callback", asyncHandler(async (request, response) => {
+routes.get("/google/link", authenticateMiddleware, (_request, response) => {
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new HttpError(503, "Google sign-in is not configured");
+  const state = randomBytes(24).toString("hex");
+  response.cookie("fieldnotes_oauth_state", state, { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: env.NODE_ENV === "production" ? "none" : "lax", maxAge: 10 * 60 * 1000, path: "/" });
+  response.cookie("fieldnotes_oauth_link", "google", { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: env.NODE_ENV === "production" ? "none" : "lax", maxAge: 10 * 60 * 1000, path: "/" });
+  const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  url.search = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: env.GOOGLE_REDIRECT_URI, response_type: "code", scope: "openid email profile", state, prompt: "select_account" }).toString();
+  response.redirect(url.toString());
+});
+
+routes.get("/github", (_request, response) => {
+  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) throw new HttpError(503, "GitHub sign-in is not configured");
+  const state = randomBytes(24).toString("hex");
+  response.cookie("fieldnotes_github_oauth_state", state, {
+    httpOnly: true,
+    secure: env.NODE_ENV === "production",
+    sameSite: env.NODE_ENV === "production" ? "none" : "lax",
+    maxAge: 10 * 60 * 1000,
+    path: "/"
+  });
+  const url = new URL("https://github.com/login/oauth/authorize");
+  url.search = new URLSearchParams({
+    client_id: env.GITHUB_CLIENT_ID,
+    redirect_uri: env.GITHUB_REDIRECT_URI,
+    scope: "read:user user:email",
+    state
+  }).toString();
+  response.redirect(url.toString());
+});
+
+routes.get("/github/link", authenticateMiddleware, (_request, response) => {
+  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) throw new HttpError(503, "GitHub sign-in is not configured");
+  const state = randomBytes(24).toString("hex");
+  response.cookie("fieldnotes_github_oauth_state", state, {
+    httpOnly: true, secure: env.NODE_ENV === "production", sameSite: env.NODE_ENV === "production" ? "none" : "lax", maxAge: 10 * 60 * 1000, path: "/"
+  });
+  response.cookie("fieldnotes_oauth_link", "github", {
+    httpOnly: true, secure: env.NODE_ENV === "production", sameSite: env.NODE_ENV === "production" ? "none" : "lax", maxAge: 10 * 60 * 1000, path: "/"
+  });
+  const url = new URL("https://github.com/login/oauth/authorize");
+  url.search = new URLSearchParams({ client_id: env.GITHUB_CLIENT_ID, redirect_uri: env.GITHUB_REDIRECT_URI, scope: "read:user user:email", state }).toString();
+  response.redirect(url.toString());
+});
+
+routes.get("/github/callback", (request, response, next) => {
+  if (request.cookies?.fieldnotes_oauth_link === "github") authenticateMiddleware(request, response, next);
+  else next();
+}, asyncHandler(async (request, response) => {
+  const expected = request.cookies?.fieldnotes_github_oauth_state;
+  const received = typeof request.query.state === "string" ? request.query.state : "";
+  if (!expected || !received || expected.length !== received.length || !timingSafeEqual(Buffer.from(expected), Buffer.from(received))) {
+    throw new HttpError(400, "OAuth state validation failed");
+  }
+  response.clearCookie("fieldnotes_github_oauth_state", { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: env.NODE_ENV === "production" ? "none" : "lax", path: "/" });
+  const linking = request.cookies?.fieldnotes_oauth_link === "github";
+  response.clearCookie("fieldnotes_oauth_link", { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: env.NODE_ENV === "production" ? "none" : "lax", path: "/" });
+  if (typeof request.query.code !== "string") throw new HttpError(400, "GitHub did not return an authorization code");
+  const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
+    method: "POST",
+    headers: { accept: "application/json", "content-type": "application/json" },
+    body: JSON.stringify({
+      client_id: env.GITHUB_CLIENT_ID,
+      client_secret: env.GITHUB_CLIENT_SECRET,
+      code: request.query.code,
+      redirect_uri: env.GITHUB_REDIRECT_URI
+    })
+  });
+  if (!tokenResponse.ok) throw new HttpError(401, "GitHub sign-in could not be completed");
+  const tokenBody = await tokenResponse.json() as { access_token?: string };
+  if (!tokenBody.access_token) throw new HttpError(401, "GitHub did not issue an access token");
+  const headers = { authorization: `Bearer ${tokenBody.access_token}`, accept: "application/vnd.github+json", "user-agent": "THANATOS" };
+  const profileResponse = await fetch("https://api.github.com/user", { headers });
+  if (!profileResponse.ok) throw new HttpError(401, "GitHub profile could not be retrieved");
+  const profile = await profileResponse.json() as { id?: number; name?: string; login?: string; avatar_url?: string; email?: string };
+  if (!profile.id) throw new HttpError(401, "GitHub profile did not include an identity");
+  let email = profile.email;
+  if (!email) {
+    const emailResponse = await fetch("https://api.github.com/user/emails", { headers });
+    if (emailResponse.ok) {
+      const emails = await emailResponse.json() as { email: string; verified: boolean; primary: boolean }[];
+      email = emails.find((item) => item.verified && item.primary)?.email || emails.find((item) => item.verified)?.email;
+    }
+  }
+  if (!email) throw new HttpError(401, "A verified GitHub email is required");
+  const subject = String(profile.id);
+  if (linking) {
+    if (!request.userId) throw new HttpError(401, "Authentication required");
+    const inUse = await db.user.findFirst({ where: { githubSubject: subject, id: { not: request.userId } }, select: { id: true } });
+    if (inUse) throw new HttpError(409, "This GitHub account is already linked to another THANATOS account");
+    await db.user.update({ where: { id: request.userId }, data: { githubSubject: subject } });
+    response.redirect(new URL("/settings", env.WEB_ORIGIN).toString());
+    return;
+  }
+  let user = await db.user.findUnique({ where: { githubSubject: subject } });
+  if (!user) {
+    const accountByEmail = await db.user.findUnique({ where: { email: email.toLowerCase() } });
+    if (accountByEmail) {
+      throw new HttpError(409, "An account already uses this email. Sign in and link GitHub from account settings.");
+    } else {
+      if (!isPublicSignupAllowed(env.NODE_ENV, env.ALLOW_PUBLIC_SIGNUP)) throw new HttpError(403, "New account registration is disabled");
+      const base = slugify(profile.login || email.split("@")[0]).replace(/-/g, "_").slice(0, 25) || "journalist";
+      let username = base;
+      for (let suffix = 1; await db.user.findUnique({ where: { username }, select: { id: true } }); suffix += 1) {
+        username = `${base.slice(0, 25 - String(suffix).length)}${suffix}`;
+      }
+      user = await db.user.create({
+        data: {
+          email: email.toLowerCase(),
+          name: profile.name || profile.login || email.split("@")[0],
+          username,
+          githubSubject: subject,
+          avatarUrl: profile.avatar_url,
+          emailVerified: true
+        }
+      });
+    }
+  }
+  await issueSession(user.id, response);
+  response.redirect(new URL("/studio", env.WEB_ORIGIN).toString());
+}));
+
+routes.get("/ieee", (_request, response) => {
+  if (!env.IEEE_CLIENT_ID || !env.IEEE_CLIENT_SECRET || !env.IEEE_AUTHORIZATION_URL || !env.IEEE_TOKEN_URL || !env.IEEE_USERINFO_URL) {
+    throw new HttpError(503, "IEEE sign-in is not configured");
+  }
+  const state = randomBytes(24).toString("hex");
+  response.cookie("fieldnotes_ieee_oauth_state", state, {
+    httpOnly: true,
+    secure: env.NODE_ENV === "production",
+    sameSite: env.NODE_ENV === "production" ? "none" : "lax",
+    maxAge: 10 * 60 * 1000,
+    path: "/"
+  });
+  const url = new URL(env.IEEE_AUTHORIZATION_URL);
+  url.search = new URLSearchParams({
+    client_id: env.IEEE_CLIENT_ID,
+    redirect_uri: env.IEEE_REDIRECT_URI,
+    response_type: "code",
+    scope: "openid email profile",
+    state
+  }).toString();
+  response.redirect(url.toString());
+});
+
+routes.get("/ieee/link", authenticateMiddleware, (_request, response) => {
+  if (!env.IEEE_CLIENT_ID || !env.IEEE_CLIENT_SECRET || !env.IEEE_AUTHORIZATION_URL) throw new HttpError(503, "IEEE sign-in is not configured");
+  const state = randomBytes(24).toString("hex");
+  response.cookie("fieldnotes_ieee_oauth_state", state, { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: env.NODE_ENV === "production" ? "none" : "lax", maxAge: 10 * 60 * 1000, path: "/" });
+  response.cookie("fieldnotes_oauth_link", "ieee", { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: env.NODE_ENV === "production" ? "none" : "lax", maxAge: 10 * 60 * 1000, path: "/" });
+  const url = new URL(env.IEEE_AUTHORIZATION_URL);
+  url.search = new URLSearchParams({ client_id: env.IEEE_CLIENT_ID, redirect_uri: env.IEEE_REDIRECT_URI, response_type: "code", scope: "openid email profile", state }).toString();
+  response.redirect(url.toString());
+});
+
+routes.get("/ieee/callback", (request, response, next) => {
+  if (request.cookies?.fieldnotes_oauth_link === "ieee") authenticateMiddleware(request, response, next);
+  else next();
+}, asyncHandler(async (request, response) => {
+  const expected = request.cookies?.fieldnotes_ieee_oauth_state;
+  const received = typeof request.query.state === "string" ? request.query.state : "";
+  if (!expected || !received || expected.length !== received.length || !timingSafeEqual(Buffer.from(expected), Buffer.from(received))) {
+    throw new HttpError(400, "OAuth state validation failed");
+  }
+  response.clearCookie("fieldnotes_ieee_oauth_state", { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: env.NODE_ENV === "production" ? "none" : "lax", path: "/" });
+  const linking = request.cookies?.fieldnotes_oauth_link === "ieee";
+  response.clearCookie("fieldnotes_oauth_link", { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: env.NODE_ENV === "production" ? "none" : "lax", path: "/" });
+  if (typeof request.query.code !== "string") throw new HttpError(400, "IEEE did not return an authorization code");
+  const tokenResponse = await fetch(env.IEEE_TOKEN_URL, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code: request.query.code,
+      client_id: env.IEEE_CLIENT_ID,
+      client_secret: env.IEEE_CLIENT_SECRET,
+      redirect_uri: env.IEEE_REDIRECT_URI,
+      grant_type: "authorization_code"
+    })
+  });
+  if (!tokenResponse.ok) throw new HttpError(401, "IEEE sign-in could not be completed");
+  const tokenBody = await tokenResponse.json() as { access_token?: string };
+  if (!tokenBody.access_token) throw new HttpError(401, "IEEE did not issue an access token");
+  const profileResponse = await fetch(env.IEEE_USERINFO_URL, { headers: { authorization: `Bearer ${tokenBody.access_token}` } });
+  if (!profileResponse.ok) throw new HttpError(401, "IEEE profile could not be retrieved");
+  const profile = await profileResponse.json() as { sub?: string; id?: string; email?: string; name?: string; preferred_username?: string; picture?: string; email_verified?: boolean };
+  const subject = profile.sub || profile.id;
+  if (!subject || !profile.email || profile.email_verified === false) throw new HttpError(401, "A verified IEEE email is required");
+  if (linking) {
+    if (!request.userId) throw new HttpError(401, "Authentication required");
+    const inUse = await db.user.findFirst({ where: { ieeeSubject: subject, id: { not: request.userId } }, select: { id: true } });
+    if (inUse) throw new HttpError(409, "This IEEE account is already linked to another THANATOS account");
+    await db.user.update({ where: { id: request.userId }, data: { ieeeSubject: subject } });
+    response.redirect(new URL("/settings", env.WEB_ORIGIN).toString());
+    return;
+  }
+  let user = await db.user.findUnique({ where: { ieeeSubject: subject } });
+  if (!user) {
+    const accountByEmail = await db.user.findUnique({ where: { email: profile.email.toLowerCase() } });
+    if (accountByEmail) {
+      throw new HttpError(409, "An account already uses this email. Sign in and link IEEE from account settings.");
+    } else {
+      if (!isPublicSignupAllowed(env.NODE_ENV, env.ALLOW_PUBLIC_SIGNUP)) throw new HttpError(403, "New account registration is disabled");
+      const base = slugify(profile.preferred_username || profile.email.split("@")[0]).replace(/-/g, "_").slice(0, 25) || "journalist";
+      let username = base;
+      for (let suffix = 1; await db.user.findUnique({ where: { username }, select: { id: true } }); suffix += 1) {
+        username = `${base.slice(0, 25 - String(suffix).length)}${suffix}`;
+      }
+      user = await db.user.create({
+        data: {
+          email: profile.email.toLowerCase(),
+          name: profile.name || profile.preferred_username || profile.email.split("@")[0],
+          username,
+          ieeeSubject: subject,
+          avatarUrl: profile.picture,
+          emailVerified: true
+        }
+      });
+    }
+  }
+  await issueSession(user.id, response);
+  response.redirect(new URL("/studio", env.WEB_ORIGIN).toString());
+}));
+
+routes.get("/google/callback", (request, response, next) => {
+  if (request.cookies?.fieldnotes_oauth_link === "google") authenticateMiddleware(request, response, next);
+  else next();
+}, asyncHandler(async (request, response) => {
   const expected = request.cookies?.fieldnotes_oauth_state;
   const received = typeof request.query.state === "string" ? request.query.state : "";
   if (!expected || !received || expected.length !== received.length ||
     !timingSafeEqual(Buffer.from(expected), Buffer.from(received))) {
     throw new HttpError(400, "OAuth state validation failed");
   }
-  response.clearCookie("fieldnotes_oauth_state", { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: "lax", path: "/" });
+  response.clearCookie("fieldnotes_oauth_state", { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: env.NODE_ENV === "production" ? "none" : "lax", path: "/" });
+  const linking = request.cookies?.fieldnotes_oauth_link === "google";
+  response.clearCookie("fieldnotes_oauth_link", { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: env.NODE_ENV === "production" ? "none" : "lax", path: "/" });
   if (typeof request.query.code !== "string") throw new HttpError(400, "Google did not return an authorization code");
 
   const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
@@ -572,6 +1032,14 @@ routes.get("/google/callback", asyncHandler(async (request, response) => {
   if (!profileResponse.ok) throw new HttpError(401, "Google profile could not be retrieved");
   const profile = await profileResponse.json() as { sub?: string; email?: string; name?: string; picture?: string; email_verified?: boolean };
   if (!profile.sub || !profile.email || !profile.email_verified) throw new HttpError(401, "A verified Google email is required");
+  if (linking) {
+    if (!request.userId) throw new HttpError(401, "Authentication required");
+    const inUse = await db.user.findFirst({ where: { googleSubject: profile.sub, id: { not: request.userId } }, select: { id: true } });
+    if (inUse) throw new HttpError(409, "This Google account is already linked to another THANATOS account");
+    await db.user.update({ where: { id: request.userId }, data: { googleSubject: profile.sub } });
+    response.redirect(new URL("/settings", env.WEB_ORIGIN).toString());
+    return;
+  }
 
   const accountBySubject = await db.user.findUnique({ where: { googleSubject: profile.sub } });
   const accountByEmail = accountBySubject

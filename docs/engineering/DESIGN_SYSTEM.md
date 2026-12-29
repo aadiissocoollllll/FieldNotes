@@ -1,4 +1,4 @@
-# FIELDNOTES Design System
+# THANATOS Design System
 
 ## Foundation
 

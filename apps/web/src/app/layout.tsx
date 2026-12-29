@@ -2,20 +2,29 @@ import type { Metadata } from "next";
 import { AuthProvider } from "@/lib/auth";
 import { ApplicationShell } from "@/components/application-shell";
 import { canonicalSiteUrl } from "@/lib/server-config";
+import "@fontsource/source-serif-4/400.css";
+import "@fontsource/source-serif-4/500.css";
+import "@fontsource/source-serif-4/600.css";
+import "@fontsource/source-serif-4/400-italic.css";
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/inter/700.css";
+import "@fontsource/ibm-plex-mono/400.css";
 import "./styles.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(canonicalSiteUrl),
-  title: { default: "FIELDNOTES — Research privately. Publish transparently.", template: "%s — FIELDNOTES" },
-  description: "A home for independent reporting. Organize investigations, connect evidence to stories, and publish with transparency.",
-  applicationName: "FIELDNOTES"
+  title: { default: "THANATOS — Research, Evidence & Knowledge Infrastructure", template: "%s — THANATOS" },
+  description: "THANATOS is research, evidence, and knowledge infrastructure for editorial and scholarly publishing.",
+  applicationName: "THANATOS"
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-theme="light" suppressHydrationWarning>
+    <html lang="en" data-theme="light" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("fieldnotes-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("thanatos-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}` }} />
       </head>
       <body>
         <AuthProvider>

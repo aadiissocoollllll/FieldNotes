@@ -14,8 +14,10 @@ type ArticleCard = {
   publishedAt: string;
   section: string;
   format: string;
+  contentType: string;
+  typeMetadata?: Record<string, unknown>;
   author: { name: string; username: string; avatarUrl: string | null };
-  publication: { name: string; slug: string };
+  publication: { name: string; slug: string } | null;
   topics: { topic: { name: string; slug: string } }[];
 };
 
@@ -28,6 +30,7 @@ export function ArticleList({
   publication,
   author,
   format,
+  contentType,
   since
 }: {
   search?: string;
@@ -36,6 +39,7 @@ export function ArticleList({
   publication?: string;
   author?: string;
   format?: string;
+  contentType?: string;
   since?: string;
 }) {
   const [articles, setArticles] = useState<ArticleCard[]>([]);
@@ -54,6 +58,7 @@ export function ArticleList({
     if (publication) query.set("publication", publication);
     if (author) query.set("author", author);
     if (format) query.set("format", format);
+    if (contentType) query.set("contentType", contentType);
     if (since) query.set("since", since);
     api<{ articles: ArticleCard[]; pagination: Pagination }>(`/public/articles?${query}`)
       .then(({ articles: items, pagination: result }) => {
@@ -71,11 +76,11 @@ export function ArticleList({
         }
       });
     return () => { active = false; };
-  }, [page, search, section, topic, publication, author, format, since]);
+  }, [page, search, section, topic, publication, author, format, contentType, since]);
 
   useEffect(() => {
     setPage(1);
-  }, [search, section, topic, publication, author, format, since]);
+  }, [search, section, topic, publication, author, format, contentType, since]);
 
   if (state === "loading") return <div className="article-grid loading-grid" aria-label="Loading stories"><span /><span /><span /></div>;
   if (state === "error") return <div className="empty-state"><span className="empty-icon">↗</span><h3>Stories are taking a moment</h3><p>{errorMessage}</p></div>;
@@ -87,13 +92,20 @@ export function ArticleList({
         {articles.map((article) => {
           const sectionName = editorialSections.find((item) => item.value === article.section)?.title ?? "Reporting";
           const formatName = articleFormats.find((item) => item.value === article.format)?.title ?? "Article";
+          const research = article.contentType.startsWith("RESEARCH") || ["WHITE_PAPER", "TECHNICAL_REPORT", "POLICY_BRIEF", "WORKING_PAPER", "CASE_STUDY", "DATASET"].includes(article.contentType);
+          const abstract = typeof article.typeMetadata?.abstract === "string" ? article.typeMetadata.abstract : "";
+          const keywords = Array.isArray(article.typeMetadata?.keywords) ? article.typeMetadata.keywords.filter((item): item is string => typeof item === "string") : [];
+          const detailHref = article.publication
+            ? `/article/${article.publication.slug}/${article.slug}`
+            : `/content/${article.slug}`;
           return <article className="story-card" key={article.id}>
             <div className="story-copy">
-              <div className="story-kicker"><span>{sectionName} · {formatName}</span><time dateTime={article.publishedAt}>{new Date(article.publishedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time></div>
-              <h3><Link href={`/article/${article.publication.slug}/${article.slug}`}>{article.title}</Link></h3>
+              <div className="story-kicker"><span>{research ? article.contentType.replaceAll("_", " ") : `${sectionName} · ${formatName}`}</span><time dateTime={article.publishedAt}>{new Date(article.publishedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time></div>
+              <h3><Link href={detailHref}>{article.title}</Link></h3>
               {article.subtitle && <p className="story-subtitle">{article.subtitle}</p>}
-              <p>{article.excerpt}</p>
-              <div className="story-byline"><Link className="avatar avatar-small" href={`/authors/${article.author.username}`} aria-label={`View ${article.author.name}'s profile`}>{article.author.avatarUrl ? <img className="avatar-image" src={article.author.avatarUrl} alt="" referrerPolicy="no-referrer" /> : article.author.name.slice(0, 1)}</Link><Link href={`/authors/${article.author.username}`}>{article.author.name}</Link><span className="byline-dot">·</span><Link href={`/publications/${article.publication.slug}`}>{article.publication.name}</Link></div>
+              {research && abstract ? <p className="research-abstract">{abstract}</p> : <p>{article.excerpt}</p>}
+              {research && keywords.length > 0 && <ul className="research-keywords" aria-label="Keywords">{keywords.slice(0, 5).map((keyword) => <li key={keyword}>{keyword}</li>)}</ul>}
+              <div className="story-byline"><Link className="avatar avatar-small" href={`/authors/${article.author.username}`} aria-label={`View ${article.author.name}'s profile`}>{article.author.avatarUrl ? <img className="avatar-image" src={article.author.avatarUrl} alt="" referrerPolicy="no-referrer" /> : article.author.name.slice(0, 1)}</Link><Link href={`/authors/${article.author.username}`}>{article.author.name}</Link>{article.publication && <><span className="byline-dot">·</span><Link href={`/publications/${article.publication.slug}`}>{article.publication.name}</Link></>}</div>
               {article.topics.length > 0 && <ul className="story-topics">{article.topics.map(({ topic: item }) => <li key={item.slug}><Link href={`/topics/${item.slug}`}>{item.name}</Link></li>)}</ul>}
             </div>
           </article>;

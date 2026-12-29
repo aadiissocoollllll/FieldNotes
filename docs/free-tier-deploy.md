@@ -2,7 +2,7 @@
 
 This earlier plan is retained for history only and is not the current target. Follow [docs/vercel-deploy.md](./vercel-deploy.md) for the requested Vercel + Neon + Upstash + Supabase setup.
 
-# FIELDNOTES: Oracle Always Free + Cloudflare Tunnel
+# THANATOS: Oracle Always Free + Cloudflare Tunnel
 
 This is the requested $0-recurring-cost deployment path for the existing Node.js/Next.js, Express, PostgreSQL, Redis, and BullMQ application. It is a **non-SLA pilot**, not a high-assurance production environment. Oracle free capacity can be unavailable or reclaimed; quotas and account eligibility can change. Stay within resources explicitly marked Always Free, set a cloud budget alert, and check current terms before creating anything billable.
 
@@ -59,8 +59,8 @@ Log out and back in for the Docker group change, then verify `docker compose ver
 Use your private repository URL or deploy key as appropriate. Do not put a repository token into the clone URL.
 
 ```sh
-git clone <repository-url> fieldnotes
-cd fieldnotes
+git clone <repository-url> thanatos
+cd thanatos
 cp .env.example .env
 chmod 600 .env
 ```
@@ -129,21 +129,21 @@ umask 077
 docker compose -f docker-compose.oracle.yml exec -T postgres \
   sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' \
   | gpg --symmetric --cipher-algo AES256 \
-      --output "$HOME/fieldnotes-$(date +%F).sql.gpg"
+      --output "$HOME/thanatos-$(date +%F).sql.gpg"
 ```
 
 Restore into a **new, temporary database** to verify that the dump is readable without overwriting the live database:
 
 ```sh
 docker compose -f docker-compose.oracle.yml exec -T postgres \
-  sh -c 'createdb -U "$POSTGRES_USER" fieldnotes_restore_test'
-gpg --decrypt "$HOME/fieldnotes-<date>.sql.gpg" \
+  sh -c 'createdb -U "$POSTGRES_USER" thanatos_restore_test'
+gpg --decrypt "$HOME/thanatos-<date>.sql.gpg" \
   | docker compose -f docker-compose.oracle.yml exec -T postgres \
-      sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d fieldnotes_restore_test'
+      sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d thanatos_restore_test'
 docker compose -f docker-compose.oracle.yml exec -T postgres \
-  sh -c 'psql -U "$POSTGRES_USER" -d fieldnotes_restore_test -c "\dt"'
+  sh -c 'psql -U "$POSTGRES_USER" -d thanatos_restore_test -c "\dt"'
 docker compose -f docker-compose.oracle.yml exec -T postgres \
-  sh -c 'dropdb -U "$POSTGRES_USER" fieldnotes_restore_test'
+  sh -c 'dropdb -U "$POSTGRES_USER" thanatos_restore_test'
 ```
 
 Confirm the restored table list and representative expected rows before dropping the temporary database. Also preserve the app encryption key in an offline, access-controlled backup. A PostgreSQL dump does not back up objects in OCI Object Storage.
@@ -203,7 +203,7 @@ Use the stable HTTPS hostname in `SITE_URL`, `WEB_ORIGIN`, and `GOOGLE_REDIRECT_
    ```sh
    docker compose -f docker-compose.oracle.yml up -d api
    docker compose -f docker-compose.oracle.yml exec api \
-     npm run storage:smoke -w @fieldnotes/api
+     npm run storage:smoke -w @thanatos/api
    ```
 
    The smoke test writes one random, application-encrypted test object, reads it back byte-for-byte, and deletes it. It fails if S3 is not configured or any operation fails. A passing result is the required real-provider test; a local mock test is not equivalent. Verify the object is gone from the OCI bucket afterward.
@@ -243,7 +243,7 @@ Run in this order; keep the output and date as deployment evidence:
 5. **API health:** verify `docker compose ... ps` shows API/PostgreSQL/Redis healthy and `curl -fsS https://<host>/health` succeeds.
 6. **Tunnel reachability:** `curl -fsS https://<host>/api/v1/public/sections` returns valid JSON from outside the VM.
 7. **Google OAuth round trip:** use the deployed sign-in button; verify consent, exact callback, session cookie, and arrival in `/studio`. Test with the configured OAuth test user. This is unverified until real credentials are set.
-8. **OCI file storage:** run `npm run storage:smoke -w @fieldnotes/api` inside the API container and confirm the random test object is deleted. This test cannot pass against OCI until real OCI credentials and a bucket are configured.
+8. **OCI file storage:** run `npm run storage:smoke -w @thanatos/api` inside the API container and confirm the random test object is deleted. This test cannot pass against OCI until real OCI credentials and a bucket are configured.
 9. **Postgres recovery:** complete the encrypted dump and temporary-database restore drill in step 5; confirm expected tables/rows before dropping the temporary database.
 
 `npm test`, typecheck, build, local Docker image build, local API health, and tunnel/OAuth/storage/backup checks must each be recorded separately. A passing local unit test does not prove an external service works.

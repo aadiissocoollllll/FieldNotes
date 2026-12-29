@@ -9,8 +9,20 @@ export type User = {
   username: string;
   email: string;
   avatarUrl: string | null;
+  coverUrl?: string | null;
   bio: string;
-  linkedAccounts?: { google: boolean; password: boolean };
+  linkedAccounts?: { google: boolean; github: boolean; ieee: boolean; password: boolean };
+  profileVisibility?: "PUBLIC" | "PRIVATE" | "UNLISTED";
+  showEmail?: boolean;
+  location?: string;
+  website?: string;
+  socialLinks?: Record<string, string>;
+  emailNotifications?: boolean;
+  inAppNotifications?: boolean;
+  securityNotifications?: boolean;
+  searchIndexing?: boolean;
+  publicAuthorAttribution?: boolean;
+  createdAt?: string;
 };
 type AuthContextValue = {
   user: User | null;

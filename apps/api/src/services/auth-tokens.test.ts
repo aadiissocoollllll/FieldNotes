@@ -15,12 +15,12 @@ test("auth tokens are random, hashed, and expire after 30 minutes", () => {
 });
 
 test("transactional email templates include plain text and escape HTML values", () => {
-  const verification = verificationEmailTemplate("<Reporter>", "https://fieldnotes.test/verify?token=abc");
-  const reset = passwordResetEmailTemplate("<Reporter>", "https://fieldnotes.test/reset?token=def");
+  const verification = verificationEmailTemplate("<Reporter>", "https://thanatos.test/verify?token=abc");
+  const reset = passwordResetEmailTemplate("<Reporter>", "https://thanatos.test/reset?token=def");
 
   assert.match(verification.text, /<Reporter>/);
   assert.match(verification.html, /&lt;Reporter&gt;/);
   assert.doesNotMatch(verification.html, /<Reporter>/);
-  assert.match(reset.text, /https:\/\/fieldnotes\.test\/reset\?token=def/);
-  assert.match(reset.html, /href="https:\/\/fieldnotes\.test\/reset\?token=def"/);
+  assert.match(reset.text, /https:\/\/thanatos\.test\/reset\?token=def/);
+  assert.match(reset.html, /href="https:\/\/thanatos\.test\/reset\?token=def"/);
 });

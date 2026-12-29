@@ -1,4 +1,4 @@
-# FIELDNOTES deployment readiness report
+# THANATOS deployment readiness report
 
 **Target:** Vercel Hobby web + Express API Functions, Neon PostgreSQL, Upstash Redis, private Supabase Storage, and a local Docker worker. **Status:** deployment plan/configuration prepared; no live deployment or end-to-end provider integration has been completed. A local SMTP smoke test was reported successful, with the message received.
 

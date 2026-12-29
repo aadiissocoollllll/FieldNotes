@@ -28,6 +28,8 @@ export const footerGroups: FooterGroup[] = [
       { label: "Engineering", href: "/engineering", availability: "available" },
       { label: "Editorial standards", href: "/journalism/standards", availability: "available" },
       { label: "Getting started", href: "/getting-started", availability: "available" }
+      ,
+      { label: "Help centre", href: "/help", availability: "available" }
     ]
   },
   {
@@ -45,7 +47,13 @@ export const footerGroups: FooterGroup[] = [
       { label: "Privacy", href: "/legal/privacy", availability: "draft" },
       { label: "Terms", href: "/legal/terms", availability: "draft" },
       { label: "Cookies", href: "/legal/cookies", availability: "draft" },
-      { label: "Content policy", href: "/legal/content-policy", availability: "draft" }
+      { label: "Content policy", href: "/legal/content-policy", availability: "draft" },
+      { label: "Copyright", href: "/legal/copyright", availability: "draft" },
+      { label: "Legal centre", href: "/legal", availability: "available" },
+      { label: "Accessibility", href: "/legal/accessibility", availability: "draft" },
+      { label: "Research integrity", href: "/legal/research-integrity", availability: "draft" },
+      { label: "Data retention", href: "/legal/data-retention", availability: "draft" },
+      { label: "Security disclosure", href: "/legal/security", availability: "draft" }
     ]
   }
 ];
