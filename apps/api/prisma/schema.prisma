@@ -117,6 +117,12 @@ enum FileScanState {
   UNAVAILABLE
 }
 
+enum MediaPurpose {
+  ARTICLE_IMAGE
+  PROFILE_AVATAR
+  PROFILE_COVER
+}
+
 model User {
   id             String              @id @default(uuid()) @db.Uuid
   email          String              @unique
@@ -164,6 +170,7 @@ model User {
   comments       ReviewComment[]     @relation("CommentAuthor")
   corrections    Correction[]        @relation("CorrectionAuthor")
   uploads        SourceFile[]        @relation("FileUploader")
+  mediaAssets    MediaAsset[]
   bookmarks     ArticleBookmark[]
   authorFollows AuthorFollow[]      @relation("AuthorFollower")
   followedAuthors AuthorFollow[]    @relation("FollowedAuthor")
@@ -478,6 +485,7 @@ model Article {
   bookmarks          ArticleBookmark[]
   contributors       ArticleContributor[]
   referenceLinks     ArticleReference[]
+  mediaAssets       MediaAsset[]
 
   @@unique([publicationId, slug])
   @@index([authorId, updatedAt])
@@ -662,4 +670,23 @@ model SourceFile {
   uploader     User     @relation("FileUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
 
   @@index([sourceId])
+}
+
+model MediaAsset {
+  id         String       @id @default(uuid()) @db.Uuid
+  ownerId    String       @db.Uuid
+  articleId  String?      @db.Uuid
+  purpose    MediaPurpose
+  storageKey String       @unique
+  mimeType   String
+  sizeBytes  Int
+  scanState  FileScanState @default(UNAVAILABLE)
+  scanDetail String       @default("")
+  scannedAt  DateTime?
+  createdAt  DateTime     @default(now())
+  owner      User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  article    Article?     @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, purpose, createdAt])
+  @@index([articleId, purpose])
 }

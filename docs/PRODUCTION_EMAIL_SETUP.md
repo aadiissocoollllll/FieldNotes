@@ -39,7 +39,7 @@ The API flow integration test uses an injected test mailer, not Brevo. It covers
 
 Set `AUTH_TEST_DATABASE_URL` to a disposable, migrated PostgreSQL database to enable this integration test; it creates a unique fixture user and removes it afterward. Never use production data.
 
-`npm run test:smtp -w @thanatos/api` sends one plain smoke-test message to `SMTP_FROM`. Success prints:
+`npm run test:smtp -w @fieldnotes/api` sends one plain smoke-test message to `SMTP_FROM`. Success prints:
 
 ```text
 SMTP delivery test accepted. Check the verified sender inbox.

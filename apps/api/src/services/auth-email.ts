@@ -30,9 +30,18 @@ function createTransport(): Transporter {
     throw new Error("SMTP_HOST, SMTP_USER, SMTP_PASSWORD, and SMTP_FROM must be configured");
   }
   return nodemailer.createTransport({
+    pool: true,
+    maxConnections: 2,
+    maxMessages: 100,
+    rateDelta: 1000,
+    rateLimit: 5,
     host: env.SMTP_HOST,
     port: env.SMTP_PORT,
     secure: env.SMTP_PORT === 465,
+    requireTLS: env.SMTP_PORT === 587,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
     auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD },
     tls: { minVersion: "TLSv1.2" }
   });
@@ -71,6 +80,7 @@ async function send(to: string, template: EmailTemplate): Promise<void> {
         authorization: `Bearer ${env.RESEND_API_KEY}`,
         "content-type": "application/json"
       },
+      signal: AbortSignal.timeout(15_000),
       body: JSON.stringify({
         from: env.SMTP_FROM ? `${env.EMAIL_FROM_NAME} <${env.SMTP_FROM}>` : `${env.EMAIL_FROM_NAME} <onboarding@resend.dev>`,
         to: [to],
@@ -86,7 +96,7 @@ async function send(to: string, template: EmailTemplate): Promise<void> {
     return;
   }
   await getTransport().sendMail({
-    from: env.SMTP_FROM,
+    from: `${env.EMAIL_FROM_NAME} <${env.SMTP_FROM}>`,
     to,
     subject: template.subject,
     text: template.text,
@@ -95,6 +105,7 @@ async function send(to: string, template: EmailTemplate): Promise<void> {
 }
 
 export async function sendSmtpSmokeEmail(): Promise<void> {
+  if (!env.RESEND_API_KEY) await getTransport().verify();
   await send(env.SMTP_FROM, {
     subject: "THANATOS SMTP delivery test",
     text: "This is a delivery test for the THANATOS transactional email configuration.",

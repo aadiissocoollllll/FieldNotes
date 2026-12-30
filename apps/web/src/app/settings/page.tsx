@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState, type ChangeEvent } from "react";
 import { ApiError, api, apiUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { exportPrivateKeyBackup, importPrivateKeyBackup } from "@/lib/e2e";
@@ -113,6 +113,28 @@ export default function SettingsPage() {
       setBusy("");
     }
 
+  }
+
+  async function uploadProfileImage(slot: "avatar" | "cover", event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    setBusy(`image-${slot}`);
+    setError("");
+    setNotice("");
+    const form = new FormData();
+    form.append("file", file);
+    try {
+      const result = await api<{ media: { url: string } }>(`/media/profile/${slot}`, { method: "POST", body: form });
+      setProfile((current) => ({ ...current, [slot === "avatar" ? "avatarUrl" : "coverUrl"]: result.media.url }));
+      await refresh();
+      setNotice(`${slot === "avatar" ? "Profile photo" : "Cover image"} uploaded.`);
+    } catch (problem) {
+      setError(problem instanceof ApiError ? problem.message : "The image could not be uploaded.");
+    } finally {
+      setBusy("");
+      input.value = "";
+    }
   }
 
   async function savePreferences() {
@@ -441,7 +463,11 @@ export default function SettingsPage() {
           <form className="settings-form" onSubmit={saveProfile}>
             <label>Display name<input value={profile.name} required minLength={2} maxLength={100} onChange={(event) => setProfile({ ...profile, name: event.target.value })} /></label>
             <label>Profile photo URL <span className="optional-label">HTTPS ONLY</span><input type="url" value={profile.avatarUrl} onChange={(event) => setProfile({ ...profile, avatarUrl: event.target.value })} placeholder="https://…" /></label>
+            <label>Upload profile photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadProfileImage("avatar", event)} disabled={busy === "image-avatar"} /><small>JPEG, PNG, or WebP · 5 MB max · security scan required</small></label>
+            {profile.avatarUrl && <img className="profile-image-preview" src={profile.avatarUrl} alt="Profile photo preview" />}
             <label>Cover image URL <span className="optional-label">HTTPS ONLY</span><input type="url" value={profile.coverUrl} onChange={(event) => setProfile({ ...profile, coverUrl: event.target.value })} placeholder="https://…" /></label>
+            <label>Upload cover image<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadProfileImage("cover", event)} disabled={busy === "image-cover"} /><small>JPEG, PNG, or WebP · 5 MB max · security scan required</small></label>
+            {profile.coverUrl && <img className="profile-image-preview profile-cover-preview" src={profile.coverUrl} alt="Profile cover preview" />}
             <label>Short biography<textarea value={profile.bio} maxLength={500} rows={4} onChange={(event) => setProfile({ ...profile, bio: event.target.value })} placeholder="A few sentences about your reporting." /></label>
             <div className="settings-form-row">
               <label>Location<input value={profile.location} maxLength={120} onChange={(event) => setProfile({ ...profile, location: event.target.value })} placeholder="City, region" /></label>

@@ -1,12 +1,12 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
-import { ArticleStatus } from "../generated/prisma/client";
+import { ArticleStatus, MediaPurpose } from "../generated/prisma/client";
 import { z } from "zod";
 import { database } from "../config/database";
 import { env } from "../config/env";
 import { authRateLimit, consumeAuthRateLimit } from "../config/auth-rate-limit";
-import { authenticate, clearOAuthState, clearSession, issueSession, revokeCurrentSession } from "../middleware/authenticate";
+import { authenticate, clearOAuthState, clearSession, issueSession, revokeCurrentSession, setOAuthStateCookie } from "../middleware/authenticate";
 import { asyncHandler, HttpError } from "../middleware/errors";
 import { sendPasswordResetEmail, sendPasswordChangedEmail, sendVerificationEmail, sendEmailChangeEmail } from "../services/auth-email";
 import { createAuthToken, hashAuthToken } from "../services/auth-tokens";
@@ -63,6 +63,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
   }).refine((value) => value.currentPassword !== value.newPassword, "Choose a different password");
   const genericVerificationMessage = "If the address can be verified, a verification email will be sent.";
   const genericResetMessage = "If an account exists for that address, password reset instructions will be sent.";
+  type OAuthProvider = "google" | "github" | "ieee";
 
   function safeErrorCode(error: unknown): string {
     if (typeof error === "object" && error !== null && "code" in error && typeof error.code === "string") {
@@ -71,7 +72,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     return error instanceof Error ? error.name : "UnknownError";
   }
 
-  function createOAuthState(provider: string, mode: "login" | "link" = "login"): string {
+  function createOAuthState(provider: OAuthProvider, mode: "login" | "link" = "login"): string {
     return jwt.sign(
       { nonce: randomBytes(24).toString("hex"), provider, mode },
       env.JWT_SECRET,
@@ -79,7 +80,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     );
   }
 
-  function verifyOAuthState(state: unknown, provider: string): { linking: boolean } {
+  function verifyOAuthState(state: unknown, provider: OAuthProvider): { linking: boolean } {
     if (typeof state !== "string" || !state) {
       throw new HttpError(400, "OAuth state validation failed");
     }
@@ -94,15 +95,20 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     }
   }
 
-  function authenticateOAuthLink(provider: string) {
+  function authenticateOAuthLink(provider: OAuthProvider) {
     return (request: Parameters<typeof authenticateMiddleware>[0], response: Parameters<typeof authenticateMiddleware>[1], next: Parameters<typeof authenticateMiddleware>[2]): void => {
       let state: { linking: boolean };
       try {
         state = verifyOAuthState(request.query.state, provider);
+        if (request.cookies?.[`fieldnotes_oauth_state_${provider}`] !== request.query.state) {
+          throw new HttpError(400, "OAuth state validation failed");
+        }
       } catch (error) {
+        clearOAuthState(response, provider);
         next(error);
         return;
       }
+      clearOAuthState(response, provider);
       if (state.linking) authenticateMiddleware(request, response, next);
       else next();
     };
@@ -413,22 +419,23 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
   }));
 
   routes.patch("/me", authenticateMiddleware, asyncHandler(async (request, response) => {
+    const uploadedMediaPath = /^\/api\/v1\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/content$/i;
+    const remoteImageUrl = (message: string) => z.string().url().max(2048).refine((value) => {
+      const url = new URL(value);
+      return url.protocol === "https:" && !url.username && !url.password;
+    }, message);
     const input = z.object({
       name: z.string().trim().min(2).max(100).optional(),
       bio: z.string().trim().max(500).optional(),
       avatarUrl: z.union([
         z.literal(""),
-        z.string().url().max(2048).refine((value) => {
-          const url = new URL(value);
-          return url.protocol === "https:" && !url.username && !url.password;
-        }, "Avatar URLs must use HTTPS and contain no credentials")
+        z.string().regex(uploadedMediaPath, "Avatar must be uploaded to this account"),
+        remoteImageUrl("Avatar URLs must use HTTPS and contain no credentials")
       ]).optional(),
       coverUrl: z.union([
         z.literal(""),
-        z.string().url().max(2048).refine((value) => {
-          const url = new URL(value);
-          return url.protocol === "https:" && !url.username && !url.password;
-        }, "Cover URLs must use HTTPS and contain no credentials")
+        z.string().regex(uploadedMediaPath, "Cover must be uploaded to this account"),
+        remoteImageUrl("Cover URLs must use HTTPS and contain no credentials")
       ]).optional(),
       profileVisibility: z.enum(["PUBLIC", "PRIVATE", "UNLISTED"]).optional(),
       showEmail: z.boolean().optional(),
@@ -441,6 +448,19 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
       searchIndexing: z.boolean().optional(),
       publicAuthorAttribution: z.boolean().optional()
     }).parse(request.body);
+    for (const [value, purpose, label] of [
+      [input.avatarUrl, MediaPurpose.PROFILE_AVATAR, "Avatar"],
+      [input.coverUrl, MediaPurpose.PROFILE_COVER, "Cover"]
+    ] as const) {
+      if (typeof value !== "string") continue;
+      const match = uploadedMediaPath.exec(value);
+      if (!match) continue;
+      const media = await db.mediaAsset.findFirst({
+        where: { id: match[1], ownerId: request.userId, purpose, scanState: "CLEARED" },
+        select: { id: true }
+      });
+      if (!media) throw new HttpError(400, `${label} image is not available to this account.`);
+    }
     const user = await db.user.update({
       where: { id: request.userId },
       data: {
@@ -730,6 +750,17 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
         select: { storageKey: true }
       });
       for (const file of files) await deletePrivateFile(file.storageKey);
+      const mediaAssets = await db.mediaAsset.findMany({
+        where: {
+          ownerId: userId,
+          OR: [
+            { purpose: { in: [MediaPurpose.PROFILE_AVATAR, MediaPurpose.PROFILE_COVER] } },
+            { purpose: MediaPurpose.ARTICLE_IMAGE, article: { is: { status: { not: ArticleStatus.PUBLISHED } } } }
+          ]
+        },
+        select: { id: true, storageKey: true }
+      });
+      for (const media of mediaAssets) await deletePrivateFile(media.storageKey);
 
       const publiclyReferencedSources = privateSourceIds.length
         ? await db.articleSource.findMany({
@@ -758,6 +789,9 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
             ]
           }
         });
+        if (mediaAssets.length) {
+          await transaction.mediaAsset.deleteMany({ where: { id: { in: mediaAssets.map(({ id }) => id) } } });
+        }
         if (removedSourceIds.length) {
           await transaction.source.deleteMany({ where: { id: { in: removedSourceIds } } });
         }
@@ -792,6 +826,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
             name: "Former THANATOS contributor",
             bio: "",
             avatarUrl: null,
+            coverUrl: null,
             passwordHash: null,
             googleSubject: null,
             githubSubject: null,
@@ -825,6 +860,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
   routes.get("/google", rateLimit("oauth-login", 20, 15 * 60), (_request, response) => {
     if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new HttpError(503, "Google sign-in is not configured");
     const state = createOAuthState("google", "login");
+    setOAuthStateCookie(response, "google", state);
     const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
     url.search = new URLSearchParams({
       client_id: env.GOOGLE_CLIENT_ID,
@@ -840,6 +876,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
   routes.get("/google/link", rateLimit("oauth-link", 20, 15 * 60), authenticateMiddleware, (_request, response) => {
     if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new HttpError(503, "Google sign-in is not configured");
     const state = createOAuthState("google", "link");
+    setOAuthStateCookie(response, "google", state);
     const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
     url.search = new URLSearchParams({
       client_id: env.GOOGLE_CLIENT_ID,
@@ -855,6 +892,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
   routes.get("/github", rateLimit("oauth-login", 20, 15 * 60), (_request, response) => {
     if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) throw new HttpError(503, "GitHub sign-in is not configured");
     const state = createOAuthState("github", "login");
+    setOAuthStateCookie(response, "github", state);
     const url = new URL("https://github.com/login/oauth/authorize");
     url.search = new URLSearchParams({
       client_id: env.GITHUB_CLIENT_ID,
@@ -868,6 +906,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
   routes.get("/github/link", rateLimit("oauth-link", 20, 15 * 60), authenticateMiddleware, (_request, response) => {
     if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) throw new HttpError(503, "GitHub sign-in is not configured");
     const state = createOAuthState("github", "link");
+    setOAuthStateCookie(response, "github", state);
     const url = new URL("https://github.com/login/oauth/authorize");
     url.search = new URLSearchParams({
       client_id: env.GITHUB_CLIENT_ID,
@@ -950,6 +989,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
       throw new HttpError(503, "IEEE sign-in is not configured");
     }
     const state = createOAuthState("ieee", "login");
+    setOAuthStateCookie(response, "ieee", state);
     const url = new URL(env.IEEE_AUTHORIZATION_URL);
     url.search = new URLSearchParams({
       client_id: env.IEEE_CLIENT_ID,
@@ -964,6 +1004,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
   routes.get("/ieee/link", rateLimit("oauth-link", 20, 15 * 60), authenticateMiddleware, (_request, response) => {
     if (!env.IEEE_CLIENT_ID || !env.IEEE_CLIENT_SECRET || !env.IEEE_AUTHORIZATION_URL) throw new HttpError(503, "IEEE sign-in is not configured");
     const state = createOAuthState("ieee", "link");
+    setOAuthStateCookie(response, "ieee", state);
     const url = new URL(env.IEEE_AUTHORIZATION_URL);
     url.search = new URLSearchParams({
       client_id: env.IEEE_CLIENT_ID,

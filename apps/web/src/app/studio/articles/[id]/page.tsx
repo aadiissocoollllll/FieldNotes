@@ -150,6 +150,22 @@ export default function ArticleEditorPage() {
     }
   }
 
+  async function uploadArticleImage(file: File): Promise<string | null> {
+    const form = new FormData();
+    form.append("file", file);
+    try {
+      const result = await api<{ media: { url: string } }>(`/media/articles/${params.id}`, {
+        method: "POST",
+        body: form
+      });
+      setMessage("");
+      return result.media.url;
+    } catch (error) {
+      setMessage(error instanceof ApiError ? error.message : "The image could not be uploaded.");
+      return null;
+    }
+  }
+
   async function saveNow() {
     if (timer.current) clearTimeout(timer.current);
     await save(latest.current);
@@ -312,7 +328,7 @@ export default function ArticleEditorPage() {
             </section>}
             <div className="editor-separator"><span>THE STORY</span><i /></div>
             <label className="sr-only" htmlFor="article-body">Article body</label>
-            <div id="article-body"><RichTextEditor value={fields.body} onChange={(value) => update("body", value)} disabled={!editable} placeholder="Start with what you know. Build on what you can show. Separate fact from what remains uncertain." /></div>
+            <div id="article-body"><RichTextEditor value={fields.body} onChange={(value) => update("body", value)} onImageUpload={uploadArticleImage} disabled={!editable} placeholder="Start with what you know. Build on what you can show. Separate fact from what remains uncertain." /></div>
             <div className="editor-word-count">{fields.body.trim() ? fields.body.trim().split(/\s+/).length : 0} WORDS <span>·</span> {fields.body.length.toLocaleString()} CHARACTERS</div>
           </section>
           {message && <div className={/added|archived/i.test(message) ? "notice notice-success" : "notice notice-error"} role="status">{message}</div>}

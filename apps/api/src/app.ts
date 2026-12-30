@@ -10,6 +10,7 @@ import { getNotificationsQueue } from "./config/queue";
 import { errorHandler, HttpError } from "./middleware/errors";
 import { authRoutes } from "./routes/auth.routes";
 import { fileRoutes } from "./routes/file.routes";
+import { mediaRoutes } from "./routes/media.routes";
 import { investigationRoutes } from "./routes/investigation.routes";
 import { platformRoutes } from "./routes/platform.routes";
 
@@ -80,6 +81,7 @@ app.use(cookieParser());
 
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/files", fileRoutes);
+app.use("/api/v1/media", mediaRoutes);
 app.use("/api/v1/investigations", investigationRoutes);
 app.use("/api/v1", platformRoutes);
 

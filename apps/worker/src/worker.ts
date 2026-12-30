@@ -33,7 +33,7 @@ const worker = new Worker("fieldnotes-notifications", async (job) => {
     if (!secret) throw new Error("JWT_SECRET is required for scheduled publishing");
     const response = await fetch(`${apiUrl.replace(/\/$/, "")}/internal/scheduled/${encodeURIComponent(articleId)}/publish`, {
       method: "POST",
-      headers: { "x-fieldnotes-job-secret": secret, "content-type": "application/json" },
+      headers: { "x-thanatos-job-secret": secret, "content-type": "application/json" },
       body: "{}"
     });
     if (!response.ok) {

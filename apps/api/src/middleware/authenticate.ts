@@ -6,8 +6,15 @@ import { env } from "../config/env";
 
 const secret = env.SESSION_SECRET || env.JWT_SECRET;
 const cookieName = "fieldnotes_session";
-const oauthStateCookieName = "fieldnotes_oauth_state";
+const legacyOAuthStateCookieName = "fieldnotes_oauth_state";
+const oauthProviders = ["google", "github", "ieee"] as const;
 const sessionLifetimeMs = 2 * 60 * 60 * 1000;
+const oauthStateCookieOptions = {
+  httpOnly: true,
+  secure: env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: "/api/v1/auth"
+};
 
 declare global {
   namespace Express {
@@ -53,8 +60,24 @@ export function clearSession(response: Response): void {
   response.clearCookie(cookieName, { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: "lax", path: "/" });
 }
 
-export function clearOAuthState(response: Response): void {
-  response.clearCookie(oauthStateCookieName, { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: env.NODE_ENV === "production" ? "none" : "lax", path: "/" });
+export function setOAuthStateCookie(response: Response, provider: typeof oauthProviders[number], state: string): void {
+  response.cookie(`fieldnotes_oauth_state_${provider}`, state, {
+    ...oauthStateCookieOptions,
+    maxAge: 10 * 60 * 1000
+  });
+}
+
+export function clearOAuthState(response: Response, provider?: typeof oauthProviders[number]): void {
+  const providers = provider ? [provider] : oauthProviders;
+  for (const currentProvider of providers) {
+    response.clearCookie(`fieldnotes_oauth_state_${currentProvider}`, oauthStateCookieOptions);
+  }
+  response.clearCookie(legacyOAuthStateCookieName, {
+    httpOnly: true,
+    secure: env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/"
+  });
 }
 
 export async function revokeCurrentSession(
