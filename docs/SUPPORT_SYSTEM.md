@@ -72,7 +72,8 @@ Operational checks:
 
 ## Current verification and deployment caveats
 
+- The support schema migration is applied in Production and the API/web support surfaces are deployed. The unauthenticated ticket endpoint returns `401`; this confirms the route's authentication gate, not authenticated database workflow correctness.
 - Unit and route integration tests are present. Database-backed tests require isolated `AUTH_TEST_DATABASE_URL` and `AUTH_TEST_REDIS_URL`; a skipped integration test is not verification.
-- Production email delivery, staff access, the migration, and the persistent worker are not verified by local code.
+- Production email delivery, authenticated staff/requester workflows, and the persistent worker are not verified.
 - The current Vercel environment inventory did not contain `SUPPORT_EMAIL` or `SUPPORT_STAFF_EMAILS`. Secret values were not inspected. No worker project was present in the linked Vercel project inventory.
-- No migration, production environment change, or deployment has been performed for this feature.
+- The production migration and API/web deployment were performed with explicit authorization. No production environment-variable changes were made.

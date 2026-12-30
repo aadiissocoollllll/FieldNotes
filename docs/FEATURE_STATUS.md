@@ -17,7 +17,7 @@ Status reflects repository evidence. A route rendering is not equivalent to an e
 
 ## Verification status
 
-- Prisma schema validation passes; the last completed API, worker, and web typechecks passed before the final messaging-test additions. The latest API recheck was terminated by the environment (exit 143), so the current API typecheck remains unverified.
+- Prisma schema validation passes. The latest local API typecheck was terminated by the environment (exit 143), but the deployed API's Vercel production build completed successfully on commit `0d2caf7`; worker and web typechecks passed before the last local changes.
 - API suite: 21 passed, 3 database-backed integration tests skipped because isolated `AUTH_TEST_DATABASE_URL` and `AUTH_TEST_REDIS_URL` were unavailable.
 - Support email HTML escaping has focused unit coverage; support route tests cover creation, requester isolation, staff access, replies, status changes, closed-ticket behavior, and blocked delivery when isolated database and Redis test services are configured.
 - The platform database integration workflow includes publication visibility, workspace operations, likes/reposts/follows, bookmarks, threaded comments and moderation, plus participant-authorized encrypted messaging, read state, unread counts and per-user conversation hiding. It was skipped in the current run because isolated database and Redis services were unavailable.
@@ -27,7 +27,7 @@ Status reflects repository evidence. A route rendering is not equivalent to an e
 
 ## Incomplete or blocked
 
-- Support production migration, API deployment, support mailbox/staff allowlist, transactional provider configuration, and persistent worker deployment are not verified. The current linked Vercel environment inventory did not include `SUPPORT_EMAIL` or `SUPPORT_STAFF_EMAILS`, and no worker project was listed.
+- The support migration and API/web release are deployed. Production support mailbox/staff configuration, transactional provider setup, and persistent worker deployment are still unverified. The linked Vercel environment inventory did not include `SUPPORT_EMAIL` or `SUPPORT_STAFF_EMAILS`, and no worker project was listed.
 - Database-backed support integration tests and real email delivery have not been run in this environment.
 - Durable asynchronous export artifact lifecycle.
 - Automatic deletion worker processing.
