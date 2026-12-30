@@ -52,7 +52,7 @@ export default function DiscoverPage() {
     <div className="public-page">
       <section className="public-page-hero discover-hero"><div><span className="eyebrow"><span className="eyebrow-line" /> THE PUBLIC RECORD</span><h1>Reporting with<br /><em>room to breathe.</em></h1><p>Find independent stories grounded in original research, careful sourcing, and a commitment to the record.</p></div><div className="public-hero-art"><span>✳</span><i /><b>FIELD<br />REPORT</b></div></section>
       <section className="public-feed">
-        <div className="feed-heading"><div><span className="eyebrow">STORIES & INVESTIGATIONS</span><h2>Latest reporting</h2></div><div className="discovery-actions"><Link href="/sections">Browse sections ↗</Link><Link href="/feed.xml">RSS feed ↗</Link></div></div>
+        <div className="feed-heading"><div><span className="eyebrow">STORIES & INVESTIGATIONS</span><h2>Latest reporting</h2></div><div className="discovery-actions"><Link href="/following">Your feed ↗</Link><Link href="/sections">Browse sections ↗</Link><Link href="/feed.xml">RSS feed ↗</Link></div></div>
         <div className="discovery-filters">
           <label>Search<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Headline, summary, subject" aria-label="Search reporting" /></label>
           <label>Section<select value={section} onChange={(event) => setSection(event.target.value)}><option value="">All sections</option>{editorialSections.map((item) => <option key={item.value} value={item.value}>{item.title}</option>)}</select></label>

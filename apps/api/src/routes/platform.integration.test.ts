@@ -41,8 +41,10 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
   const fixture = randomUUID().replaceAll("-", "");
   const ownerEmail = `owner-${fixture}@example.invalid`;
   const editorEmail = `editor-${fixture}@example.invalid`;
+  const readerEmail = `reader-${fixture}@example.invalid`;
   let ownerId = "";
   let editorId = "";
+  let readerId = "";
   let publicationId = "";
 
   try {
@@ -79,6 +81,15 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
       }
     });
     editorId = editor.id;
+    const reader = await database.user.create({
+      data: {
+        email: readerEmail,
+        username: `reader_${fixture.slice(0, 20)}`,
+        name: "Flow Test Reader",
+        emailVerified: true
+      }
+    });
+    readerId = reader.id;
     const publication = await database.publication.create({
       data: {
         name: `Flow Test ${fixture.slice(0, 6)}`,
@@ -95,6 +106,9 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     const editorSessionResponse = await request(`/__test/session/${editor.id}`, "POST");
     const editorCookie = editorSessionResponse.headers.get("set-cookie")?.split(";")[0];
     assert.ok(editorCookie);
+    const readerSessionResponse = await request(`/__test/session/${reader.id}`, "POST");
+    const readerCookie = readerSessionResponse.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(readerCookie);
 
     const investigationResponse = await request("/api/v1/investigations", "POST", {
       title: "Record request follow-up",
@@ -160,6 +174,41 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     assert.equal(publicResult.articles[0].author.name, "Flow Test Owner");
     const publicArticle = await request(`/api/v1/public/articles/${publication.slug}/${article.slug}`, "GET");
     assert.equal(publicArticle.status, 200);
+    const personalDraftResponse = await request("/api/v1/articles", "POST", {
+      title: `Personal public report ${fixture.slice(0, 8)}`,
+      contentType: "STORY",
+      section: "NEWS_REPORTING"
+    }, ownerCookie);
+    assert.equal(personalDraftResponse.status, 201);
+    const { article: personalDraft } = await personalDraftResponse.json() as { article: { id: string; slug: string } };
+    assert.equal((await request(`/api/v1/articles/${personalDraft.id}`, "PATCH", {
+      excerpt: "A direct public post from a reporter.",
+      body: "A first-person report with source notes and a clear section.",
+      topics: ["Personal Reporting"]
+    }, ownerCookie)).status, 200);
+    assert.equal((await request(`/api/v1/articles/${personalDraft.id}/publish`, "POST", {}, ownerCookie)).status, 200);
+    const personalFeed = await request(`/api/v1/public/articles?author=${owner.username}&section=NEWS_REPORTING`, "GET");
+    const personalFeedResult = await personalFeed.json() as { articles: { id: string; publication: null }[] };
+    assert.ok(personalFeedResult.articles.some((item) => item.id === personalDraft.id && item.publication === null));
+    assert.equal((await request(`/api/v1/articles/${article.id}/like`, "POST", {}, editorCookie)).status, 201);
+    assert.equal((await request(`/api/v1/articles/${article.id}/like`, "POST", {}, editorCookie)).status, 201);
+    assert.equal((await database.articleLike.count({ where: { userId: editor.id, articleId: article.id } })), 1);
+    assert.equal((await request(`/api/v1/articles/${article.id}/repost`, "POST", {}, editorCookie)).status, 201);
+    assert.equal((await request(`/api/v1/articles/${article.id}/repost`, "POST", {}, editorCookie)).status, 201);
+    assert.equal((await database.articleRepost.count({ where: { userId: editor.id, articleId: article.id } })), 1);
+    const reactions = await request(`/api/v1/reader/reactions?ids=${article.id}`, "GET", undefined, editorCookie);
+    const reactionState = await reactions.json() as { likedArticleIds: string[]; repostedArticleIds: string[] };
+    assert.deepEqual(reactionState.likedArticleIds, [article.id]);
+    assert.deepEqual(reactionState.repostedArticleIds, [article.id]);
+    assert.equal((await request(`/api/v1/authors/${editor.username}/follow`, "POST", {}, readerCookie)).status, 201);
+    const repostedFeed = await request("/api/v1/reader/feed", "GET", undefined, readerCookie);
+    assert.ok((await repostedFeed.json() as { articles: { id: string }[] }).articles.some((item) => item.id === article.id));
+    const removeLike = await request(`/api/v1/articles/${article.id}/like`, "DELETE", undefined, editorCookie);
+    const removeRepost = await request(`/api/v1/articles/${article.id}/repost`, "DELETE", undefined, editorCookie);
+    assert.equal(removeLike.status, 204);
+    assert.equal(removeRepost.status, 204);
+    assert.equal(await database.articleLike.count({ where: { userId: editor.id, articleId: article.id } }), 0);
+    assert.equal(await database.articleRepost.count({ where: { userId: editor.id, articleId: article.id } }), 0);
     const topic = await request("/api/v1/public/topics/open-records", "GET");
     assert.equal(topic.status, 200);
     const publishedTopics = await topic.json() as { topic: { slug: string } };
@@ -185,6 +234,7 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     if (publicationId) await database.publication.deleteMany({ where: { id: publicationId } });
     if (ownerId) await database.user.deleteMany({ where: { id: ownerId } });
     if (editorId) await database.user.deleteMany({ where: { id: editorId } });
+    if (readerId) await database.user.deleteMany({ where: { id: readerId } });
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     await closeQueues();
     await database.$disconnect();

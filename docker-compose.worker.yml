@@ -7,5 +7,13 @@ services:
     environment:
       NODE_ENV: production
       REDIS_URL: ${REDIS_URL:?Set REDIS_URL in the root .env file}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the root .env file}
+      THANATOS_API_INTERNAL_URL: ${THANATOS_API_INTERNAL_URL:?Set THANATOS_API_INTERNAL_URL in the root .env file}
+      KAFKA_BROKERS: ${KAFKA_BROKERS:?Set KAFKA_BROKERS in the root .env file}
+      KAFKA_FEED_EVENTS_TOPIC: ${KAFKA_FEED_EVENTS_TOPIC:-fieldnotes.feed.events}
+      KAFKA_SSL: ${KAFKA_SSL:-true}
+      KAFKA_SASL_USERNAME: ${KAFKA_SASL_USERNAME:-}
+      KAFKA_SASL_PASSWORD: ${KAFKA_SASL_PASSWORD:-}
+      KAFKA_SASL_MECHANISM: ${KAFKA_SASL_MECHANISM:-plain}
       WORKER_HEARTBEAT_INTERVAL_MS: ${WORKER_HEARTBEAT_INTERVAL_MS:-30000}
     restart: unless-stopped

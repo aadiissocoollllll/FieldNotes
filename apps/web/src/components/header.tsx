@@ -9,6 +9,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 const publicLinks = [
   { label: "Discover", href: "/discover" },
+  { label: "Following", href: "/following" },
   { label: "Editorial", href: "/stories" },
   { label: "Research", href: "/research" },
   { label: "Publications", href: "/publications" },
@@ -71,6 +72,7 @@ export function Header() {
           <Link className="mobile-search-link" href="/search" onClick={closeMenu}>Search THANATOS</Link>
           {user && <Link className="mobile-studio-link" href="/studio" onClick={closeMenu}>Research studio</Link>}
           {user && <Link className="mobile-studio-link" href="/settings" onClick={closeMenu}>Account settings</Link>}
+          {!loading && !user && <Link className="mobile-studio-link" href="/signin?create=1" onClick={closeMenu}>Start publishing</Link>}
           {user && <button className="mobile-sign-in mobile-menu-sign-out" onClick={() => { closeMenu(); void handleSignOutAndReturn(); }}>Sign out</button>}
           {!loading && !user && <Link className="mobile-sign-in" href="/signin" onClick={closeMenu}>Sign in</Link>}
         </nav>
@@ -82,6 +84,7 @@ export function Header() {
           <ThemeToggle />
           {loading ? <span className="loading-dot" aria-label="Loading account" /> : user ? (
             <>
+              <Link className="mobile-header-link" href="/studio" aria-label="Open research studio">Studio</Link>
               <Link className="header-studio-link" href="/studio">Research studio</Link>
               <Link className="avatar-link" href="/settings" aria-label={`Account settings for ${user.name}`}>
                 <span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
@@ -91,6 +94,7 @@ export function Header() {
             </>
           ) : (
             <>
+              <Link className="mobile-header-link" href="/signin">Sign in</Link>
               <Link className="text-button sign-in-link" href="/signin">Sign in</Link>
               <Link className="button button-dark button-small header-cta" href="/signin?create=1">Start publishing <span aria-hidden="true">↗</span></Link>
             </>

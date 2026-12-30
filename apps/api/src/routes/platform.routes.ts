@@ -1,4 +1,4 @@
-import { ArticleFormat, ArticleStatus, ContentType, ContentVisibility, EditorialSection, MemberRole, PublicationKind, SubmissionStatus } from "../generated/prisma/client";
+import { ArticleFormat, ArticleStatus, ContentType, ContentVisibility, EditorialSection, FileScanState, MemberRole, MediaPurpose, PublicationKind, SubmissionStatus } from "../generated/prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import { database } from "../config/database";
@@ -13,6 +13,8 @@ import { editorialSections } from "../services/taxonomy";
 import { sanitizeArticleBody } from "../services/sanitize";
 import { env } from "../config/env";
 import { sendEditorialEmail } from "../services/auth-email";
+import { documentSearchTokens, documentSearchWords } from "../services/document-search";
+import { authRateLimit } from "../config/auth-rate-limit";
 
 export const platformRoutes = Router();
 
@@ -53,8 +55,38 @@ platformRoutes.post("/internal/scheduled/:id/publish", asyncHandler(async (reque
         bodyCipher: article.bodyCipher
       }
     });
+    await tx.feedEventOutbox.create({
+      data: {
+        eventType: "article.published",
+        payload: { articleId: article.id, authorId: article.authorId, publicationId: article.publicationId }
+      }
+    });
   });
   response.status(200).json({ published: true });
+}));
+
+platformRoutes.get("/internal/feed-events", asyncHandler(async (request, response) => {
+  const secret = request.get("x-thanatos-job-secret");
+  if (!secret || secret !== env.JWT_SECRET) throw new HttpError(403, "Invalid job secret");
+  const input = z.object({ limit: z.coerce.number().int().min(1).max(100).default(50) }).parse(request.query);
+  const events = await database.feedEventOutbox.findMany({
+    where: { publishedAt: null },
+    orderBy: { createdAt: "asc" },
+    take: input.limit,
+    select: { id: true, eventType: true, payload: true, createdAt: true }
+  });
+  response.json({ events });
+}));
+
+platformRoutes.post("/internal/feed-events/:id/ack", asyncHandler(async (request, response) => {
+  const secret = request.get("x-thanatos-job-secret");
+  if (!secret || secret !== env.JWT_SECRET) throw new HttpError(403, "Invalid job secret");
+  const id = z.string().uuid().parse(request.params.id);
+  await database.feedEventOutbox.updateMany({
+    where: { id, publishedAt: null },
+    data: { publishedAt: new Date(), publishAttempts: { increment: 1 }, lastError: "" }
+  });
+  response.status(204).end();
 }));
 
 platformRoutes.get("/public/articles", asyncHandler(async (request, response) => {
@@ -75,19 +107,38 @@ platformRoutes.get("/public/articles", asyncHandler(async (request, response) =>
   const [articles, total] = await Promise.all([
     database.article.findMany({
       where,
-      orderBy: { publishedAt: "desc" },
+      orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
       skip: (input.page - 1) * input.pageSize,
       take: input.pageSize,
       select: {
         id: true, title: true, slug: true, subtitle: true, excerpt: true, publishedAt: true, section: true, format: true, contentType: true, typeMetadata: true,
         author: { select: { name: true, username: true, avatarUrl: true } },
         publication: { select: { name: true, slug: true } },
-        topics: { select: { topic: { select: { name: true, slug: true } } } }
+        topics: { select: { topic: { select: { name: true, slug: true } } } },
+        _count: {
+          select: {
+            likes: true,
+            reposts: true,
+            comments: { where: { deletedAt: null } }
+          }
+        },
+        mediaAssets: {
+          where: { purpose: MediaPurpose.ARTICLE_IMAGE, isCover: true, scanState: FileScanState.CLEARED },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { id: true }
+        }
       }
     }),
     database.article.count({ where })
   ]);
-  response.json({ articles, pagination: { page: input.page, pageSize: input.pageSize, total, totalPages: Math.ceil(total / input.pageSize) } });
+  response.json({
+    articles: articles.map(({ mediaAssets, ...article }) => ({
+      ...article,
+      coverImageId: mediaAssets[0]?.id ?? null
+    })),
+    pagination: { page: input.page, pageSize: input.pageSize, total, totalPages: Math.ceil(total / input.pageSize) }
+  });
 }));
 
 platformRoutes.get("/public/sections", asyncHandler(async (_request, response) => {
@@ -115,7 +166,7 @@ platformRoutes.get("/public/sitemap", asyncHandler(async (request, response) => 
   const [articles, total] = await Promise.all([
     database.article.findMany({
       where,
-      orderBy: { publishedAt: "desc" },
+      orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
       skip: (input.page - 1) * input.pageSize,
       take: input.pageSize,
       select: {
@@ -182,7 +233,7 @@ platformRoutes.get("/public/search", asyncHandler(async (request, response) => {
     const [articles, total] = await Promise.all([
       database.article.findMany({
         where: articleWhere,
-        orderBy: { publishedAt: "desc" },
+        orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
         skip: (input.page - 1) * input.pageSize,
         take: input.pageSize,
         select: {
@@ -292,13 +343,27 @@ platformRoutes.get("/public/publications/:slug", asyncHandler(async (request, re
         select: {
           id: true, title: true, slug: true, subtitle: true, excerpt: true, publishedAt: true,
           contentType: true, section: true, format: true,
+          mediaAssets: {
+            where: { purpose: MediaPurpose.ARTICLE_IMAGE, isCover: true, scanState: FileScanState.CLEARED },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: { id: true }
+          },
           author: { select: { name: true, username: true, avatarUrl: true } }
         }
       }
     }
   });
   if (!publication) throw new HttpError(404, "Publication not found");
-  response.json({ publication });
+  response.json({
+    publication: {
+      ...publication,
+      articles: publication.articles.map(({ mediaAssets, ...article }) => ({
+        ...article,
+        coverImageId: mediaAssets[0]?.id ?? null
+      }))
+    }
+  });
 }));
 
 platformRoutes.get("/public/content/:slug", asyncHandler(async (request, response) => {
@@ -315,15 +380,22 @@ platformRoutes.get("/public/content/:slug", asyncHandler(async (request, respons
       publication: { select: { name: true, slug: true, description: true } },
       contributors: { select: { role: true, user: { select: { name: true, username: true } } } },
       references: { select: { publicLabel: true, publicNote: true, publicUrl: true } },
+      mediaAssets: {
+        where: { purpose: MediaPurpose.ARTICLE_IMAGE, isCover: true, scanState: FileScanState.CLEARED },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { id: true }
+      },
       topics: { select: { topic: { select: { name: true, slug: true } } } }
     }
   });
   if (!article) throw new HttpError(404, "Content not found");
-  const { bodyCipher, references, topics, contributors, ...publicArticle } = article;
+  const { bodyCipher, references, topics, contributors, mediaAssets, ...publicArticle } = article;
   response.json({
     article: {
       ...publicArticle,
       body: sanitizeArticleBody(decrypt(bodyCipher)),
+      coverImageId: mediaAssets[0]?.id ?? null,
       contributors: contributors.map(({ role, user }) => ({ role, ...user })),
       references,
       topics: topics.map(({ topic }) => topic)
@@ -355,6 +427,21 @@ platformRoutes.get("/public/articles/:publicationSlug/:articleSlug", asyncHandle
       author: { select: { name: true, username: true, avatarUrl: true } },
       publication: { select: { name: true, slug: true, description: true } },
       references: { select: { publicLabel: true, publicNote: true, publicUrl: true } },
+      mediaAssets: {
+        where: { purpose: MediaPurpose.ARTICLE_IMAGE, isCover: true, scanState: FileScanState.CLEARED },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { id: true }
+      },
+      referenceLinks: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          citationKey: true,
+          reference: {
+            select: { title: true, authors: true, year: true, publication: true, volume: true, issue: true, pages: true, publisher: true, doi: true, url: true }
+          }
+        }
+      },
       topics: { select: { topic: { select: { name: true, slug: true } } } },
       corrections: {
         orderBy: { createdAt: "desc" },
@@ -363,12 +450,14 @@ platformRoutes.get("/public/articles/:publicationSlug/:articleSlug", asyncHandle
     }
   });
   if (!article) throw new HttpError(404, "Article not found");
-  const { bodyCipher, references, topics, ...publicArticle } = article;
+  const { bodyCipher, references, referenceLinks, topics, mediaAssets, ...publicArticle } = article;
   response.json({
     article: {
       ...publicArticle,
       body: sanitizeArticleBody(decrypt(bodyCipher)),
+      coverImageId: mediaAssets[0]?.id ?? null,
       references,
+      bibliography: referenceLinks,
       topics: topics.map(({ topic }) => topic)
     }
   });
@@ -383,16 +472,55 @@ platformRoutes.get("/public/authors/:username", asyncHandler(async (request, res
       publicAuthorAttribution: true
     }
   });
-  if (!author || author.profileVisibility === "PRIVATE" || author.deletedAt) throw new HttpError(404, "Author not found");
+  if (!author || (!author.deletedAt && author.profileVisibility === "PRIVATE")) throw new HttpError(404, "Author not found");
   const { deletedAt, email, showEmail, profileVisibility, publicAuthorAttribution, ...publicAuthor } = author;
   response.json({
     author: {
       ...publicAuthor,
-      email: showEmail ? email : undefined,
+      name: deletedAt ? "Former THANATOS contributor" : publicAuthor.name,
+      email: !deletedAt && showEmail ? email : undefined,
       profileVisibility,
       publicAuthorAttribution,
       accountDeleted: deletedAt !== null
     }
+  });
+}));
+
+platformRoutes.get("/public/articles/:id/comments", asyncHandler(async (request, response) => {
+  const articleId = z.string().uuid().parse(request.params.id);
+  const article = await database.article.findFirst({
+    where: { id: articleId, status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC },
+    select: { id: true }
+  });
+  if (!article) throw new HttpError(404, "Article not found");
+  const [comments, total] = await Promise.all([
+    database.articleComment.findMany({
+      where: { articleId, deletedAt: null },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: {
+        id: true, content: true, createdAt: true, authorId: true,
+        author: { select: { name: true, username: true, avatarUrl: true, deletedAt: true, profileVisibility: true } }
+      }
+    }),
+    database.articleComment.count({ where: { articleId, deletedAt: null } })
+  ]);
+  response.json({
+    comments: comments.reverse().map(({ authorId, author, ...comment }) => {
+      const { deletedAt, profileVisibility, ...publicAuthor } = author;
+      return {
+        ...comment,
+        authorId: deletedAt ? null : authorId,
+        author: deletedAt
+          ? { name: "Former contributor", username: null, avatarUrl: null }
+          : {
+              ...publicAuthor,
+              username: profileVisibility === "PRIVATE" ? null : publicAuthor.username,
+              avatarUrl: profileVisibility === "PRIVATE" ? null : publicAuthor.avatarUrl
+            }
+      };
+    }),
+    total
   });
 }));
 
@@ -611,10 +739,47 @@ platformRoutes.get("/private/search", asyncHandler(async (request, response) => 
     .filter((item) => `${item.title} ${item.subtitle} ${item.excerpt}`.toLowerCase().includes(input.q.toLowerCase()))
     .slice(0, 10);
 
+  const searchWords = documentSearchWords(input.q);
+  const searchableFiles = searchWords.length === 0 ? [] : await database.sourceFile.findMany({
+    where: {
+      scanState: "CLEARED",
+      extractionStatus: { in: ["READY", "PARTIAL"] },
+      searchTokens: { hasEvery: documentSearchTokens(input.q) },
+      source: {
+        investigations: {
+          some: { investigation: { members: { some: { userId: request.userId } } } }
+        }
+      }
+    },
+    take: 100,
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true, sourceId: true, originalNameCipher: true, extractedTextCipher: true,
+      source: { select: { titleCipher: true } }
+    }
+  });
+  const matchingDocuments = searchableFiles.flatMap((file) => {
+    const text = decrypt(file.extractedTextCipher);
+    const normalizedText = text.toLowerCase();
+    if (!searchWords.every((word) => normalizedText.includes(word))) return [];
+    const matchAt = normalizedText.indexOf(searchWords[0]);
+    const excerpt = text.slice(Math.max(0, matchAt - 80), Math.min(text.length, matchAt + searchWords[0].length + 160))
+      .replace(/\s+/g, " ")
+      .trim();
+    return [{
+      id: file.id,
+      sourceId: file.sourceId,
+      sourceTitle: decrypt(file.source.titleCipher),
+      name: decrypt(file.originalNameCipher),
+      excerpt
+    }];
+  }).slice(0, 10);
+
   response.json({
     investigations: matchingInvestigations,
     sources: matchingSources,
-    articles: matchingArticles
+    articles: matchingArticles,
+    documents: matchingDocuments
   });
 }));
 
@@ -633,6 +798,209 @@ platformRoutes.get("/reader/bookmarks", asyncHandler(async (request, response) =
     }
   });
   response.json({ bookmarks: bookmarks.map(({ article, createdAt }) => ({ ...article, bookmarkedAt: createdAt })) });
+}));
+
+platformRoutes.get("/reader/reactions", asyncHandler(async (request, response) => {
+  const input = z.object({
+    ids: z.string().min(1).max(2000).transform((value) => value.split(",")).pipe(z.array(z.string().uuid()).min(1).max(50))
+  }).parse(request.query);
+  const [likes, reposts] = await Promise.all([
+    database.articleLike.findMany({
+      where: { userId: request.userId, articleId: { in: input.ids } },
+      select: { articleId: true }
+    }),
+    database.articleRepost.findMany({
+      where: { userId: request.userId, articleId: { in: input.ids } },
+      select: { articleId: true }
+    })
+  ]);
+  response.json({
+    likedArticleIds: likes.map(({ articleId }) => articleId),
+    repostedArticleIds: reposts.map(({ articleId }) => articleId)
+  });
+}));
+
+platformRoutes.get("/reader/feed", asyncHandler(async (request, response) => {
+  const input = z.object({
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(12)
+  }).parse(request.query);
+  const [authors, publications, topics] = await Promise.all([
+    database.authorFollow.findMany({ where: { followerId: request.userId }, select: { authorId: true } }),
+    database.publicationFollow.findMany({ where: { userId: request.userId }, select: { publicationId: true } }),
+    database.topicFollow.findMany({ where: { userId: request.userId }, select: { topicId: true } })
+  ]);
+  const followedContent = [
+    ...(authors.length ? [{ authorId: { in: authors.map(({ authorId }) => authorId) } }] : []),
+    ...(authors.length ? [{ reposts: { some: { userId: { in: authors.map(({ authorId }) => authorId) } } } }] : []),
+    ...(publications.length ? [{ publicationId: { in: publications.map(({ publicationId }) => publicationId) } }] : []),
+    ...(topics.length ? [
+      { topics: { some: { topicId: { in: topics.map(({ topicId }) => topicId) } } } }
+    ] : [])
+  ];
+  if (!followedContent.length) {
+    response.json({ articles: [], pagination: { page: input.page, pageSize: input.pageSize, total: 0, totalPages: 0 } });
+    return;
+  }
+  const where = {
+    status: ArticleStatus.PUBLISHED,
+    visibility: ContentVisibility.PUBLIC,
+    OR: followedContent
+  };
+  const [articles, total] = await Promise.all([
+    database.article.findMany({
+      where,
+      orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
+      skip: (input.page - 1) * input.pageSize,
+      take: input.pageSize,
+      select: {
+        id: true, title: true, slug: true, subtitle: true, excerpt: true, publishedAt: true,
+        section: true, format: true, contentType: true, typeMetadata: true,
+        author: { select: { name: true, username: true, avatarUrl: true } },
+        publication: { select: { name: true, slug: true } },
+        topics: { select: { topic: { select: { name: true, slug: true } } } },
+        _count: {
+          select: {
+            likes: true,
+            reposts: true,
+            comments: { where: { deletedAt: null } }
+          }
+        },
+        mediaAssets: {
+          where: { purpose: MediaPurpose.ARTICLE_IMAGE, isCover: true, scanState: FileScanState.CLEARED },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { id: true }
+        }
+      }
+    }),
+    database.article.count({ where })
+  ]);
+  response.json({
+    articles: articles.map(({ mediaAssets, ...article }) => ({ ...article, coverImageId: mediaAssets[0]?.id ?? null })),
+    pagination: { page: input.page, pageSize: input.pageSize, total, totalPages: Math.ceil(total / input.pageSize) }
+  });
+}));
+
+platformRoutes.post("/articles/:id/like", authRateLimit("article-like", 60, 60), asyncHandler(async (request, response) => {
+  const articleId = z.string().uuid().parse(request.params.id);
+  const article = await database.article.findFirst({
+    where: { id: articleId, status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC },
+    select: { id: true }
+  });
+  if (!article) throw new HttpError(404, "Article not found");
+  await database.$transaction(async (tx) => {
+    const inserted = await tx.articleLike.createMany({
+      data: { userId: request.userId!, articleId },
+      skipDuplicates: true
+    });
+    if (inserted.count > 0) {
+      await tx.feedEventOutbox.create({
+        data: { eventType: "article.liked", payload: { articleId, actorId: request.userId } }
+      });
+    }
+  });
+  response.status(201).json({ liked: true });
+}));
+
+platformRoutes.delete("/articles/:id/like", authRateLimit("article-like", 60, 60), asyncHandler(async (request, response) => {
+  const articleId = z.string().uuid().parse(request.params.id);
+  await database.$transaction(async (tx) => {
+    const removed = await tx.articleLike.deleteMany({ where: { userId: request.userId, articleId } });
+    if (removed.count > 0) {
+      await tx.feedEventOutbox.create({
+        data: { eventType: "article.unliked", payload: { articleId, actorId: request.userId } }
+      });
+    }
+  });
+  response.status(204).end();
+}));
+
+platformRoutes.post("/articles/:id/repost", authRateLimit("article-repost", 30, 60), asyncHandler(async (request, response) => {
+  const articleId = z.string().uuid().parse(request.params.id);
+  const article = await database.article.findFirst({
+    where: { id: articleId, status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC },
+    select: { id: true }
+  });
+  if (!article) throw new HttpError(404, "Article not found");
+  await database.$transaction(async (tx) => {
+    const inserted = await tx.articleRepost.createMany({
+      data: { userId: request.userId!, articleId },
+      skipDuplicates: true
+    });
+    if (inserted.count > 0) {
+      await tx.feedEventOutbox.create({
+        data: { eventType: "article.reposted", payload: { articleId, actorId: request.userId } }
+      });
+    }
+  });
+  response.status(201).json({ reposted: true });
+}));
+
+platformRoutes.delete("/articles/:id/repost", authRateLimit("article-repost", 30, 60), asyncHandler(async (request, response) => {
+  const articleId = z.string().uuid().parse(request.params.id);
+  await database.$transaction(async (tx) => {
+    const removed = await tx.articleRepost.deleteMany({ where: { userId: request.userId, articleId } });
+    if (removed.count > 0) {
+      await tx.feedEventOutbox.create({
+        data: { eventType: "article.unreposted", payload: { articleId, actorId: request.userId } }
+      });
+    }
+  });
+  response.status(204).end();
+}));
+
+platformRoutes.post("/articles/:id/comments", authRateLimit("article-comment", 20, 60), asyncHandler(async (request, response) => {
+  const articleId = z.string().uuid().parse(request.params.id);
+  const input = z.object({ content: z.string().trim().min(1).max(3000) }).parse(request.body);
+  const article = await database.article.findFirst({
+    where: { id: articleId, status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC },
+    select: { id: true }
+  });
+  if (!article) throw new HttpError(404, "Article not found");
+  const comment = await database.$transaction(async (tx) => {
+    const created = await tx.articleComment.create({
+      data: { articleId, authorId: request.userId!, content: input.content },
+      select: {
+        id: true, content: true, createdAt: true, authorId: true,
+        author: { select: { name: true, username: true, avatarUrl: true, profileVisibility: true } }
+      }
+    });
+    await tx.feedEventOutbox.create({
+      data: { eventType: "article.comment.created", payload: { articleId, commentId: created.id, actorId: request.userId } }
+    });
+    return created;
+  });
+  const { profileVisibility, ...publicAuthor } = comment.author;
+  response.status(201).json({
+    comment: {
+      ...comment,
+      author: {
+        ...publicAuthor,
+        username: profileVisibility === "PRIVATE" ? null : publicAuthor.username,
+        avatarUrl: profileVisibility === "PRIVATE" ? null : publicAuthor.avatarUrl
+      }
+    }
+  });
+}));
+
+platformRoutes.delete("/articles/:id/comments/:commentId", asyncHandler(async (request, response) => {
+  const articleId = z.string().uuid().parse(request.params.id);
+  const commentId = z.string().uuid().parse(request.params.commentId);
+  const comment = await database.articleComment.findFirst({
+    where: { id: commentId, articleId, deletedAt: null },
+    include: { article: { select: { authorId: true, status: true, visibility: true } } }
+  });
+  if (!comment ||
+      comment.article.status !== ArticleStatus.PUBLISHED ||
+      comment.article.visibility !== ContentVisibility.PUBLIC) {
+    throw new HttpError(404, "Comment not found");
+  }
+  if (comment.authorId !== request.userId && comment.article.authorId !== request.userId) {
+    throw new HttpError(403, "You cannot remove this comment");
+  }
+  await database.articleComment.update({ where: { id: comment.id }, data: { deletedAt: new Date() } });
+  response.status(204).end();
 }));
 
 platformRoutes.post("/articles/:id/bookmark", asyncHandler(async (request, response) => {
@@ -992,8 +1360,15 @@ platformRoutes.get("/articles/:id", asyncHandler(async (request, response) => {
   const article = await database.article.findUnique({
     where: { id: request.params.id },
     include: {
-    references: { include: { source: { select: { id: true, titleCipher: true, type: true, status: true, originalUrlCipher: true } } } },
-    topics: { select: { topic: { select: { name: true, slug: true } } } }
+      references: { include: { source: { select: { id: true, titleCipher: true, type: true, status: true, originalUrlCipher: true } } } },
+      referenceLinks: { orderBy: { createdAt: "asc" }, include: { reference: true } },
+      topics: { select: { topic: { select: { name: true, slug: true } } } },
+      mediaAssets: {
+        where: { purpose: MediaPurpose.ARTICLE_IMAGE, isCover: true, scanState: FileScanState.CLEARED },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { id: true }
+      }
     }
   });
   if (!article) throw new HttpError(404, "Article not found");
@@ -1014,13 +1389,21 @@ platformRoutes.get("/articles/:id", asyncHandler(async (request, response) => {
     select: { id: true, titleCipher: true, type: true, status: true },
     orderBy: { createdAt: "desc" }
   });
-  const { bodyCipher, references, topics, ...articleFields } = article;
+  const availableReferences = await database.reference.findMany({
+    where: { ownerId: request.userId },
+    select: { id: true, title: true, authors: true, year: true, publication: true, volume: true, issue: true, pages: true, publisher: true, doi: true, url: true },
+    orderBy: { createdAt: "desc" },
+    take: 500
+  });
+  const { bodyCipher, references, referenceLinks, topics, mediaAssets, ...articleFields } = article;
   response.json({
     article: {
       ...articleFields,
       body: sanitizeArticleBody(decrypt(bodyCipher)),
+      coverImageId: mediaAssets[0]?.id ?? null,
       topics: topics.map(({ topic }) => topic),
       canManagePublication: publicationMembership?.role === MemberRole.OWNER || publicationMembership?.role === MemberRole.EDITOR,
+      bibliography: referenceLinks.map(({ reference, ...link }) => ({ ...link, reference })),
       references: references.map(({ source, ...reference }) => ({
         ...reference,
         source: {
@@ -1031,7 +1414,8 @@ platformRoutes.get("/articles/:id", asyncHandler(async (request, response) => {
           originalUrlCipher: undefined
         }
       })),
-      availableSources: sources.map(({ titleCipher, ...source }) => ({ ...source, title: decrypt(titleCipher) }))
+      availableSources: sources.map(({ titleCipher, ...source }) => ({ ...source, title: decrypt(titleCipher) })),
+      availableReferences
     }
   });
 }));
@@ -1112,12 +1496,30 @@ platformRoutes.patch("/articles/:id", asyncHandler(async (request, response) => 
         excerpt: input.excerpt,
         section: input.section,
         format: input.format,
+        visibility: input.visibility,
+        typeMetadata: input.typeMetadata,
         ...(input.body !== undefined ? { bodyCipher: encrypt(sanitizeArticleBody(input.body)) } : {})
       },
-      include: { topics: { select: { topic: { select: { name: true, slug: true } } } } }
+      include: {
+        topics: { select: { topic: { select: { name: true, slug: true } } } },
+        mediaAssets: {
+          where: { purpose: MediaPurpose.ARTICLE_IMAGE, isCover: true, scanState: FileScanState.CLEARED },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { id: true }
+        }
+      }
     });
   });
-  response.json({ article: { ...updated, body: sanitizeArticleBody(decrypt(updated.bodyCipher)), topics: updated.topics.map(({ topic }) => topic) } });
+  const { mediaAssets, topics: updatedTopics, ...updatedArticle } = updated;
+  response.json({
+    article: {
+      ...updatedArticle,
+      body: sanitizeArticleBody(decrypt(updated.bodyCipher)),
+      coverImageId: mediaAssets[0]?.id ?? null,
+      topics: updatedTopics.map(({ topic }) => topic)
+    }
+  });
 }));
 
 platformRoutes.post("/articles/:id/references", asyncHandler(async (request, response) => {
@@ -1150,6 +1552,48 @@ platformRoutes.post("/articles/:id/references", asyncHandler(async (request, res
     create: { ...input, articleId: article.id }
   });
   response.status(201).json({ reference });
+}));
+
+platformRoutes.post("/articles/:id/bibliography", asyncHandler(async (request, response) => {
+  const article = await database.article.findUnique({
+    where: { id: request.params.id },
+    select: { id: true, authorId: true, status: true }
+  });
+  if (!article || article.authorId !== request.userId) throw new HttpError(404, "Article not found");
+  if (article.status !== ArticleStatus.DRAFT && article.status !== ArticleStatus.REVISION_REQUESTED) {
+    throw new HttpError(409, "Bibliography can only be edited while the document is a draft");
+  }
+  const input = z.object({
+    referenceId: z.string().uuid(),
+    citationKey: z.string().trim().max(80).default("")
+  }).parse(request.body);
+  const reference = await database.reference.findFirst({
+    where: { id: input.referenceId, ownerId: request.userId },
+    select: { id: true }
+  });
+  if (!reference) throw new HttpError(404, "Saved reference not found");
+  const link = await database.articleReference.upsert({
+    where: { articleId_referenceId: { articleId: article.id, referenceId: reference.id } },
+    update: { citationKey: input.citationKey },
+    create: { articleId: article.id, referenceId: reference.id, citationKey: input.citationKey },
+    include: { reference: true }
+  });
+  response.status(201).json({ bibliographyItem: link });
+}));
+
+platformRoutes.delete("/articles/:id/bibliography/:referenceId", asyncHandler(async (request, response) => {
+  const article = await database.article.findUnique({
+    where: { id: request.params.id },
+    select: { id: true, authorId: true, status: true }
+  });
+  if (!article || article.authorId !== request.userId) throw new HttpError(404, "Article not found");
+  if (article.status !== ArticleStatus.DRAFT && article.status !== ArticleStatus.REVISION_REQUESTED) {
+    throw new HttpError(409, "Bibliography can only be edited while the document is a draft");
+  }
+  await database.articleReference.deleteMany({
+    where: { articleId: article.id, referenceId: request.params.referenceId }
+  });
+  response.status(204).end();
 }));
 
 platformRoutes.post("/articles/:id/submit", asyncHandler(async (request, response) => {
@@ -1444,6 +1888,12 @@ platformRoutes.post("/articles/:id/publish", asyncHandler(async (request, respon
         subtitle: article.subtitle, excerpt: article.excerpt, bodyCipher: article.bodyCipher
       }
     });
+    await tx.feedEventOutbox.create({
+      data: {
+        eventType: "article.published",
+        payload: { articleId: article.id, authorId: request.userId, publicationId: article.publicationId }
+      }
+    });
     return updated;
   });
   response.status(200).json({ article: { id: published.id, slug: published.slug, publishedAt: published.publishedAt } });
@@ -1456,9 +1906,18 @@ platformRoutes.post("/articles/:id/unpublish", asyncHandler(async (request, resp
   if (article.status !== ArticleStatus.PUBLISHED) {
     throw new HttpError(409, "Only a published article can be unpublished");
   }
-  const archived = await database.article.update({
-    where: { id: article.id },
-    data: { status: ArticleStatus.ARCHIVED }
+  const archived = await database.$transaction(async (tx) => {
+    const updated = await tx.article.update({
+      where: { id: article.id },
+      data: { status: ArticleStatus.ARCHIVED }
+    });
+    await tx.feedEventOutbox.create({
+      data: {
+        eventType: "article.unpublished",
+        payload: { articleId: article.id, actorId: request.userId, publicationId: article.publicationId }
+      }
+    });
+    return updated;
   });
   response.json({ article: { id: archived.id, status: archived.status } });
 }));

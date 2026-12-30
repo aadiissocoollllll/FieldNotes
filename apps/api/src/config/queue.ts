@@ -12,6 +12,7 @@ const connection = {
 
 let notifications: Queue | undefined;
 let accountLifecycle: Queue | undefined;
+let documentExtraction: Queue | undefined;
 
 const defaultJobOptions = {
   attempts: 5,
@@ -30,8 +31,14 @@ export function getAccountLifecycleQueue(): Queue {
   return accountLifecycle;
 }
 
+export function getDocumentExtractionQueue(): Queue {
+  documentExtraction ??= new Queue("fieldnotes-document-extraction", { connection, defaultJobOptions });
+  return documentExtraction;
+}
+
 export async function closeQueues(): Promise<void> {
-  await Promise.all([notifications?.close(), accountLifecycle?.close()]);
+  await Promise.all([notifications?.close(), accountLifecycle?.close(), documentExtraction?.close()]);
   notifications = undefined;
   accountLifecycle = undefined;
+  documentExtraction = undefined;
 }

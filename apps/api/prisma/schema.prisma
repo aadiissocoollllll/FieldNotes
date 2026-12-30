@@ -168,10 +168,13 @@ model User {
   references Reference[]
   versions       ArticleVersion[]    @relation("VersionAuthor")
   comments       ReviewComment[]     @relation("CommentAuthor")
+  articleComments ArticleComment[] @relation("ArticleCommentAuthor")
   corrections    Correction[]        @relation("CorrectionAuthor")
   uploads        SourceFile[]        @relation("FileUploader")
   mediaAssets    MediaAsset[]
   bookmarks     ArticleBookmark[]
+  articleLikes  ArticleLike[]
+  articleReposts ArticleRepost[]
   authorFollows AuthorFollow[]      @relation("AuthorFollower")
   followedAuthors AuthorFollow[]    @relation("FollowedAuthor")
   publicationFollows PublicationFollow[]
@@ -483,9 +486,12 @@ model Article {
   submissions        Submission[]
   corrections        Correction[]
   bookmarks          ArticleBookmark[]
+  likes              ArticleLike[]
+  reposts            ArticleRepost[]
   contributors       ArticleContributor[]
   referenceLinks     ArticleReference[]
   mediaAssets       MediaAsset[]
+  comments          ArticleComment[]
 
   @@unique([publicationId, slug])
   @@index([authorId, updatedAt])
@@ -515,6 +521,54 @@ model ArticleBookmark {
 
   @@id([userId, articleId])
   @@index([articleId, createdAt])
+}
+
+model ArticleLike {
+  userId    String   @db.Uuid
+  articleId String   @db.Uuid
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, articleId])
+  @@index([articleId, createdAt])
+}
+
+model ArticleRepost {
+  userId    String   @db.Uuid
+  articleId String   @db.Uuid
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, articleId])
+  @@index([articleId, createdAt])
+}
+
+model FeedEventOutbox {
+  id             String    @id @default(uuid()) @db.Uuid
+  eventType      String
+  payload        Json
+  createdAt      DateTime  @default(now())
+  publishedAt    DateTime?
+  publishAttempts Int      @default(0)
+  lastError      String    @default("")
+
+  @@index([publishedAt, createdAt])
+}
+
+model ArticleComment {
+  id        String   @id @default(uuid()) @db.Uuid
+  articleId String   @db.Uuid
+  authorId  String   @db.Uuid
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  author    User     @relation("ArticleCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([articleId, createdAt])
+  @@index([authorId, createdAt])
 }
 
 model AuthorFollow {
@@ -665,11 +719,16 @@ model SourceFile {
   scanState    FileScanState @default(UNAVAILABLE)
   scanDetail   String        @default("")
   scannedAt    DateTime?
+  extractionStatus String    @default("NOT_STARTED")
+  extractionError  String    @default("")
+  extractedTextCipher String @default("")
+  searchTokens     String[]  @default([])
   createdAt    DateTime @default(now())
   source       Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
   uploader     User     @relation("FileUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
 
   @@index([sourceId])
+  @@index([searchTokens], type: Gin)
 }
 
 model MediaAsset {
@@ -683,10 +742,12 @@ model MediaAsset {
   scanState  FileScanState @default(UNAVAILABLE)
   scanDetail String       @default("")
   scannedAt  DateTime?
+  isCover    Boolean      @default(false)
   createdAt  DateTime     @default(now())
   owner      User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   article    Article?     @relation(fields: [articleId], references: [id], onDelete: Cascade)
 
   @@index([ownerId, purpose, createdAt])
   @@index([articleId, purpose])
+  @@index([articleId, isCover])
 }

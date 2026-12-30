@@ -26,6 +26,32 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  kafka:
+    image: apache/kafka:4.1.1
+    hostname: kafka
+    ports:
+      - "127.0.0.1:9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,INTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+    volumes:
+      - thanatos-kafka:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
   migrate:
     build:
       context: .
@@ -50,6 +76,8 @@ services:
       DATABASE_URL: postgresql://thanatos:thanatos_local@postgres:5432/thanatos?schema=public
       DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-}
       REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_FEED_EVENTS_TOPIC: fieldnotes.feed.events
       JWT_SECRET: ${JWT_SECRET:?Run npm run setup first}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Run npm run setup first}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -105,8 +133,14 @@ services:
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?Run npm run setup first}
       THANATOS_API_INTERNAL_URL: http://api:4000/api/v1
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_CLIENT_ID: fieldnotes-worker
+      KAFKA_FEED_EVENTS_TOPIC: fieldnotes.feed.events
+      KAFKA_SSL: "false"
     depends_on:
       redis:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
     restart: unless-stopped
   web:
@@ -136,4 +170,5 @@ services:
 volumes:
   thanatos-postgres:
   thanatos-redis:
+  thanatos-kafka:
   thanatos-uploads:

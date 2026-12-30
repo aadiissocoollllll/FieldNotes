@@ -11,6 +11,7 @@ type PrivateSearchResult = {
   investigations: { id: string; title: string; description: string; updatedAt: string }[];
   sources: { id: string; title: string; description: string; updatedAt: string }[];
   articles: { id: string; title: string; subtitle: string; excerpt: string; status: string; updatedAt: string }[];
+  documents: { id: string; sourceId: string; sourceTitle: string; name: string; excerpt: string }[];
 };
 
 export default function PrivateSearchPage() {
@@ -43,7 +44,7 @@ export default function PrivateSearchPage() {
     }
   }
 
-  const count = result ? result.investigations.length + result.sources.length + result.articles.length : 0;
+  const count = result ? result.investigations.length + result.sources.length + result.articles.length + result.documents.length : 0;
   return (
     <div className="workspace-page">
       <WorkspaceSidebar active="search" />
@@ -52,16 +53,17 @@ export default function PrivateSearchPage() {
         <section className="workspace-welcome"><div><span className="eyebrow"><span className="eyebrow-line" /> PRIVATE SEARCH</span><h1>Find it<br /><em>in the record.</em></h1></div></section>
         <form className="global-search-form" onSubmit={submit}>
           <label className="sr-only" htmlFor="private-search">Search private workspace</label>
-          <input id="private-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Investigations, sources, drafts" />
+          <input id="private-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Investigations, sources, drafts, document text" />
           <button className="button button-dark" type="submit" disabled={!query.trim() || loading}>{loading ? "Searching…" : "Search"}</button>
         </form>
         {error && <div className="notice notice-error" role="alert">{error}</div>}
-        {!submitted && <div className="workspace-empty"><span>⌕</span><div><b>Search your authorized research.</b><p>Private investigations, sources, and drafts are included only for your account.</p></div></div>}
-        {submitted && result && count === 0 && <div className="workspace-empty"><span>⌕</span><div><b>No private matches for “{submitted}”.</b><p>Try another title or description.</p></div></div>}
+        {!submitted && <div className="workspace-empty"><span>⌕</span><div><b>Search your authorized research.</b><p>Private investigations, sources, drafts and extracted document text are included only for your account.</p></div></div>}
+        {submitted && result && count === 0 && <div className="workspace-empty"><span>⌕</span><div><b>No private matches for “{submitted}”.</b><p>Try another title, description, or phrase from an indexed document.</p></div></div>}
         {result && count > 0 && <div className="private-search-results">
           {result.investigations.length > 0 && <section><h2>Investigations</h2>{result.investigations.map((item) => <Link key={item.id} className="private-search-row" href={`/studio/investigations/${item.id}`}><b>{item.title}</b><small>{item.description || "Private investigation"}</small></Link>)}</section>}
           {result.sources.length > 0 && <section><h2>Sources</h2>{result.sources.map((item) => <Link key={item.id} className="private-search-row" href="/studio/sources"><b>{item.title}</b><small>{item.description || "Private source"}</small></Link>)}</section>}
           {result.articles.length > 0 && <section><h2>Articles</h2>{result.articles.map((item) => <Link key={item.id} className="private-search-row" href={`/studio/articles/${item.id}`}><b>{item.title}</b><small>{item.status.replaceAll("_", " ")}</small></Link>)}</section>}
+          {result.documents.length > 0 && <section><h2>Source documents</h2>{result.documents.map((item) => <Link key={item.id} className="private-search-row" href="/studio/documents"><b>{item.name}</b><small>{item.sourceTitle} · {item.excerpt}</small></Link>)}</section>}
         </div>}
       </main>
     </div>

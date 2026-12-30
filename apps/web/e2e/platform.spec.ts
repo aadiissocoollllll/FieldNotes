@@ -11,10 +11,117 @@ test("public homepage renders and switches theme", async ({ page }) => {
 test("public discovery routes render", async ({ page }) => {
   await page.goto("/discover");
   await expect(page).toHaveURL(/\/discover$/);
+  await page.goto("/article");
+  await expect(page).toHaveURL(/\/articles$/);
   await page.goto("/disciplines");
   await expect(page.getByRole("heading", { name: /Follow knowledge/i })).toBeVisible();
   await page.goto("/search");
   await expect(page.getByRole("heading", { name: /Follow a question/i })).toBeVisible();
+});
+
+test("mobile visitors can sign in without opening the navigation menu", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const signIn = page.getByRole("link", { name: "Sign in" }).first();
+  await expect(signIn).toBeVisible();
+  await signIn.click();
+  await expect(page).toHaveURL(/\/signin$/);
+  await expect(page.getByRole("heading", { name: /Welcome back/i })).toBeVisible();
+});
+
+test("opening sign-in while authenticated keeps the session active", async ({ page }) => {
+  let logoutRequests = 0;
+  await page.route("**/auth/me", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ user: { id: "user-1", name: "A. Reporter", username: "reporter", email: "reporter@example.com", avatarUrl: null, bio: "" } })
+  }));
+  await page.route("**/auth/logout", (route) => {
+    logoutRequests += 1;
+    return route.fulfill({ status: 204 });
+  });
+
+  await page.goto("/signin");
+  await expect(page.getByRole("heading", { name: /Welcome back, A\. Reporter/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Go to the home page/i })).toBeVisible();
+  expect(logoutRequests).toBe(0);
+});
+
+test("a temporary auth check failure does not sign out an active account", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name.includes("mobile"), "Session persistence is covered once in desktop Chromium.");
+  let profileSaved = false;
+  const user = {
+    id: "user-1",
+    name: "A. Reporter",
+    username: "reporter",
+    email: "reporter@example.com",
+    avatarUrl: null,
+    bio: "",
+    profileVisibility: "PUBLIC",
+    showEmail: false,
+    emailNotifications: true,
+    inAppNotifications: true,
+    securityNotifications: true,
+    searchIndexing: true,
+    publicAuthorAttribution: true
+  };
+  await page.context().addCookies([{
+    name: "fieldnotes_session",
+    value: "e2e-session",
+    url: "http://127.0.0.1:3000"
+  }]);
+  await page.route("**/auth/me", (route) => {
+    if (route.request().method() === "PATCH") {
+      profileSaved = true;
+      return route.fulfill({ status: 200, json: { user } });
+    }
+    if (profileSaved) {
+      return route.fulfill({ status: 503, json: { error: "Authentication service is temporarily unavailable." } });
+    }
+    return route.fulfill({ status: 200, json: { user } });
+  });
+  await page.route("**/auth/sessions", (route) => route.fulfill({ status: 200, json: { sessions: [] } }));
+  await page.route("**/publications", (route) => route.fulfill({ status: 200, json: { publications: [] } }));
+  await page.route("**/auth/account/export", (route) => route.fulfill({ status: 200, json: { exports: [] } }));
+  await page.route("**/auth/account/deletion-request", (route) => route.fulfill({ status: 200, json: { request: null } }));
+
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Account settings for A. Reporter" })).toBeVisible();
+  await page.getByRole("link", { name: "Account settings for A. Reporter" }).click();
+  await expect(page.getByRole("heading", { name: /Profile & security/i })).toBeVisible();
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.locator(".settings-main .notice-error")).toContainText(/temporarily unavailable/i);
+  await expect(page.getByRole("heading", { name: /Profile & security/i })).toBeVisible();
+});
+
+test("public discovery shows engagement controls", async ({ page }) => {
+  await page.route("**/public/articles**", (route) => route.fulfill({
+    status: 200,
+    json: {
+      articles: [{
+        id: "article-1",
+        title: "A public records investigation",
+        subtitle: "",
+        excerpt: "A report based on public evidence.",
+        slug: "records-investigation",
+        publishedAt: "2026-12-29T00:00:00.000Z",
+        section: "INVESTIGATIONS",
+        format: "INVESTIGATION",
+        contentType: "INVESTIGATION",
+        author: { name: "A. Reporter", username: "reporter", avatarUrl: null },
+        publication: null,
+        topics: [],
+        coverImageId: null,
+        _count: { likes: 4, reposts: 2, comments: 3 }
+      }],
+      pagination: { page: 1, pageSize: 12, total: 1, totalPages: 1 }
+    }
+  }));
+  await page.goto("/discover");
+  const card = page.locator(".story-card").filter({ hasText: "A public records investigation" });
+  await expect(card.getByRole("button", { name: /Like 4/ })).toBeVisible();
+  await expect(card.getByRole("link", { name: /Comments 3/ })).toBeVisible();
+  await expect(card.getByRole("button", { name: /Repost 2/ })).toBeVisible();
 });
 
 test("authentication recovery screens render", async ({ page }) => {

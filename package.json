@@ -16,7 +16,7 @@
 },
   "scripts": {
     "setup": "node scripts/setup.mjs",
-    "dev:infra": "docker compose up -d postgres redis",
+    "dev:infra": "docker compose up -d postgres redis kafka",
     "dev": "concurrently -k -n api,web,worker -c green,blue,yellow \"npm run dev -w @fieldnotes/api\" \"npm run dev -w @fieldnotes/web\" \"npm run dev -w @fieldnotes/worker\"",
     "build": "npm run build -w @fieldnotes/api && npm run build -w @fieldnotes/worker && npm run build -w @fieldnotes/web",
     "typecheck": "npm run typecheck -w @fieldnotes/api && npm run typecheck -w @fieldnotes/worker && npm run typecheck -w @fieldnotes/web",

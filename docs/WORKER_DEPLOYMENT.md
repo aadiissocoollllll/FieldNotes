@@ -17,7 +17,7 @@ npm run build -w @fieldnotes/worker
 npm run start -w @fieldnotes/worker
 ```
 
-The worker requires `REDIS_URL`, `JWT_SECRET`, `THANATOS_API_INTERNAL_URL` (or compatibility alias `FIELDNOTES_API_INTERNAL_URL`), and production API reachability.
+The worker requires `REDIS_URL`, `JWT_SECRET`, `THANATOS_API_INTERNAL_URL` (or compatibility alias `FIELDNOTES_API_INTERNAL_URL`), `KAFKA_BROKERS`, and production API reachability. Production Kafka connections require `KAFKA_SSL=true`; configure SASL username/password together when the broker requires them.
 
 ## Operational guarantees
 
@@ -27,5 +27,7 @@ The worker requires `REDIS_URL`, `JWT_SECRET`, `THANATOS_API_INTERNAL_URL` (or c
 - Use one durable Redis namespace and do not point the worker at a disposable preview Redis instance.
 - Monitor BullMQ waiting, active, failed and stalled counts.
 - Keep worker and API queue names aligned.
+- Keep the Kafka feed-events topic provisioned and grant the worker only the required write permissions.
+- Kafka delivery is at-least-once. Consumers must deduplicate messages using `eventId`.
 
 The worker heartbeat is stored in Redis as `fieldnotes:worker:last-seen`.

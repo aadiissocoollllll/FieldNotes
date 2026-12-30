@@ -3,6 +3,7 @@ import { ArticleStatus, ContentVisibility, MediaPurpose } from "../generated/pri
 type MediaVisibilityInput = {
   id: string;
   purpose: MediaPurpose;
+  isCover: boolean;
   owner: {
     profileVisibility: string;
     avatarUrl: string | null;
@@ -20,9 +21,9 @@ export function isMediaPublic(media: MediaVisibilityInput, articleBody = ""): bo
   if (media.purpose === MediaPurpose.ARTICLE_IMAGE) {
     return media.article?.status === ArticleStatus.PUBLISHED &&
       media.article.visibility === ContentVisibility.PUBLIC &&
-      articleBody.includes(url);
+      (media.isCover || articleBody.includes(url));
   }
   return !media.owner.deletedAt &&
-    media.owner.profileVisibility !== "PRIVATE" &&
+    media.owner.profileVisibility === "PUBLIC" &&
     (media.owner.avatarUrl === url || media.owner.coverUrl === url);
 }

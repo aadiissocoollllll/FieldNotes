@@ -66,20 +66,9 @@ export function RichTextEditor({
     }
   }
 
-  function addImage() {
-    const url = window.prompt("Image URL");
-    if (!url) return;
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return;
-      activeEditor.chain().focus().setImage({ src: parsed.toString() }).run();
-    } catch {
-      return;
-    }
-  }
-
   async function uploadImage(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
+    const input = event.currentTarget;
+    const file = input.files?.[0];
     if (!file || !onImageUpload) return;
     setUploadingImage(true);
     try {
@@ -89,7 +78,7 @@ export function RichTextEditor({
       onImageUploadError?.(error);
     } finally {
       setUploadingImage(false);
-      event.currentTarget.value = "";
+      input.value = "";
     }
   }
 
@@ -105,7 +94,6 @@ export function RichTextEditor({
         <button type="button" onClick={() => editor.chain().focus().toggleBlockquote().run()} aria-label="Block quote">Quote</button>
         <button type="button" onClick={() => editor.chain().focus().toggleCodeBlock().run()} aria-label="Code block">Code</button>
         <button type="button" onClick={setLink} aria-label="Add link">Link</button>
-        <button type="button" onClick={addImage} disabled={disabled} aria-label="Add image URL">Image URL</button>
         {onImageUpload && <>
           <button type="button" onClick={() => imageInput.current?.click()} disabled={disabled || uploadingImage} aria-label="Upload image">{uploadingImage ? "Uploading…" : "Upload image"}</button>
           <input ref={imageInput} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadImage(event)} disabled={disabled || uploadingImage} />

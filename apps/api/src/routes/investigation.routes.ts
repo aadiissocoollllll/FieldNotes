@@ -113,7 +113,12 @@ investigationRoutes.get("/sources", asyncHandler(async (request, response) => {
     orderBy: { updatedAt: "desc" },
     include: {
       investigations: { include: { investigation: { select: { id: true, titleCipher: true } } } },
-      files: { select: { id: true, originalNameCipher: true, mimeType: true, sizeBytes: true, createdAt: true, scanState: true, scanDetail: true } }
+      files: {
+        select: {
+          id: true, originalNameCipher: true, mimeType: true, sizeBytes: true, createdAt: true,
+          scanState: true, scanDetail: true, extractionStatus: true, extractionError: true
+        }
+      }
     }
   });
   response.json({
@@ -208,7 +213,18 @@ investigationRoutes.get("/:id", asyncHandler(async (request, response) => {
     include: {
       _count: { select: { sourceLinks: true, notes: true, articles: true } },
       sourceLinks: {
-        include: { source: { include: { files: { select: { id: true, originalNameCipher: true, mimeType: true, sizeBytes: true, scanState: true, scanDetail: true } } } } },
+        include: {
+          source: {
+            include: {
+              files: {
+                select: {
+                  id: true, originalNameCipher: true, mimeType: true, sizeBytes: true,
+                  scanState: true, scanDetail: true, extractionStatus: true, extractionError: true
+                }
+              }
+            }
+          }
+        },
         orderBy: { addedAt: "desc" }
       },
       notes: { orderBy: { updatedAt: "desc" } },

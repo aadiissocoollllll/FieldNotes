@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { articleFormats, editorialSections } from "@/config/editorial-sections";
+import { publicMediaUrl } from "@/lib/media";
+import { useAuth } from "@/lib/auth";
+import { ArticleEngagementActions } from "@/components/reader-actions";
 
 type ArticleCard = {
   id: string;
@@ -19,6 +22,8 @@ type ArticleCard = {
   author: { name: string; username: string; avatarUrl: string | null };
   publication: { name: string; slug: string } | null;
   topics: { topic: { name: string; slug: string } }[];
+  coverImageId: string | null;
+  _count: { likes: number; reposts: number; comments: number };
 };
 
 type Pagination = { page: number; pageSize: number; total: number; totalPages: number };
@@ -31,7 +36,8 @@ export function ArticleList({
   author,
   format,
   contentType,
-  since
+  since,
+  following = false
 }: {
   search?: string;
   section?: string;
@@ -41,26 +47,34 @@ export function ArticleList({
   format?: string;
   contentType?: string;
   since?: string;
+  following?: boolean;
 }) {
+  const { user } = useAuth();
   const [articles, setArticles] = useState<ArticleCard[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState("");
   const [pagination, setPagination] = useState<Pagination>({ page: 1, pageSize: 12, total: 0, totalPages: 0 });
   const [page, setPage] = useState(1);
+  const [retryCount, setRetryCount] = useState(0);
+  const [likedArticleIds, setLikedArticleIds] = useState<Set<string>>(new Set());
+  const [repostedArticleIds, setRepostedArticleIds] = useState<Set<string>>(new Set());
+  const [reactionError, setReactionError] = useState("");
 
   useEffect(() => {
     let active = true;
     setState("loading");
     const query = new URLSearchParams({ page: String(page), pageSize: "12" });
-    if (search) query.set("q", search);
-    if (section) query.set("section", section);
-    if (topic) query.set("topic", topic);
-    if (publication) query.set("publication", publication);
-    if (author) query.set("author", author);
-    if (format) query.set("format", format);
-    if (contentType) query.set("contentType", contentType);
-    if (since) query.set("since", since);
-    api<{ articles: ArticleCard[]; pagination: Pagination }>(`/public/articles?${query}`)
+    if (!following) {
+      if (search) query.set("q", search);
+      if (section) query.set("section", section);
+      if (topic) query.set("topic", topic);
+      if (publication) query.set("publication", publication);
+      if (author) query.set("author", author);
+      if (format) query.set("format", format);
+      if (contentType) query.set("contentType", contentType);
+      if (since) query.set("since", since);
+    }
+    api<{ articles: ArticleCard[]; pagination: Pagination }>(`${following ? "/reader/feed" : "/public/articles"}?${query}`)
       .then(({ articles: items, pagination: result }) => {
         if (active) {
           setArticles(items);
@@ -76,15 +90,35 @@ export function ArticleList({
         }
       });
     return () => { active = false; };
-  }, [page, search, section, topic, publication, author, format, contentType, since]);
+  }, [page, search, section, topic, publication, author, format, contentType, since, following, retryCount]);
+
+  useEffect(() => {
+    let active = true;
+    setLikedArticleIds(new Set());
+    setRepostedArticleIds(new Set());
+    setReactionError("");
+    if (!user || articles.length === 0) return () => { active = false; };
+    const ids = new URLSearchParams({ ids: articles.map(({ id }) => id).join(",") });
+    api<{ likedArticleIds: string[]; repostedArticleIds: string[] }>(`/reader/reactions?${ids}`)
+      .then(({ likedArticleIds: liked, repostedArticleIds: reposted }) => {
+        if (active) {
+          setLikedArticleIds(new Set(liked));
+          setRepostedArticleIds(new Set(reposted));
+        }
+      })
+      .catch((problem: unknown) => {
+        if (active) setReactionError(problem instanceof ApiError ? problem.message : "Likes and reposts are temporarily unavailable.");
+      });
+    return () => { active = false; };
+  }, [articles, user]);
 
   useEffect(() => {
     setPage(1);
-  }, [search, section, topic, publication, author, format, contentType, since]);
+  }, [search, section, topic, publication, author, format, contentType, since, following]);
 
   if (state === "loading") return <div className="article-grid loading-grid" aria-label="Loading stories"><span /><span /><span /></div>;
-  if (state === "error") return <div className="empty-state"><span className="empty-icon">↗</span><h3>Stories are taking a moment</h3><p>{errorMessage}</p></div>;
-  if (articles.length === 0) return <div className="empty-state"><span className="empty-icon">✳</span><h3>{search || section || topic || publication || author || format || since ? "No stories match these filters" : "The first story is still being written"}</h3><p>{search || section || topic || publication || author || format || since ? "Try a different search or remove one of the filters." : "Independent reporting, published with care. Check back soon."}</p></div>;
+  if (state === "error") return <div className="empty-state"><span className="empty-icon">↗</span><h3>Stories are taking a moment</h3><p>{errorMessage}</p><button className="button button-outline button-small" type="button" onClick={() => setRetryCount((current) => current + 1)}>Try again</button></div>;
+  if (articles.length === 0) return <div className="empty-state"><span className="empty-icon">✳</span><h3>{following ? "Your feed is ready to follow" : search || section || topic || publication || author || format || since ? "No stories match these filters" : "No published work yet"}</h3><p>{following ? "Follow a reporter, publication, or topic and new work will appear here." : search || section || topic || publication || author || format || since ? "Try a different search or remove one of the filters." : "Published articles, research notes, and papers will appear here."}</p></div>;
 
   return (
     <>
@@ -99,18 +133,33 @@ export function ArticleList({
             ? `/article/${article.publication.slug}/${article.slug}`
             : `/content/${article.slug}`;
           return <article className="story-card" key={article.id}>
+            <Link className="story-cover" href={detailHref} aria-label={`Read ${article.title}`}>
+              {article.coverImageId
+                ? <img src={publicMediaUrl(`/api/v1/media/${article.coverImageId}/content`)} alt="" loading="lazy" />
+                : <span className="story-cover-placeholder"><i>F/N</i><small>{article.contentType.replaceAll("_", " ")}</small></span>}
+            </Link>
             <div className="story-copy">
               <div className="story-kicker"><span>{research ? article.contentType.replaceAll("_", " ") : `${sectionName} · ${formatName}`}</span><time dateTime={article.publishedAt}>{new Date(article.publishedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time></div>
               <h3><Link href={detailHref}>{article.title}</Link></h3>
               {article.subtitle && <p className="story-subtitle">{article.subtitle}</p>}
               {research && abstract ? <p className="research-abstract">{abstract}</p> : <p>{article.excerpt}</p>}
               {research && keywords.length > 0 && <ul className="research-keywords" aria-label="Keywords">{keywords.slice(0, 5).map((keyword) => <li key={keyword}>{keyword}</li>)}</ul>}
-              <div className="story-byline"><Link className="avatar avatar-small" href={`/authors/${article.author.username}`} aria-label={`View ${article.author.name}'s profile`}>{article.author.avatarUrl ? <img className="avatar-image" src={article.author.avatarUrl} alt="" referrerPolicy="no-referrer" /> : article.author.name.slice(0, 1)}</Link><Link href={`/authors/${article.author.username}`}>{article.author.name}</Link>{article.publication && <><span className="byline-dot">·</span><Link href={`/publications/${article.publication.slug}`}>{article.publication.name}</Link></>}</div>
+              <div className="story-byline"><Link className="avatar avatar-small" href={`/authors/${article.author.username}`} aria-label={`View ${article.author.name}'s profile`}>{article.author.avatarUrl ? <img className="avatar-image" src={publicMediaUrl(article.author.avatarUrl)} alt="" referrerPolicy="no-referrer" /> : article.author.name.slice(0, 1)}</Link><Link href={`/authors/${article.author.username}`}>{article.author.name}</Link>{article.publication && <><span className="byline-dot">·</span><Link href={`/publications/${article.publication.slug}`}>{article.publication.name}</Link></>}</div>
               {article.topics.length > 0 && <ul className="story-topics">{article.topics.map(({ topic: item }) => <li key={item.slug}><Link href={`/topics/${item.slug}`}>{item.name}</Link></li>)}</ul>}
+              <ArticleEngagementActions
+                articleId={article.id}
+                detailHref={detailHref}
+                commentCount={article._count.comments}
+                likeCount={article._count.likes}
+                repostCount={article._count.reposts}
+                initiallyLiked={likedArticleIds.has(article.id)}
+                initiallyReposted={repostedArticleIds.has(article.id)}
+              />
             </div>
           </article>;
         })}
       </div>
+      {reactionError && <p className="reader-action-error" role="status">{reactionError}</p>}
       {pagination.totalPages > 1 && <nav className="pagination" aria-label="Story pages">
         <button type="button" className="button button-outline button-small" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1}>← Previous</button>
         <span>Page {pagination.page} of {pagination.totalPages} · {pagination.total} stories</span>

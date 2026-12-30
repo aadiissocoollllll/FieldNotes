@@ -5,12 +5,32 @@ export function matchesFileSignature(mimeType: string, buffer: Buffer): boolean 
   if (mimeType === "image/webp") {
     return buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP";
   }
+  const zipFile = buffer.subarray(0, 2).toString("ascii") === "PK";
   if (mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
-    return buffer.subarray(0, 2).toString("ascii") === "PK" &&
-      buffer.includes(Buffer.from("[Content_Types].xml")) &&
-      buffer.includes(Buffer.from("word/document.xml"));
+    return zipFile && buffer.includes(Buffer.from("[Content_Types].xml")) && buffer.includes(Buffer.from("word/document.xml"));
   }
-  if (mimeType === "text/plain" || mimeType === "text/csv") {
+  if (mimeType === "application/vnd.openxmlformats-officedocument.presentationml.presentation") {
+    return zipFile && buffer.includes(Buffer.from("[Content_Types].xml")) && buffer.includes(Buffer.from("ppt/presentation.xml"));
+  }
+  if (mimeType === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") {
+    return zipFile && buffer.includes(Buffer.from("[Content_Types].xml")) && buffer.includes(Buffer.from("xl/workbook.xml"));
+  }
+  if (mimeType === "application/vnd.oasis.opendocument.text") {
+    return zipFile && buffer.includes(Buffer.from("application/vnd.oasis.opendocument.text"));
+  }
+  if (mimeType === "application/vnd.oasis.opendocument.presentation") {
+    return zipFile && buffer.includes(Buffer.from("application/vnd.oasis.opendocument.presentation"));
+  }
+  if (mimeType === "application/vnd.oasis.opendocument.spreadsheet") {
+    return zipFile && buffer.includes(Buffer.from("application/vnd.oasis.opendocument.spreadsheet"));
+  }
+  if (mimeType === "application/epub+zip") {
+    return zipFile && buffer.includes(Buffer.from("META-INF/container.xml")) && buffer.includes(Buffer.from("application/epub+zip"));
+  }
+  if (mimeType === "application/rtf" || mimeType === "text/rtf") {
+    return buffer.subarray(0, 5).toString("ascii") === "{\\rtf";
+  }
+  if (mimeType === "text/plain" || mimeType === "text/csv" || mimeType === "text/markdown" || mimeType === "text/html") {
     if (buffer.includes(0)) return false;
     try {
       new TextDecoder("utf-8", { fatal: true }).decode(buffer);

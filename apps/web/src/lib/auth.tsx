@@ -42,8 +42,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const result = await api<{ user: User }>("/auth/me");
       setUser(result.user);
     } catch (error) {
-      setUser(null);
-      if (!(error instanceof ApiError && error.status === 401)) throw error;
+      if (error instanceof ApiError && error.status === 401) {
+        setUser(null);
+      } else {
+        throw error;
+      }
     } finally {
       setLoading(false);
     }

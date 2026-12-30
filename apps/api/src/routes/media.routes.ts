@@ -115,6 +115,42 @@ mediaRoutes.post("/articles/:articleId", authenticate, upload.single("file"), as
   });
 }));
 
+mediaRoutes.post("/articles/:articleId/cover", authenticate, upload.single("file"), asyncHandler(async (request, response) => {
+  const article = await database.article.findFirst({
+    where: {
+      id: request.params.articleId,
+      authorId: request.userId,
+      status: { in: [ArticleStatus.DRAFT, ArticleStatus.REVISION_REQUESTED] }
+    },
+    select: { id: true }
+  });
+  if (!article) throw new HttpError(404, "Editable article not found.");
+  const file = request.file;
+  if (!file) throw new HttpError(400, "Choose a cover image to upload.");
+
+  const media = await persistMedia(request, file, MediaPurpose.ARTICLE_IMAGE, article.id);
+  try {
+    await database.$transaction([
+      database.mediaAsset.updateMany({
+        where: { articleId: article.id, purpose: MediaPurpose.ARTICLE_IMAGE, isCover: true },
+        data: { isCover: false }
+      }),
+      database.mediaAsset.update({ where: { id: media.id }, data: { isCover: true } })
+    ]);
+  } catch (error) {
+    await database.mediaAsset.delete({ where: { id: media.id } });
+    try {
+      await deletePrivateFile(media.storageKey);
+    } catch (cleanupError) {
+      request.log.error({ cleanupError, mediaId: media.id }, "Failed to remove an orphaned article cover");
+    }
+    throw error;
+  }
+  response.status(201).json({
+    media: { id: media.id, url: `/api/v1/media/${media.id}/content`, scanState: media.scanState }
+  });
+}));
+
 mediaRoutes.get("/:mediaId/content", optionalAuthenticate, asyncHandler(async (request, response) => {
   const media = await database.mediaAsset.findUnique({
     where: { id: request.params.mediaId },
@@ -142,6 +178,9 @@ mediaRoutes.get("/:mediaId/content", optionalAuthenticate, asyncHandler(async (r
   response.setHeader("Content-Length", content.byteLength);
   response.setHeader("Content-Disposition", "inline");
   response.setHeader("X-Content-Type-Options", "nosniff");
-  response.setHeader("Cache-Control", "private, no-store");
+  response.setHeader(
+    "Cache-Control",
+    publicAccess ? "public, max-age=3600, stale-while-revalidate=86400" : "private, no-store"
+  );
   response.send(content);
 }));

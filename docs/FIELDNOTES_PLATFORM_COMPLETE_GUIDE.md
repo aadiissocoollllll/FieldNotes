@@ -63,7 +63,7 @@ Google sign-in uses an OAuth state cookie, verified Google email claims, and ses
 
 ### Account settings
 
-The account settings screen supports profile updates, linked-account visibility, active sessions, session revocation, logout-all, password change, private-key backup export/import, publication members, ownership transfer, and account deletion boundaries.
+The account settings screen supports profile updates, active sessions and revocation, password change, private-key backup export/import, publication members and ownership transfer, and account deletion boundaries. Account exports include readable account-owned article/research data; ZIP exports include cleared uploaded source files, are encrypted in private storage, can be downloaded again for 24 hours, and expose a SHA-256 checksum. GitHub login and linking use the GitHub account subject; email matching never silently links accounts, and login requires an explicitly authorized, verified primary email.
 
 ## Email infrastructure
 
@@ -157,7 +157,14 @@ Supported types:
 - WebP
 - Plain text
 - CSV
+- Markdown
+- HTML
+- RTF
 - DOCX
+- PPTX
+- XLSX
+- ODT / ODP / ODS
+- EPUB
 
 Uploads have a scan state:
 
@@ -168,6 +175,8 @@ Uploads have a scan state:
 - `FAILED` — provider or delivery failure
 
 Uncleared files cannot be downloaded. `FAILED` and `UNAVAILABLE` are explicit, not success states.
+
+After a file clears scanning, a BullMQ worker extracts text from supported document formats. Extracted text remains application-encrypted; private search uses a keyed token index and only returns authorized matches. The current index limit is 100,000 characters per file. Image OCR and legacy binary Office formats such as `.doc`, `.xls`, and `.ppt` are not supported; scanned PDFs may have no searchable text.
 
 ## Malware provider integration
 
@@ -235,15 +244,21 @@ All transitions are enforced by server-side publication membership checks.
 Authenticated readers can:
 
 - Bookmark published articles
+- Like and repost public articles
 - Follow authors
 - Follow publications
 - Follow topics
+- Read a personalized feed of published work from followed authors, publications, and topics
+- See reposted work in the feed when a followed author shares it
+- Join article discussions and remove their own comments
 - Retrieve saved articles
 - Retrieve followed entities
 - View notifications
 - Mark notifications read
 
-Database uniqueness prevents duplicate follow and bookmark relationships.
+Database uniqueness prevents duplicate follow, bookmark, like, and repost relationships. Public personal-account posts can be published without a publication and appear in the public feed with their section and topic metadata.
+
+Article covers and inline illustrations are uploaded as files from the editor; public image access is limited to cleared media attached to published public work. Readers can view public comments without signing in, while posting requires authentication and is rate-limited.
 
 ## Search
 
@@ -269,6 +284,14 @@ The API is mounted at `/api/v1`.
 Examples:
 
 - `GET /api/v1/public/articles`
+- `GET /api/v1/public/articles/:id/comments`
+- `GET /api/v1/reader/feed`
+- `GET /api/v1/reader/reactions?ids=<comma-separated-article-ids>`
+- `POST /api/v1/articles/:id/comments`
+- `DELETE /api/v1/articles/:id/comments/:commentId`
+- `POST` / `DELETE /api/v1/articles/:id/like`
+- `POST` / `DELETE /api/v1/articles/:id/repost`
+- `POST /api/v1/media/articles/:articleId/cover` (multipart file upload)
 - `GET /api/v1/public/search?q=history`
 - `GET /api/v1/private/search?q=records`
 - `GET /api/v1/investigations`
@@ -297,6 +320,8 @@ Core persisted domains:
 - Review comments
 - Corrections
 - Article bookmarks
+- Article likes, reposts, and reader comments
+- Feed event outbox
 - Author, publication, and topic follows
 - Notifications
 
@@ -382,8 +407,13 @@ Recommended services:
 - S3-compatible private object storage
 - Transactional email provider
 - Malware scanning provider
+- Apache Kafka for public feed events
 
 Database migrations must run once during controlled deployment. API and worker must share `JWT_SECRET` and Redis configuration.
+
+The worker forwards public publish/like/repost/comment metadata from the transactional outbox to Kafka topic `fieldnotes.feed.events`. Delivery is at-least-once; consumers deduplicate by event ID. Never include private article content, source metadata, or plaintext messages in this topic.
+
+End-to-end encrypted direct messaging is not implemented yet. Research-note encryption is not a substitute for a verified chat protocol; do not use this deployment for confidential source communications until a maintained E2EE chat client, device verification, and encrypted recovery flow have been completed and tested.
 
 ## Verification status
 

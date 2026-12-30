@@ -6,6 +6,7 @@ import { FormEvent, useCallback, useEffect, useState, type ChangeEvent } from "r
 import { ApiError, api, apiUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { exportPrivateKeyBackup, importPrivateKeyBackup } from "@/lib/e2e";
+import { publicMediaUrl } from "@/lib/media";
 import { WorkspaceSidebar } from "@/components/workspace-sidebar";
 
 type Session = {
@@ -30,7 +31,27 @@ type OwnedPublication = {
   memberEmail: string;
 };
 
-type DataExport = { id: string; format: string; status: string; checksum: string; fileCount: number; expiresAt: string | null; completedAt: string | null; createdAt: string };
+type DataExport = { id: string; format: string; status: string; checksum: string; fileCount: number; expiresAt: string | null; completedAt: string | null; createdAt: string; downloadAvailable: boolean };
+
+function providerErrorMessage(code: string | null): string {
+  if (code === "github_email") return "GitHub did not provide a verified primary email. Reauthorize and grant email access, or choose another sign-in method.";
+  if (code === "github_conflict") return "That GitHub account is already linked elsewhere or its email belongs to another account. Sign in to the intended account and try again.";
+  if (code === "github_cancelled") return "GitHub authorization was cancelled. No account changes were made.";
+  if (code === "github_signup_disabled") return "New account registration is disabled. Sign in to an existing account first.";
+  if (code === "github_failed") return "GitHub could not be linked. Try again or contact support if the problem continues.";
+  return "";
+}
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -72,6 +93,8 @@ export default function SettingsPage() {
   }, [user?.id]);
 
   useEffect(() => {
+    const oauthError = new URLSearchParams(window.location.search).get("oauthError");
+    if (oauthError) setError(providerErrorMessage(oauthError));
     if (!authLoading && user) {
       setProfile({
         name: user.name,
@@ -221,16 +244,32 @@ export default function SettingsPage() {
       const blob = await response.blob();
       const disposition = response.headers.get("content-disposition") || "";
       const filename = disposition.match(/filename=\"([^\"]+)\"/)?.[1] || `thanatos-export.${exportFormat === "markdown" ? "md" : exportFormat}`;
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      link.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(blob, filename);
       setNotice("Your THANATOS data export has been downloaded.");
       await load();
     } catch (problem) {
       setError(problem instanceof ApiError ? problem.message : "The data export could not be generated.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function downloadSavedExport(item: DataExport) {
+    setBusy(`export-${item.id}`);
+    setError("");
+    try {
+      const response = await fetch(apiUrl(`/auth/account/export/${item.id}`), { credentials: "include" });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { error?: string } | null;
+        throw new ApiError(body?.error || "The saved export could not be downloaded.", response.status);
+      }
+      const blob = await response.blob();
+      const filename = `thanatos-export-${item.id}.${item.format === "markdown" ? "md" : item.format}`;
+      downloadBlob(blob, filename);
+      setNotice("Your saved THANATOS export has been downloaded.");
+      await load();
+    } catch (problem) {
+      setError(problem instanceof ApiError ? problem.message : "The saved data export could not be downloaded.");
     } finally {
       setBusy("");
     }
@@ -396,12 +435,7 @@ export default function SettingsPage() {
       const backup = await exportPrivateKeyBackup(passphrase);
       await navigator.clipboard.writeText(backup).catch(() => undefined);
       const download = new Blob([backup], { type: "text/plain;charset=utf-8" });
-      const url = URL.createObjectURL(download);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "thanatos-private-key-backup.txt";
-      link.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(download, "thanatos-private-key-backup.txt");
       setNotice("Encrypted private-key backup downloaded and copied to the clipboard when available.");
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Private-key backup could not be created.");
@@ -464,10 +498,10 @@ export default function SettingsPage() {
             <label>Display name<input value={profile.name} required minLength={2} maxLength={100} onChange={(event) => setProfile({ ...profile, name: event.target.value })} /></label>
             <label>Profile photo URL <span className="optional-label">HTTPS ONLY</span><input type="url" value={profile.avatarUrl} onChange={(event) => setProfile({ ...profile, avatarUrl: event.target.value })} placeholder="https://…" /></label>
             <label>Upload profile photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadProfileImage("avatar", event)} disabled={busy === "image-avatar"} /><small>JPEG, PNG, or WebP · 5 MB max · security scan required</small></label>
-            {profile.avatarUrl && <img className="profile-image-preview" src={profile.avatarUrl} alt="Profile photo preview" />}
+            {profile.avatarUrl && <img className="profile-image-preview" src={publicMediaUrl(profile.avatarUrl)} alt="Profile photo preview" />}
             <label>Cover image URL <span className="optional-label">HTTPS ONLY</span><input type="url" value={profile.coverUrl} onChange={(event) => setProfile({ ...profile, coverUrl: event.target.value })} placeholder="https://…" /></label>
             <label>Upload cover image<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadProfileImage("cover", event)} disabled={busy === "image-cover"} /><small>JPEG, PNG, or WebP · 5 MB max · security scan required</small></label>
-            {profile.coverUrl && <img className="profile-image-preview profile-cover-preview" src={profile.coverUrl} alt="Profile cover preview" />}
+            {profile.coverUrl && <img className="profile-image-preview profile-cover-preview" src={publicMediaUrl(profile.coverUrl)} alt="Profile cover preview" />}
             <label>Short biography<textarea value={profile.bio} maxLength={500} rows={4} onChange={(event) => setProfile({ ...profile, bio: event.target.value })} placeholder="A few sentences about your reporting." /></label>
             <div className="settings-form-row">
               <label>Location<input value={profile.location} maxLength={120} onChange={(event) => setProfile({ ...profile, location: event.target.value })} placeholder="City, region" /></label>
@@ -502,7 +536,7 @@ export default function SettingsPage() {
             <label>Export format<select value={exportFormat} onChange={(event) => setExportFormat(event.target.value)}><option value="json">JSON — structured archive</option><option value="markdown">Markdown — readable documents</option><option value="csv">CSV — tabular content</option><option value="html">HTML — browsable archive</option><option value="zip">ZIP — complete organized archive</option></select></label>
             <button className="button button-dark button-small" onClick={() => void requestExport()} disabled={busy === "export"}>{busy === "export" ? "Preparing…" : "Export my data"} <span>↓</span></button>
           </div>
-          {exports.length > 0 && <div className="settings-export-list"><span className="eyebrow">RECENT EXPORTS</span>{exports.map((item) => <div key={item.id}><span><b>{item.format.toUpperCase()}</b><small>{new Date(item.createdAt).toLocaleString()} · {item.fileCount} file(s) · {item.status}</small></span><code>{item.checksum}</code></div>)}</div>}
+          {exports.length > 0 && <div className="settings-export-list"><span className="eyebrow">RECENT EXPORTS</span>{exports.map((item) => <div key={item.id}><span><b>{item.format.toUpperCase()}</b><small>{new Date(item.createdAt).toLocaleString()} · {item.fileCount} file(s) · {item.status}{item.expiresAt ? ` · expires ${new Date(item.expiresAt).toLocaleString()}` : ""}</small></span><code>{item.checksum}</code>{item.downloadAvailable && <button className="button button-outline button-small" onClick={() => void downloadSavedExport(item)} disabled={busy === `export-${item.id}`}>{busy === `export-${item.id}` ? "Preparing…" : "Download again"}</button>}</div>)}</div>}
         </section>
 
         <section id="linked-accounts" className="settings-card">
@@ -524,7 +558,7 @@ export default function SettingsPage() {
             <div><b>IEEE</b><span>{user.linkedAccounts?.ieee ? "Connected" : "Not connected"}</span></div>
             <div><b>Email and password</b><span>{user.linkedAccounts?.password ? "Enabled" : "Not enabled"}</span></div>
           </div>
-          <p className="settings-help">Google uses the existing OpenID email and profile scopes. Linking a second provider to this identity is not supported; use a separate account and the account switch flow instead.</p>
+          <p className="settings-help">Signing in with a provider resumes the account already linked to that provider. Accounts are never merged just because their email addresses match; connect a provider explicitly while signed in to attach it to this account.</p>
           <div className="settings-actions">
             {!user.linkedAccounts?.google && <a className="button button-outline button-small" href={apiUrl("/auth/google/link")}>Connect Google <span>↗</span></a>}
             {!user.linkedAccounts?.github && <a className="button button-outline button-small" href={apiUrl("/auth/github/link")}>Connect GitHub <span>↗</span></a>}

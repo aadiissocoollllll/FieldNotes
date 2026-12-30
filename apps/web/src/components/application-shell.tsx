@@ -19,7 +19,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      {!privateEnvironment && <Header />}
+      <Header />
       <div className={privateEnvironment ? "application-main application-main-private" : "application-main"}>{children}</div>
       {!privateEnvironment && <Footer />}
     </>

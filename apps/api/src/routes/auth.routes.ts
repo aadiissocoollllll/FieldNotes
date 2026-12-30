@@ -1,20 +1,22 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import bcrypt from "bcryptjs";
 import { ArticleStatus, MediaPurpose } from "../generated/prisma/client";
 import { z } from "zod";
 import { database } from "../config/database";
 import { env } from "../config/env";
+import { getAccountLifecycleQueue } from "../config/queue";
 import { authRateLimit, consumeAuthRateLimit } from "../config/auth-rate-limit";
 import { authenticate, clearOAuthState, clearSession, issueSession, revokeCurrentSession, setOAuthStateCookie } from "../middleware/authenticate";
 import { asyncHandler, HttpError } from "../middleware/errors";
 import { sendPasswordResetEmail, sendPasswordChangedEmail, sendVerificationEmail, sendEmailChangeEmail } from "../services/auth-email";
 import { createAuthToken, hashAuthToken } from "../services/auth-tokens";
 import { resolveGoogleAccount } from "../services/google-identity";
-import { deletePrivateFile } from "../services/storage";
+import { verifiedPrimaryGitHubEmail, type GitHubEmail } from "../services/github-identity";
+import { deletePrivateFile, readPrivateFile, storePrivateFile } from "../services/storage";
 import { isPasswordSignupAllowed, isPublicSignupAllowed } from "../services/signup-policy";
 import { slugify } from "../services/slug";
-import { decrypt } from "../config/encryption";
+import { decrypt, encrypt } from "../config/encryption";
 import jwt from "jsonwebtoken";
 
 export type AuthRouteDependencies = {
@@ -48,6 +50,19 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
   };
 
   const routes = Router();
+  const authenticateAccountDeletion: RequestHandler = (request, response, next) => {
+    if (request.get("x-thanatos-job-secret") === env.JWT_SECRET) {
+      const userId = z.string().uuid().safeParse(request.body?.userId);
+      if (!userId.success) {
+        next(new HttpError(400, "A valid account ID is required for this job"));
+        return;
+      }
+      request.userId = userId.data;
+      next();
+      return;
+    }
+    return authenticateMiddleware(request, response, next);
+  };
   const registration = z.object({
     email: z.string().email().max(254).transform((value) => value.toLowerCase()),
     name: z.string().trim().min(2).max(100),
@@ -587,13 +602,34 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
   }));
 
   routes.get("/account/export", authenticateMiddleware, asyncHandler(async (request, response) => {
+    const expired = await db.dataExport.findMany({
+      where: { userId: request.userId, status: "READY", expiresAt: { lte: new Date() } },
+      select: { id: true, storageKey: true }
+    });
+    for (const item of expired) {
+      if (item.storageKey && /^[0-9a-f-]{36}$/i.test(item.storageKey)) {
+        try {
+          await deletePrivateFile(item.storageKey);
+          await db.dataExport.update({ where: { id: item.id }, data: { status: "EXPIRED", storageKey: "" } });
+        } catch (error) {
+          request.log.error({ error, exportId: item.id }, "Expired export file could not be removed");
+        }
+      } else {
+        await db.dataExport.update({ where: { id: item.id }, data: { status: "EXPIRED" } });
+      }
+    }
     const exports = await db.dataExport.findMany({
       where: { userId: request.userId },
       orderBy: { createdAt: "desc" },
       take: 20,
-      select: { id: true, format: true, status: true, checksum: true, fileCount: true, expiresAt: true, completedAt: true, createdAt: true }
+      select: { id: true, format: true, status: true, checksum: true, fileCount: true, expiresAt: true, completedAt: true, createdAt: true, storageKey: true }
     });
-    response.json({ exports });
+    response.json({
+      exports: exports.map(({ storageKey, ...item }) => ({
+        ...item,
+        downloadAvailable: item.status === "READY" && Boolean(storageKey && /^[0-9a-f-]{36}$/i.test(storageKey)) && Boolean(item.expiresAt && item.expiresAt.getTime() > Date.now())
+      }))
+    });
   }));
 
   routes.post("/account/export", authenticateMiddleware, asyncHandler(async (request, response) => {
@@ -608,9 +644,25 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
       }
     });
     if (!user) throw new HttpError(404, "Account not found");
-    const [articles, investigations, notes, sources, submissions, comments, bookmarks, follows] = await Promise.all([
-      db.article.findMany({ where: { authorId: request.userId }, include: { topics: { include: { topic: true } }, references: true, versions: true } }),
-      db.investigation.findMany({ where: { ownerId: request.userId }, include: { members: true, sourceLinks: true, notes: true, timeline: true } }),
+    const [articles, investigations, notes, sources, submissions, comments, bookmarks, follows, projects, bibliography] = await Promise.all([
+      db.article.findMany({
+        where: { authorId: request.userId },
+        include: {
+          topics: { include: { topic: true } },
+          references: true,
+          referenceLinks: { include: { reference: true } },
+          versions: true
+        }
+      }),
+      db.investigation.findMany({
+        where: { ownerId: request.userId },
+        include: {
+          members: true,
+          sourceLinks: true,
+          notes: { where: { authorId: request.userId } },
+          timeline: { where: { authorId: request.userId } }
+        }
+      }),
       db.researchNote.findMany({ where: { authorId: request.userId } }),
       db.source.findMany({ where: { createdById: request.userId } }),
       db.submission.findMany({ where: { submittedById: request.userId }, include: { article: { select: { id: true, title: true, contentType: true } }, publication: { select: { id: true, name: true, slug: true } } } }),
@@ -620,24 +672,89 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
         db.authorFollow.findMany({ where: { followerId: request.userId }, include: { author: { select: { id: true, username: true, name: true } } } }),
         db.publicationFollow.findMany({ where: { userId: request.userId }, include: { publication: { select: { id: true, name: true, slug: true } } } }),
         db.topicFollow.findMany({ where: { userId: request.userId }, include: { topic: true } })
-      ])
+      ]),
+      db.researchProject.findMany({ where: { ownerId: request.userId } }),
+      db.reference.findMany({ where: { ownerId: request.userId } })
     ]);
+    const ownedSourceIds = sources.map(({ id }) => id);
+    const sourceFiles = await db.sourceFile.findMany({
+        where: {
+          OR: [
+            { sourceId: { in: ownedSourceIds } },
+            {
+              uploaderId: request.userId,
+              source: {
+                investigations: {
+                  some: { investigation: { members: { some: { userId: request.userId } } } }
+                }
+              }
+            }
+          ]
+        },
+        select: {
+          id: true, sourceId: true, storageKey: true, originalNameCipher: true, mimeType: true,
+          sizeBytes: true, scanState: true, extractionStatus: true, extractionError: true, extractedTextCipher: true
+        }
+      })
+    const exportedArticles = articles.map(({ bodyCipher, versions, referenceLinks, ...article }) => ({
+      ...article,
+      body: decrypt(bodyCipher),
+      versions: versions.map(({ bodyCipher: versionCipher, ...version }) => ({ ...version, body: decrypt(versionCipher) })),
+      bibliography: referenceLinks.map(({ reference, ...link }) => ({ ...link, reference }))
+    }));
+    const exportedInvestigations = investigations.map(({ titleCipher, descriptionCipher, members, notes: investigationNotes, timeline, ...investigation }) => ({
+      ...investigation,
+      title: decrypt(titleCipher),
+      description: decrypt(descriptionCipher),
+      members: members.filter(({ userId }) => userId === request.userId).map(({ role, createdAt }) => ({ role, createdAt })),
+      notes: investigationNotes.map(({ titleCipher: noteTitle, contentCipher, ...note }) => ({
+        ...note, title: decrypt(noteTitle), content: decrypt(contentCipher)
+      })),
+      timeline: timeline.map(({ titleCipher: entryTitle, descriptionCipher: entryDescription, ...entry }) => ({
+        ...entry, title: decrypt(entryTitle), description: decrypt(entryDescription)
+      }))
+    }));
+    const exportedNotes = notes.map(({ titleCipher, contentCipher, ...note }) => ({
+      ...note, title: decrypt(titleCipher), content: decrypt(contentCipher)
+    }));
+    const exportedSources = sources.map(({ titleCipher, originalUrlCipher, publisherCipher, authorNameCipher, descriptionCipher, ...source }) => ({
+      ...source,
+      title: decrypt(titleCipher),
+      originalUrl: decrypt(originalUrlCipher),
+      publisher: decrypt(publisherCipher),
+      authorName: decrypt(authorNameCipher),
+      description: decrypt(descriptionCipher)
+    }));
+    const exportedFiles = sourceFiles.map(({ originalNameCipher, extractedTextCipher, storageKey: _storageKey, ...file }) => ({
+      ...file,
+      originalName: decrypt(originalNameCipher),
+      extractedText: extractedTextCipher ? decrypt(extractedTextCipher) : ""
+    }));
     const archive = {
       manifest: { thanatosExportVersion: "1.0", generatedAt: new Date().toISOString(), format: input.format, accountId: user.id },
       account: { profile: user, preferences: { emailNotifications: user.emailNotifications, inAppNotifications: user.inAppNotifications, securityNotifications: user.securityNotifications, searchIndexing: user.searchIndexing, publicAuthorAttribution: user.publicAuthorAttribution } },
-      editorial: articles,
-      research: { investigations, notes, sources },
+      editorial: exportedArticles,
+      research: { projects, references: bibliography, investigations: exportedInvestigations, notes: exportedNotes, sources: exportedSources, sourceFiles: exportedFiles },
       collaborations: { submissions, comments, bookmarks },
       follows: { authors: follows[0], publications: follows[1], topics: follows[2] }
     };
+    const markdownDocuments = [
+      ...exportedArticles.map((article) => `### ${article.title}\n\n${article.excerpt}\n\n${article.body}`),
+      ...exportedNotes.map((note) => `### ${note.title}\n\n${note.content}`)
+    ];
     const payload = input.format === "json"
       ? JSON.stringify(archive, null, 2)
       : input.format === "markdown"
-        ? `# THANATOS data export\n\nGenerated ${archive.manifest.generatedAt}\n\n## Profile\n\n- ${user.name} (@${user.username})\n- ${user.email}\n\n## Editorial and research\n\n${articles.map((article) => `### ${article.title}\n\n${article.excerpt}\n\n${decrypt(article.bodyCipher)}`).join("\n\n")}\n`
+        ? `# THANATOS data export\n\nGenerated ${archive.manifest.generatedAt}\n\n## Profile\n\n- ${user.name} (@${user.username})\n- ${user.email}\n\n## Editorial and research\n\n${markdownDocuments.join("\n\n")}\n`
         : input.format === "csv"
-          ? ["id,title,contentType,status,publishedAt", ...articles.map((article) => [article.id, `"${article.title.replaceAll("\"", "\"\"")}"`, article.contentType, article.status, article.publishedAt?.toISOString() ?? ""].join(","))].join("\n")
+          ? [
+            ["recordType", "id", "title", "status", "content", "updatedAt"],
+            ...exportedArticles.map((article) => ["article", article.id, article.title, article.status, article.body, article.updatedAt.toISOString()]),
+            ...exportedNotes.map((note) => ["research_note", note.id, note.title, note.visibility, note.content, note.updatedAt.toISOString()])
+          ].map((row) => row.map((value) => `"${String(value ?? "").replaceAll("\"", "\"\"")}"`).join(",")).join("\n")
           : `<!doctype html><html><head><meta charset="utf-8"><title>THANATOS data export</title></head><body><h1>THANATOS data export</h1><pre>${JSON.stringify(archive, null, 2).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</pre></body></html>`;
     let exportPayload: Buffer | string = payload;
+    let fileCount = 1;
     if (input.format === "zip") {
       const yazl = require("yazl") as { ZipFile: new () => { addBuffer(buffer: Buffer, name: string): void; end(): void; outputStream: NodeJS.ReadableStream } };
       const zip = new yazl.ZipFile();
@@ -647,34 +764,83 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
         zip.outputStream.on("end", resolve);
         zip.outputStream.on("error", reject);
       });
-      zip.addBuffer(Buffer.from(JSON.stringify(archive, null, 2)), "thanatos-export/manifest.json");
-      zip.addBuffer(Buffer.from(JSON.stringify(user, null, 2)), "thanatos-export/account/profile.json");
-      zip.addBuffer(Buffer.from(JSON.stringify(articles, null, 2)), "thanatos-export/editorial/content.json");
-      zip.addBuffer(Buffer.from(JSON.stringify({ investigations, notes, sources }, null, 2)), "thanatos-export/research/content.json");
+      zip.addBuffer(Buffer.from(JSON.stringify(archive.manifest, null, 2)), "thanatos-export/manifest.json");
+      zip.addBuffer(Buffer.from(JSON.stringify(archive.account, null, 2)), "thanatos-export/account/profile.json");
+      zip.addBuffer(Buffer.from(JSON.stringify(exportedArticles, null, 2)), "thanatos-export/editorial/content.json");
+      zip.addBuffer(Buffer.from(JSON.stringify(archive.research, null, 2)), "thanatos-export/research/content.json");
       zip.addBuffer(Buffer.from(JSON.stringify({ submissions, comments, bookmarks }, null, 2)), "thanatos-export/collaboration/activity.json");
-      zip.addBuffer(Buffer.from("THANATOS archive. This export contains only data owned or authorized for the requesting account."), "thanatos-export/README.txt");
+      zip.addBuffer(Buffer.from(JSON.stringify(archive.follows, null, 2)), "thanatos-export/reading/follows.json");
+      zip.addBuffer(Buffer.from("THANATOS archive. This export contains data owned by the requesting account and cleared source files from sources they created."), "thanatos-export/README.txt");
+      let attachmentCount = 0;
+      for (const file of sourceFiles) {
+        if (file.scanState !== "CLEARED") continue;
+        const encoded = decrypt((await readPrivateFile(file.storageKey)).toString("utf8"));
+        const name = decrypt(file.originalNameCipher).replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-120) || file.id;
+        zip.addBuffer(Buffer.from(encoded, "base64"), `thanatos-export/research/files/${file.sourceId}/${file.id}-${name}`);
+        attachmentCount += 1;
+      }
       zip.end();
       await completed;
       exportPayload = Buffer.concat(chunks);
+      fileCount = 7 + attachmentCount;
     }
     const checksum = createHash("sha256").update(exportPayload).digest("hex");
-    const record = await db.dataExport.create({
-      data: {
-        userId: request.userId!,
-        format: input.format,
-        status: "READY",
-        storageKey: `exports/${request.userId}/${crypto.randomUUID()}.${input.format === "markdown" ? "md" : input.format}`,
-        checksum,
-        fileCount: input.format === "zip" ? 6 : 1,
-        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-        completedAt: new Date()
+    const exportBuffer = Buffer.isBuffer(exportPayload) ? exportPayload : Buffer.from(exportPayload, "utf8");
+    const storageKey = await storePrivateFile(Buffer.from(encrypt(exportBuffer.toString("base64")), "utf8"));
+    let record;
+    try {
+      record = await db.dataExport.create({
+        data: {
+          userId: request.userId!,
+          format: input.format,
+          status: "READY",
+          storageKey,
+          checksum,
+          fileCount,
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          completedAt: new Date()
+        }
+      });
+    } catch (error) {
+      try {
+        await deletePrivateFile(storageKey);
+      } catch (cleanupError) {
+        request.log.error({ cleanupError, userId: request.userId }, "Failed to remove an orphaned account export");
       }
-    });
+      throw error;
+    }
     response.setHeader("Content-Type", input.format === "json" ? "application/json" : input.format === "html" ? "text/html" : input.format === "csv" ? "text/csv" : input.format === "zip" ? "application/zip" : "text/markdown");
     response.setHeader("Content-Disposition", `attachment; filename="thanatos-export-${record.id}.${input.format === "markdown" ? "md" : input.format}"`);
     response.setHeader("X-Export-Id", record.id);
     response.setHeader("X-Export-Checksum-Sha256", checksum);
     response.send(exportPayload);
+  }));
+
+  routes.get("/account/export/:id", authenticateMiddleware, asyncHandler(async (request, response) => {
+    const record = await db.dataExport.findFirst({
+      where: { id: request.params.id, userId: request.userId, status: "READY" },
+      select: { id: true, format: true, storageKey: true, checksum: true, expiresAt: true }
+    });
+    if (!record) throw new HttpError(404, "Export not found");
+    if (!record.expiresAt || record.expiresAt.getTime() <= Date.now()) {
+      await db.dataExport.update({ where: { id: record.id }, data: { status: "EXPIRED" } });
+      if (record.storageKey) {
+        try {
+          await deletePrivateFile(record.storageKey);
+        } catch (error) {
+          request.log.error({ error, exportId: record.id }, "Expired export file could not be removed");
+        }
+      }
+      throw new HttpError(410, "This export has expired. Generate a new one.");
+    }
+    if (!/^[0-9a-f-]{36}$/i.test(record.storageKey)) throw new HttpError(410, "This export is no longer available. Generate a new one.");
+    const encoded = decrypt((await readPrivateFile(record.storageKey)).toString("utf8"));
+    const content = Buffer.from(encoded, "base64");
+    response.setHeader("Content-Type", record.format === "json" ? "application/json" : record.format === "html" ? "text/html" : record.format === "csv" ? "text/csv" : record.format === "zip" ? "application/zip" : "text/markdown");
+    response.setHeader("Content-Disposition", `attachment; filename="thanatos-export-${record.id}.${record.format === "markdown" ? "md" : record.format}"`);
+    response.setHeader("X-Export-Checksum-Sha256", record.checksum);
+    response.setHeader("Cache-Control", "private, no-store");
+    response.send(content);
   }));
 
   routes.post("/account/deletion-request", authenticateMiddleware, asyncHandler(async (request, response) => {
@@ -683,10 +849,38 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     if (!user?.passwordHash || !(await bcrypt.compare(input.password, user.passwordHash))) throw new HttpError(401, "Reauthentication failed");
     const ownedPublications = await db.publication.findMany({ where: { createdById: request.userId }, select: { id: true, name: true } });
     if (ownedPublications.length) throw new HttpError(409, "Transfer ownership of all publications before requesting deletion.");
-    const requestRecord = await db.accountDeletionRequest.create({
-      data: { userId: request.userId!, state: "GRACE_PERIOD", reason: input.reason, graceEndsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) }
+    const existing = await db.accountDeletionRequest.findFirst({
+      where: { userId: request.userId, state: { in: ["DELETION_REQUESTED", "GRACE_PERIOD", "DELETION_PROCESSING"] } },
+      select: { id: true }
     });
-    await db.user.update({ where: { id: request.userId }, data: { deletionRequestedAt: new Date(), deletionState: "GRACE_PERIOD" } });
+    if (existing) throw new HttpError(409, "An account deletion request is already active.");
+    const graceEndsAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const requestRecord = await db.$transaction(async (transaction) => {
+      const updated = await transaction.user.updateMany({
+        where: { id: request.userId, deletionState: "ACTIVE", deletedAt: null },
+        data: { deletionRequestedAt: new Date(), deletionState: "GRACE_PERIOD" }
+      });
+      if (updated.count !== 1) throw new HttpError(409, "An account deletion request is already active.");
+      return transaction.accountDeletionRequest.create({
+        data: { userId: request.userId!, state: "GRACE_PERIOD", reason: input.reason, graceEndsAt }
+      });
+    });
+    try {
+      await getAccountLifecycleQueue().add("delete-account", {
+        userId: request.userId,
+        deletionRequestId: requestRecord.id
+      }, {
+        jobId: requestRecord.id,
+        delay: Math.max(0, graceEndsAt.getTime() - Date.now())
+      });
+    } catch (error) {
+      request.log.error({ error, deletionRequestId: requestRecord.id }, "Failed to schedule account deletion");
+      await db.$transaction([
+        db.accountDeletionRequest.delete({ where: { id: requestRecord.id } }),
+        db.user.update({ where: { id: request.userId }, data: { deletionRequestedAt: null, deletionState: "ACTIVE" } })
+      ]);
+      throw new HttpError(503, "Account deletion could not be scheduled. Your account remains active.");
+    }
     response.status(202).json({ request: requestRecord });
   }));
 
@@ -699,27 +893,108 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
   }));
 
   routes.post("/account/deletion-request/cancel", authenticateMiddleware, asyncHandler(async (request, response) => {
-    const active = await db.accountDeletionRequest.findFirst({ where: { userId: request.userId, state: "GRACE_PERIOD", cancelledAt: null, graceEndsAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
+    const active = await db.accountDeletionRequest.findFirst({ where: { userId: request.userId, state: "GRACE_PERIOD", cancelledAt: null }, orderBy: { createdAt: "desc" } });
     if (!active) throw new HttpError(404, "No cancellable deletion request was found");
-    await db.$transaction([
-      db.accountDeletionRequest.update({ where: { id: active.id }, data: { state: "ACTIVE", cancelledAt: new Date() } }),
-      db.user.update({ where: { id: request.userId }, data: { deletionRequestedAt: null, deletionState: "ACTIVE" } })
-    ]);
+    await db.$transaction(async (transaction) => {
+      const cancelled = await transaction.accountDeletionRequest.updateMany({
+        where: { id: active.id, userId: request.userId, state: "GRACE_PERIOD", cancelledAt: null },
+        data: { state: "ACTIVE", cancelledAt: new Date() }
+      });
+      if (cancelled.count !== 1) throw new HttpError(409, "Account deletion has already started.");
+      await transaction.user.update({
+        where: { id: request.userId },
+        data: { deletionRequestedAt: null, deletionState: "ACTIVE" }
+      });
+    });
     response.json({ cancelled: true });
   }));
 
   routes.delete(
     "/account",
     rateLimit("account-delete", 3, 60 * 60, ["ip"]),
-    authenticateMiddleware,
+    authenticateAccountDeletion,
     asyncHandler(async (request, response) => {
       const userId = request.userId!;
+      const isInternalJob = request.get("x-thanatos-job-secret") === env.JWT_SECRET;
+      const deletionRequestId = isInternalJob ? z.string().uuid().parse(request.body?.deletionRequestId) : null;
+      if (deletionRequestId) {
+        const deletionRequest = await db.accountDeletionRequest.findFirst({
+          where: {
+            id: deletionRequestId,
+            userId,
+            state: { in: ["GRACE_PERIOD", "DELETION_PROCESSING"] },
+            cancelledAt: null
+          }
+        });
+        if (!deletionRequest) {
+          response.status(200).json({ skipped: true });
+          return;
+        }
+        if (deletionRequest.graceEndsAt.getTime() > Date.now()) {
+          throw new HttpError(409, "The account deletion grace period has not ended.");
+        }
+      }
       const ownedPublications = await db.publication.findMany({
         where: { createdById: userId },
         select: { name: true }
       });
       if (ownedPublications.length) {
+        if (deletionRequestId) {
+          const blocked = await db.$transaction(async (transaction) => {
+            const failed = await transaction.accountDeletionRequest.updateMany({
+              where: {
+                id: deletionRequestId,
+                userId,
+                state: { in: ["GRACE_PERIOD", "DELETION_PROCESSING"] },
+                cancelledAt: null,
+                graceEndsAt: { lte: new Date() }
+              },
+              data: {
+                state: "FAILED",
+                errorCode: "PUBLICATION_TRANSFER_REQUIRED",
+                errorDetail: "Transfer ownership of your publications before deleting your account."
+              }
+            });
+            if (failed.count !== 1) return false;
+            await transaction.user.update({
+              where: { id: userId },
+              data: { deletionRequestedAt: null, deletionState: "ACTIVE" }
+            });
+            await transaction.notification.create({
+              data: {
+                userId,
+                type: "ACCOUNT_DELETION_BLOCKED",
+                title: "Account deletion was not completed",
+                body: "Transfer ownership of your publications, then request deletion again.",
+                href: "/settings"
+              }
+            });
+            return true;
+          });
+          if (!blocked) {
+            response.status(200).json({ skipped: true });
+            return;
+          }
+          response.status(200).json({ skipped: true, reason: "PUBLICATION_TRANSFER_REQUIRED" });
+          return;
+        }
         throw new HttpError(409, "Transfer ownership of your publications before deleting your account.");
+      }
+      if (deletionRequestId) {
+        const claimed = await db.accountDeletionRequest.updateMany({
+          where: {
+            id: deletionRequestId,
+            userId,
+            state: { in: ["GRACE_PERIOD", "DELETION_PROCESSING"] },
+            cancelledAt: null,
+            graceEndsAt: { lte: new Date() }
+          },
+          data: { state: "DELETION_PROCESSING" }
+        });
+        if (claimed.count !== 1) {
+          response.status(200).json({ skipped: true });
+          return;
+        }
       }
 
       const investigationIds = await db.investigation.findMany({
@@ -750,6 +1025,10 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
         select: { storageKey: true }
       });
       for (const file of files) await deletePrivateFile(file.storageKey);
+      const exports = await db.dataExport.findMany({ where: { userId }, select: { storageKey: true } });
+      for (const item of exports) {
+        if (item.storageKey && /^[0-9a-f-]{36}$/i.test(item.storageKey)) await deletePrivateFile(item.storageKey);
+      }
       const mediaAssets = await db.mediaAsset.findMany({
         where: {
           ownerId: userId,
@@ -836,6 +1115,12 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
             sessionVersion: { increment: 1 }
           }
         });
+        if (deletionRequestId) {
+          await transaction.accountDeletionRequest.update({
+            where: { id: deletionRequestId },
+            data: { state: "COMPLETED", completedAt: new Date(), progress: 100 }
+          });
+        }
       });
       clearSession(response);
       clearOAuthState(response);
@@ -918,70 +1203,89 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
   });
 
   routes.get("/github/callback", authenticateOAuthLink("github"), asyncHandler(async (request, response) => {
-    const { linking: isLinking } = verifyOAuthState(request.query.state, "github");
-    if (typeof request.query.code !== "string") throw new HttpError(400, "GitHub did not return an authorization code");
-    const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
-      method: "POST",
-      headers: { accept: "application/json", "content-type": "application/json" },
-      body: JSON.stringify({
-        client_id: env.GITHUB_CLIENT_ID,
-        client_secret: env.GITHUB_CLIENT_SECRET,
-        code: request.query.code,
-        redirect_uri: env.GITHUB_REDIRECT_URI
-      })
-    });
-    if (!tokenResponse.ok) throw new HttpError(401, "GitHub sign-in could not be completed");
-    const tokenBody = await tokenResponse.json() as { access_token?: string };
-    if (!tokenBody.access_token) throw new HttpError(401, "GitHub did not issue an access token");
-    const headers = { authorization: `Bearer ${tokenBody.access_token}`, accept: "application/vnd.github+json", "user-agent": "THANATOS" };
-    const profileResponse = await fetch("https://api.github.com/user", { headers });
-    if (!profileResponse.ok) throw new HttpError(401, "GitHub profile could not be retrieved");
-    const profile = await profileResponse.json() as { id?: number; name?: string; login?: string; avatar_url?: string; email?: string };
-    if (!profile.id) throw new HttpError(401, "GitHub profile did not include an identity");
-    let email = profile.email;
-    if (!email) {
+    let isLinking = false;
+    try {
+      isLinking = verifyOAuthState(request.query.state, "github").linking;
+      if (request.query.error === "access_denied") {
+        throw new HttpError(401, "GitHub authorization was cancelled");
+      }
+      if (typeof request.query.code !== "string") throw new HttpError(400, "GitHub did not return an authorization code");
+      const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
+        method: "POST",
+        headers: { accept: "application/json", "content-type": "application/json" },
+        body: JSON.stringify({
+          client_id: env.GITHUB_CLIENT_ID,
+          client_secret: env.GITHUB_CLIENT_SECRET,
+          code: request.query.code,
+          redirect_uri: env.GITHUB_REDIRECT_URI
+        })
+      });
+      if (!tokenResponse.ok) throw new HttpError(401, "GitHub sign-in could not be completed");
+      const tokenBody = await tokenResponse.json() as { access_token?: string };
+      if (!tokenBody.access_token) throw new HttpError(401, "GitHub did not issue an access token");
+      const headers = { authorization: `Bearer ${tokenBody.access_token}`, accept: "application/vnd.github+json", "user-agent": "THANATOS" };
+      const profileResponse = await fetch("https://api.github.com/user", { headers });
+      if (!profileResponse.ok) throw new HttpError(401, "GitHub profile could not be retrieved");
+      const profile = await profileResponse.json() as { id?: number; name?: string; login?: string; avatar_url?: string };
+      if (!profile.id) throw new HttpError(401, "GitHub profile did not include an identity");
       const emailResponse = await fetch("https://api.github.com/user/emails", { headers });
-      if (emailResponse.ok) {
-        const emails = await emailResponse.json() as { email: string; verified: boolean; primary: boolean }[];
-        email = emails.find((item) => item.verified && item.primary)?.email || emails.find((item) => item.verified)?.email;
+      if (!emailResponse.ok) throw new HttpError(401, "GitHub did not authorize access to your email addresses");
+      const emails = await emailResponse.json() as GitHubEmail[];
+      const email = verifiedPrimaryGitHubEmail(emails);
+      if (!email) throw new HttpError(401, "A verified primary GitHub email is required");
+      const subject = String(profile.id);
+      if (isLinking) {
+        if (!request.userId) throw new HttpError(401, "Authentication required");
+        const inUse = await db.user.findFirst({ where: { githubSubject: subject, id: { not: request.userId } }, select: { id: true } });
+        if (inUse) throw new HttpError(409, "This GitHub account is already linked to another THANATOS account");
+        await db.user.update({ where: { id: request.userId }, data: { githubSubject: subject } });
+        response.redirect(new URL("/settings", env.WEB_ORIGIN).toString());
+        return;
       }
-    }
-    if (!email) throw new HttpError(401, "A verified GitHub email is required");
-    const subject = String(profile.id);
-    if (isLinking) {
-      if (!request.userId) throw new HttpError(401, "Authentication required");
-      const inUse = await db.user.findFirst({ where: { githubSubject: subject, id: { not: request.userId } }, select: { id: true } });
-      if (inUse) throw new HttpError(409, "This GitHub account is already linked to another THANATOS account");
-      await db.user.update({ where: { id: request.userId }, data: { githubSubject: subject } });
-      response.redirect(new URL("/settings", env.WEB_ORIGIN).toString());
-      return;
-    }
-    let user = await db.user.findUnique({ where: { githubSubject: subject } });
-    if (!user) {
-      const accountByEmail = await db.user.findUnique({ where: { email: email.toLowerCase() } });
-      if (accountByEmail) {
-        throw new HttpError(409, "An account already uses this email. Sign in and link GitHub from account settings.");
-      } else {
-        if (!isPublicSignupAllowed(env.NODE_ENV, env.ALLOW_PUBLIC_SIGNUP)) throw new HttpError(403, "New account registration is disabled");
-        const base = slugify(profile.login || email.split("@")[0]).replace(/-/g, "_").slice(0, 25) || "journalist";
-        let username = base;
-        for (let suffix = 1; await db.user.findUnique({ where: { username }, select: { id: true } }); suffix += 1) {
-          username = `${base.slice(0, 25 - String(suffix).length)}${suffix}`;
-        }
-        user = await db.user.create({
-          data: {
-            email: email.toLowerCase(),
-            name: profile.name || profile.login || email.split("@")[0],
-            username,
-            githubSubject: subject,
-            avatarUrl: profile.avatar_url,
-            emailVerified: true
+      let user = await db.user.findUnique({ where: { githubSubject: subject } });
+      if (!user) {
+        const accountByEmail = await db.user.findUnique({ where: { email } });
+        if (accountByEmail) {
+          throw new HttpError(409, "An account already uses this email. Sign in and link GitHub from account settings.");
+        } else {
+          if (!isPublicSignupAllowed(env.NODE_ENV, env.ALLOW_PUBLIC_SIGNUP)) throw new HttpError(403, "New account registration is disabled");
+          const base = slugify(profile.login || email.split("@")[0]).replace(/-/g, "_").slice(0, 25) || "journalist";
+          let username = base;
+          for (let suffix = 1; await db.user.findUnique({ where: { username }, select: { id: true } }); suffix += 1) {
+            username = `${base.slice(0, 25 - String(suffix).length)}${suffix}`;
           }
-        });
+          user = await db.user.create({
+            data: {
+              email,
+              name: profile.name || profile.login || email.split("@")[0],
+              username,
+              githubSubject: subject,
+              avatarUrl: profile.avatar_url,
+              emailVerified: true
+            }
+          });
+        }
       }
+      await issueSession(user.id, response);
+      response.redirect(new URL("/studio", env.WEB_ORIGIN).toString());
+    } catch (error) {
+      if (error instanceof HttpError && error.status >= 400 && error.status < 500) {
+        const errorCode = error.message.includes("primary GitHub email") || error.message.includes("authorize access")
+          ? "github_email"
+          : error.status === 409
+            ? "github_conflict"
+            : error.status === 403
+              ? "github_signup_disabled"
+              : error.message.includes("cancelled")
+                ? "github_cancelled"
+                : "github_failed";
+        const destination = new URL(isLinking ? "/settings" : "/signin", env.WEB_ORIGIN);
+        destination.searchParams.set("oauthError", errorCode);
+        response.redirect(destination.toString());
+        return;
+      }
+      throw error;
     }
-    await issueSession(user.id, response);
-    response.redirect(new URL("/studio", env.WEB_ORIGIN).toString());
   }));
 
   routes.get("/ieee", rateLimit("oauth-login", 20, 15 * 60), (_request, response) => {

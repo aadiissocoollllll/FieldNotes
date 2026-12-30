@@ -16,6 +16,8 @@ type DocumentFile = {
   sizeBytes: number;
   createdAt: string;
   scanState?: string;
+  extractionStatus: string;
+  extractionError: string;
   investigation: { id: string; title: string } | null;
 };
 
@@ -35,6 +37,10 @@ export default function DocumentsPage() {
   const [selectedSource, setSelectedSource] = useState("");
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [previewId, setPreviewId] = useState("");
+  const [previewText, setPreviewText] = useState("");
+  const [previewError, setPreviewError] = useState("");
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -74,7 +80,7 @@ export default function DocumentsPage() {
       await api(`/files/${selectedSource}`, { method: "POST", body: form });
       await loadDocuments();
       formElement.reset();
-      setNotice("Evidence uploaded. It will be downloadable after its security scan clears.");
+      setNotice("Evidence uploaded. Text extraction starts after the security scan clears.");
     } catch (problem) {
       setError(problem instanceof ApiError ? problem.message : "The evidence file could not be uploaded.");
     } finally {
@@ -95,6 +101,26 @@ export default function DocumentsPage() {
     }
   }
 
+  async function previewDocument(document: DocumentFile) {
+    if (previewId === document.id) {
+      setPreviewId("");
+      return;
+    }
+    setPreviewId(document.id);
+    setPreviewText("");
+    setPreviewError("");
+    setPreviewLoading(true);
+    try {
+      const result = await api<{ status: string; text: string; error: string }>(`/files/${document.id}/extracted-text`);
+      setPreviewText(result.text);
+      setPreviewError(result.error);
+    } catch (problem) {
+      setPreviewError(problem instanceof ApiError ? problem.message : "Extracted text could not be loaded.");
+    } finally {
+      setPreviewLoading(false);
+    }
+  }
+
   const visible = documents.filter((document) =>
     `${document.originalName} ${document.mimeType} ${document.sourceTitle} ${document.investigation?.title || ""}`.toLowerCase().includes(query.trim().toLowerCase())
   );
@@ -111,15 +137,16 @@ export default function DocumentsPage() {
           <label>Attach evidence to<select value={selectedSource} onChange={(event) => setSelectedSource(event.target.value)} required>
             {sources.map((source) => <option key={source.id} value={source.id}>{source.title}</option>)}
           </select></label>
-          <label>Choose a private file<input name="file" type="file" accept=".pdf,.docx,.txt,.csv,.jpg,.jpeg,.png,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,image/jpeg,image/png,image/webp" required /></label>
+          <label>Choose a private file<input name="file" type="file" accept=".pdf,.docx,.pptx,.xlsx,.odt,.odp,.ods,.rtf,.csv,.md,.html,.epub,.txt,.jpg,.jpeg,.png,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,application/vnd.oasis.opendocument.presentation,application/vnd.oasis.opendocument.spreadsheet,application/rtf,application/epub+zip,text/plain,text/csv,text/markdown,text/html,image/jpeg,image/png,image/webp" required /></label>
           <button className="button button-dark button-small" disabled={uploading || loading}>{uploading ? "Uploading…" : "Upload private evidence"} <span>↗</span></button>
-          <p>Files stay private to people authorized for the source and are unavailable until security scanning clears them.</p>
+          <p>PDF, Word, PowerPoint, Excel, OpenDocument, RTF, CSV, Markdown, HTML and EPUB text is indexed privately after security scanning. Images remain downloadable but are not OCR-indexed.</p>
         </form>}
         {!loading && sources.length === 0 && <div className="workspace-empty"><span>＋</span><div><b>Create or join an investigation first.</b><p>Evidence is attached to a source so its access rules stay clear.</p><Link href="/studio/investigations">Open investigations ↗</Link></div></div>}
-        <div className="workspace-filter-bar"><label>Search documents<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filename, type, investigation" /></label></div>
+        <div className="workspace-filter-bar"><label>Search documents<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filename, type, investigation" /></label><button className="button button-outline button-small" type="button" onClick={() => void loadDocuments()}>Refresh status</button></div>
         {loading ? <div className="page-loading">Loading documents…</div> : sources.length === 0 ? null : visible.length === 0 ? <div className="workspace-empty"><span>▤</span><div><b>No private documents match.</b><p>Upload evidence to a source above or change your search.</p></div></div> : <div className="document-list">{visible.map((document) => <article className="document-row" key={document.id}>
-          <span className="document-icon">↳</span><div><h3>{document.originalName}</h3><small>{document.mimeType} · {(document.sizeBytes / 1024).toFixed(0)} KB · {new Date(document.createdAt).toLocaleDateString()}</small><span>{document.sourceTitle}{document.investigation ? ` · ${document.investigation.title}` : ""}</span>{document.investigation && <Link href={`/studio/investigations/${document.investigation.id}`}>{document.investigation.title} ↗</Link>}</div>
+          <span className="document-icon">↳</span><div><h3>{document.originalName}</h3><small>{document.mimeType} · {(document.sizeBytes / 1024).toFixed(0)} KB · {new Date(document.createdAt).toLocaleDateString()}</small><span>{document.sourceTitle}{document.investigation ? ` · ${document.investigation.title}` : ""}</span>{document.investigation && <Link href={`/studio/investigations/${document.investigation.id}`}>{document.investigation.title} ↗</Link>}<small>Text extraction: {document.extractionStatus.replaceAll("_", " ").toLowerCase()}{document.extractionError ? ` — ${document.extractionError}` : ""}</small>{previewId === document.id && <div className="document-preview">{previewLoading ? <p>Loading extracted text…</p> : previewError ? <p role="alert">{previewError}</p> : <pre>{previewText || "No text was extracted."}</pre>}</div>}</div>
           {document.scanState === "CLEARED" ? <a className="button button-outline button-small" href={apiUrl(`/files/${document.id}/content`)} target="_blank" rel="noreferrer">Download</a> : <span className="status-pill">{document.scanState === "UNAVAILABLE" ? "Scanning unavailable" : document.scanState === "REJECTED" ? "Rejected" : document.scanState === "FAILED" ? "Scan failed" : "Scan pending"}</span>}
+          {["READY", "PARTIAL"].includes(document.extractionStatus) && <button className="button button-outline button-small" type="button" onClick={() => void previewDocument(document)}>{previewId === document.id ? "Hide text" : "View text"}</button>}
           <button className="text-button" type="button" onClick={() => void deleteDocument(document)}>Delete</button>
         </article>)}</div>}
       </main>

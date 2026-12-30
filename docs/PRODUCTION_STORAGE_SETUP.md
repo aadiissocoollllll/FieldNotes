@@ -2,7 +2,7 @@
 
 ## Current behavior
 
-Investigation attachments are stored under random UUID keys and served only through authenticated API routes that re-check source ownership/investigation membership. The API encrypts file bytes and original names with AES-256-GCM using `ENCRYPTION_KEY`, then stores encrypted bytes as opaque objects. Uploads are buffered in process memory (one file, 20 MB maximum), checked against a supported MIME set and basic signatures, and downloaded with `Cache-Control: private, no-store` and `nosniff`.
+Investigation attachments are stored under random UUID keys and served only through authenticated API routes that re-check source ownership/investigation membership. The API encrypts file bytes and original names with AES-256-GCM using `ENCRYPTION_KEY`, then stores encrypted bytes as opaque objects. Uploads are buffered in process memory (one file, 20 MB maximum), checked against a supported MIME set and basic signatures, and downloaded with `Cache-Control: private, no-store` and `nosniff`. After malware scanning clears a document, the BullMQ worker extracts up to 100,000 characters of text from PDF, DOCX/PPTX/XLSX, ODT/ODP/ODS, RTF, CSV, Markdown, HTML, and EPUB. Extracted text is encrypted before persistence; private search uses a keyed token index and enforces investigation membership. Image OCR and legacy `.doc`/`.xls`/`.ppt` formats are not supported.
 
 Storage backends currently supported:
 
@@ -10,7 +10,7 @@ Storage backends currently supported:
 2. Azure Blob Storage when `STORAGE_CONNECTION_STRING` is configured.
 3. Local filesystem (`UPLOAD_DIR`) as a development fallback.
 
-The S3 adapter has not been tested against a live R2 or OCI account in this workspace. A real private-bucket upload/read/delete test is a deployment gate. No backend issues signed/public download URLs. No antivirus scan, document-content parsing, object lifecycle/deletion workflow, or per-user upload quota is implemented.
+The S3 adapter has not been tested against a live R2 or OCI account in this workspace. A real private-bucket upload/read/delete test is a deployment gate. No backend issues signed/public download URLs. Malware scanning requires a configured provider, and object lifecycle/deletion policies and per-user upload quotas still need deployment-level design.
 
 ## Recommended: private Cloudflare R2
 
