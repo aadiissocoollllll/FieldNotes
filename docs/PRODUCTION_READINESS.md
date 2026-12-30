@@ -12,3 +12,5 @@ The web and Express API have Vercel production deployments; the API is served th
 6. Complete legal review and supply operator identity/contact details; draft legal copy is not adopted policy.
 7. Confirm production Kafka TLS/SASL, topic permissions, retention, and event-consumer deduplication.
 8. Investigate the four high-severity dependency advisories reported by Vercel installs; they were not remediated in this release.
+9. Make the PostgreSQL SSL mode explicit before the `pg-connection-string` 3 / `pg` 9 upgrade; current runtime warnings show the default alias behavior.
+10. Configure log drains or an equivalent monitoring destination and alerting; none were listed at inspection.
