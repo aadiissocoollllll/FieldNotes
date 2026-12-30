@@ -9,7 +9,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 const publicLinks = [
   { label: "Discover", href: "/discover", menu: [{ label: "All work", href: "/discover" }, { label: "Editorial", href: "/stories" }, { label: "Research", href: "/research" }, { label: "Topics", href: "/topics" }, { label: "Authors", href: "/authors" }] },
-  { label: "Platform", href: "/overview", menu: [{ label: "Overview", href: "/overview" }, { label: "Features", href: "/features" }, { label: "Research workspace", href: "/investigations" }, { label: "Editorial studio", href: "/editorial/submissions" }] },
+  { label: "Platform", href: "/overview", menu: [{ label: "Overview", href: "/overview" }, { label: "Features", href: "/features" }, { label: "Research workspace", href: "/research-workspaces" }, { label: "Editorial studio", href: "/editorial-studio" }, { label: "Publishing", href: "/publishing" }] },
   { label: "Publications", href: "/publications", menu: [{ label: "Browse publications", href: "/publications" }, { label: "Explore by topic", href: "/topics" }] },
   { label: "Resources", href: "/documentation", menu: [{ label: "Documentation", href: "/documentation" }, { label: "Getting started", href: "/getting-started" }, { label: "Help centre", href: "/help" }, { label: "API & developers", href: "/developers" }, { label: "Editorial standards", href: "/editorial-standards" }] },
   { label: "About", href: "/about", menu: [{ label: "About THANATOS", href: "/about" }, { label: "Mission", href: "/mission" }, { label: "Approach", href: "/approach" }, { label: "Contact", href: "/contact" }] },
