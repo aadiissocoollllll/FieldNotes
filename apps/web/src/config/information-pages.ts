@@ -205,5 +205,203 @@ export const informationPages: Record<string, InformationPage> = {
   "/legal/accessibility": makePage("LEGAL / DRAFT", "Accessibility statement", "DRAFT FOR ACCESSIBILITY REVIEW — the implementation is working toward WCAG-aligned interaction, but no conformance claim is made.", [
     { title: "Known limitations", body: "Test keyboard navigation, screen-reader behavior, contrast and responsive behavior in every production workflow before adopting a formal conformance statement." },
     { title: "Feedback", body: "Provide a monitored accessibility contact channel before publication." }
-  ], "draft")
+  ], "draft"),
+  "/documentation": makePage("DOCUMENTATION", "THANATOS documentation", "Task-oriented guidance for using the current platform. Descriptions distinguish implemented workflows from planned capabilities.", [
+    { title: "Start here", body: "Accounts and sign-in: /documentation/accounts. Research workspaces: /documentation/workspaces. Drafting: /documentation/documents and /documentation/editor. Publishing: /documentation/publishing." },
+    { title: "Privacy boundaries", body: "Public articles and profiles are intentionally public. Private investigations, notes and source records are only returned to authorized members. Public references must be selected deliberately." },
+    { title: "Troubleshooting", body: "For login, saving, publication or private-access problems, start with /documentation/troubleshooting. It lists observable checks and does not invent support guarantees." }
+  ]),
+  "/documentation/introduction": makePage("DOCUMENTATION", "Introduction", "THANATOS combines private research workflows with public editorial and publication pages.", [
+    { title: "Private work", body: "Investigations contain sources, notes and timeline entries for authorized members. Private research is not automatically included in an article or public workspace." },
+    { title: "Public work", body: "Publications and published articles are returned through public discovery routes. Drafts and submissions are excluded unless a public API intentionally exposes them." },
+    { title: "Current scope", body: "Use this documentation only for workflows implemented in the repository. Features described elsewhere as planned are not documented as available." }
+  ]),
+  "/documentation/accounts": makePage("DOCUMENTATION", "Accounts and sign-in", "Create, verify and recover an account using the current authentication routes.", [
+    { title: "Registration", body: "The sign-up form sends account details to the API. Password registration is disabled by default in production unless ALLOW_PUBLIC_SIGNUP and ALLOW_PASSWORD_SIGNUP are explicitly enabled." },
+    { title: "Email verification", body: "Where email delivery is configured, registration sends a verification link. Verification is required before password sign-in. Links expire and are consumed once." },
+    { title: "Password recovery", body: "The forgot-password flow requests a reset link. Resetting a password changes the account credential and invalidates existing sessions." }
+  ]),
+  "/documentation/workspaces": makePage("DOCUMENTATION", "Research workspaces", "Investigations are private containers for sources, notes and timelines.", [
+    { title: "Create an investigation", body: "Open the research studio and create an investigation with a title and working description." },
+    { title: "Add material", body: "Authorized members can add source records, private notes and dated timeline events. Source files use access-checked storage." },
+    { title: "Keep it private", body: "Investigation membership controls private reads and edits. Publication membership is separate and does not grant research access." }
+  ]),
+  "/documentation/documents": makePage("DOCUMENTATION", "Documents and drafts", "Articles and documents use the studio, with server-side status and permission checks.", [
+    { title: "Create", body: "Create an article or document from the relevant studio route. Required fields are validated by the API." },
+    { title: "Save and recover", body: "Saving persists article fields and content. A successful save state is shown only after the API confirms the update." },
+    { title: "Visibility", body: "Drafts, submissions and private documents are not public. Published routes require the article to be PUBLISHED and public visibility rules to pass." }
+  ]),
+  "/documentation/editor": makePage("DOCUMENTATION", "Writing editor", "The rich-text editor provides formatting actions that persist as structured article content.", [
+    { title: "Text formatting", body: "Available controls include paragraphs and headings, bold, italic, strike, inline code, blockquotes, lists, links and undo/redo." },
+    { title: "Advanced content", body: "The editor package supports image and table extensions where the article UI enables them. Tables, image handling and captions should be verified in the specific workflow before relying on them." },
+    { title: "Saving", body: "The editor sends content through the article update API. Refreshing or navigation should only follow a confirmed save, because unsaved client state is not a recovery guarantee." }
+  ]),
+  "/documentation/publishing": makePage("DOCUMENTATION", "Publishing workflow", "Publication has distinct draft, submission, review and published states.", [
+    { title: "Draft", body: "Authors create and revise a draft that is not publicly discoverable." },
+    { title: "Submission and review", body: "An authorized submission moves the article into the publication review workflow. Editors can request revisions or approve or reject the submission." },
+    { title: "Publish", body: "Only a publication owner or editor can publish an approved article. The public page appears only after the API confirms publication." }
+  ]),
+  "/documentation/privacy": makePage("DOCUMENTATION", "Privacy and permissions", "THANATOS separates public content, private research and account operations.", [
+    { title: "Public content", body: "Publication profiles and PUBLISHED public articles are returned through discovery routes." },
+    { title: "Private content", body: "Private investigations and their sources, notes and timeline records require authorized investigation membership." },
+    { title: "Private data protection", body: "The implementation applies access checks and selected encryption controls. It does not provide end-to-end encryption or guarantee anonymity." }
+  ]),
+  "/documentation/troubleshooting": makePage("DOCUMENTATION", "Troubleshooting", "Use observable checks to isolate account, API, publishing and deployment failures.", [
+    { title: "Page cannot load", body: "Check the web deployment state and browser console. A 404 means the route is not configured; an API failure may mean NEXT_PUBLIC_API_URL or THANATOS_API_INTERNAL_URL is incorrect." },
+    { title: "Sign-in fails", body: "Confirm email verification, account status and OAuth callback configuration. Password sign-up and OAuth availability depend on server environment settings." },
+    { title: "Publication is missing", body: "Confirm the article status is PUBLISHED and public visibility rules pass. A draft or submitted article is not expected in public discovery." }
+  ]),
+  "/developers/quickstart": makePage("DEVELOPER RESOURCES", "Local quick start", "Start the repository from the root workspace after installing dependencies and configuring environment variables.", [
+    { title: "Install and run", body: "Run npm install at the repository root, copy and adapt .env.example values, and use npm run dev for the web, API and worker when local infrastructure is available." },
+    { title: "Verify", body: "Check /live for process liveness and /ready for database and Redis readiness on the API origin." }
+  ]),
+  "/developers/api/errors": makePage("DEVELOPER RESOURCES", "API errors", "The API returns JSON error objects and HTTP status codes.", [
+    { title: "Common status codes", body: "401 means no valid session; 403 means the request is authenticated but not authorized; 404 means the resource or route is unavailable; 422 or 400 means validation failed; 429 means rate limits were reached." },
+    { title: "Identifiers", body: "Responses may include an x-request-id header. Include that identifier in an operator report, without copying secrets or private request bodies." }
+  ]),
+  "/developers/api/pagination": makePage("DEVELOPER RESOURCES", "Pagination", "Some discovery endpoints use fixed result caps rather than cursor pagination.", [
+    { title: "Current behavior", body: "Public article and publication listing routes document fixed limits. The global platform currently does not publish a cursor contract." },
+    { title: "Do not assume", body: "Clients must not assume next-page links or cursor tokens. Those capabilities are planned unless a route explicitly returns them." }
+  ]),
+  "/developers/rate-limits": makePage("DEVELOPER RESOURCES", "Rate limits", "Sensitive authentication operations use Redis-backed limits when Redis is configured.", [
+    { title: "Scope", body: "Limits may apply by IP, email or account operation. Registration, verification, password reset and login flows have separate controls." },
+    { title: "Failure behavior", body: "A limited request may return HTTP 429. Applications should provide a retry path without exposing verification or account state." }
+  ]),
+  "/developers/security": makePage("DEVELOPER RESOURCES", "API security", "Integrations must protect cookies, credentials and private responses.", [
+    { title: "Session handling", body: "Browser requests should use the configured HttpOnly cookie and credentials behavior. Do not place session tokens in local storage or frontend environment variables." },
+    { title: "Input and output", body: "Validate inputs, avoid logging private bodies, and enforce origin, CORS and authorization behavior on the API." }
+  ]),
+  "/legal": makePage("LEGAL CENTRE", "Draft policies and public terms", "These documents are implementation drafts. They are not effective legal notices until the operator completes factual review and formal adoption.", [
+    { title: "Read the scope", body: "Terms: /legal/terms. Privacy: /legal/privacy. Cookies: /legal/cookies. Content: /legal/content-policy. Copyright: /legal/copyright." },
+    { title: "Operations", body: "Data retention: /legal/data-retention. Security: /legal/security. Accessibility: /legal/accessibility. Community: /legal/community-guidelines. AI: /legal/ai-policy." },
+    { title: "Unresolved facts", body: "See docs/LEGAL_FACTS_REQUIRED.md in the repository. Do not infer legal entity, jurisdiction, provider or retention information from a page." }
+  ], "draft"),
+  "/legal/community-guidelines": makePage("LEGAL / DRAFT", "Community guidelines", "DRAFT FOR EDITORIAL AND LEGAL REVIEW.", [
+    { title: "Respect and good faith", body: "Use criticism to address arguments and evidence, not to harass or impersonate people. Preserve context and attribution." },
+    { title: "Reporting and appeals", body: "A final published procedure must identify a monitored reporting channel and explain the available review or appeal process." }
+  ], "draft"),
+  "/legal/ai-policy": makePage("LEGAL / DRAFT", "AI policy", "DRAFT FOR EDITORIAL AND LEGAL REVIEW.", [
+    { title: "Human responsibility", body: "AI-assisted output remains the responsibility of the person using it. Authors must verify facts, sources and quotations and disclose AI use where required by the relevant publication." },
+    { title: "No detection claim", body: "THANATOS does not claim to reliably detect AI-generated content. Automated recommendations or moderation, if enabled, must remain transparent and subject to review." }
+  ], "draft"),
+  "/legal/third-party-services": makePage("LEGAL / DRAFT", "Third-party services", "DRAFT FOR PRIVACY AND LEGAL REVIEW.", [
+    { title: "Provider disclosure", body: "The final policy must identify the hosting, database, storage, email, authentication and analytics providers actually used by the production deployment." },
+    { title: "Changes", body: "Provider or transfer changes must update this policy and the privacy data map." }
+  ], "draft"),
+  "/legal/disputes": makePage("LEGAL / DRAFT", "Disputes", "DRAFT FOR OPERATOR AND LEGAL REVIEW.", [
+    { title: "Jurisdiction", body: "Governing law, venue and any required dispute process cannot be stated until the operator's jurisdiction is confirmed." },
+    { title: "Good-faith resolution", body: "A final notice should give users a path to raise account, privacy, copyright or publication concerns before external dispute procedures." }
+  ], "draft"),
+  "/legal/author-terms": makePage("LEGAL / DRAFT", "Author terms", "DRAFT FOR LEGAL AND EDITORIAL REVIEW.", [
+    { title: "Rights and responsibilities", body: "Final terms must confirm authors retain their intellectual-property rights and grant only the hosting, display and operation permissions needed to provide the service." },
+    { title: "Publishing responsibility", body: "Authors remain responsible for accuracy, permissions, citations and disclosure obligations specific to their work." }
+  ], "draft"),
+  "/legal/publication-terms": makePage("LEGAL / DRAFT", "Publication terms", "DRAFT FOR LEGAL AND EDITORIAL REVIEW.", [
+    { title: "Publication operator", body: "A publication has responsibilities for its editorial process, member actions and independently adopted standards." },
+    { title: "Platform separation", body: "A publication's policies do not change platform terms or public/private access rules. Platform rules and publication rules should be cross-referenced clearly." }
+  ], "draft"),
+  "/editorial-standards": makePage("EDITORIAL STANDARDS", "Platform context and publication responsibility", "THANATOS provides editorial workflow tools. It does not set or guarantee every publication's verification practices.", [
+    { title: "Accuracy and verification", body: "Claims should be checked against reliable sources. Uncertainty and limitations should not be hidden or presented as settled facts." },
+    { title: "Attribution", body: "Give credit for evidence and distinguish reporting, opinion and published analysis. Do not present copied or generated material as original without disclosure and permission." },
+    { title: "Corrections", body: "Publications should explain material corrections and retractions clearly. The product can preserve versions and attach dated corrections." },
+    { title: "Independent standards", body: "A hosted publication may adopt its own policy. Platform rules apply separately and do not represent a publication's editorial judgment as peer review." }
+  ]),
+  "/research-integrity": makePage("RESEARCH INTEGRITY", "Principles for responsible research publication", "These principles apply to authors and publications using THANATOS. They do not replace institutional ethics review or documented peer review.", [
+    { title: "Originality and attribution", body: "Identify original work, cite sources and distinguish reused or derived material. Do not fabricate data, quotations or references." },
+    { title: "Methods and limitations", body: "Describe material methods and limitations where relevant. Reproducible work should identify the information readers need to assess or reproduce it." },
+    { title: "Ethics and conflicts", body: "Authors should disclose conflicts and follow applicable ethical requirements. Human-subject or sensitive-data obligations remain the author's and publication's responsibility." }
+  ]),
+  "/author-guidelines": makePage("EDITORIAL GOVERNANCE", "Author guidelines", "Authors are responsible for the claims, sources and permissions associated with their work.", [
+    { title: "Prepare", body: "Identify document type, title, summary, authors, sources and applicable limitations before submission." },
+    { title: "Submit", body: "Submitting does not guarantee approval or publication. The publication's editors may request revision or reject the submission." },
+    { title: "Revise", body: "Preserve reader trust by documenting material changes and corrections." }
+  ]),
+  "/submission-guidelines": makePage("EDITORIAL GOVERNANCE", "Submission guidelines", "Submission requirements vary by publication. The platform does not impose peer review automatically.", [
+    { title: "Choose a publication", body: "Confirm that the publication accepts the document type and review process applicable to your work." },
+    { title: "Submit a complete draft", body: "Use the article editor and include relevant citations and public references. Private notes and sources should not be exposed in place of a reader-visible reference." },
+    { title: "Status", body: "A submitted article remains in review until an authorized editor requests revisions, approves or rejects it." }
+  ]),
+  "/corrections-policy": makePage("EDITORIAL GOVERNANCE", "Corrections policy", "Publications should maintain a visible, specific record of material changes.", [
+    { title: "Correction requests", body: "Readers and contributors should provide the affected passage, evidence and requested correction." },
+    { title: "Correction entries", body: "Document the category, description and date. Preserve prior versions where revision text changes a published record." },
+    { title: "Retraction", body: "Use a retraction notice when the underlying publication can no longer be relied upon. A label should remain visible rather than silently disappearing." }
+  ]),
+  "/retractions-policy": makePage("EDITORIAL GOVERNANCE", "Retractions policy", "Retraction decisions should be clear, attributable and retained in the public record.", [
+    { title: "Authority", body: "The responsible publication should set who can approve a retraction and document the reason." },
+    { title: "Notice", body: "A retraction notice should identify the affected work, explain the basis and clarify whether any retained text remains available for legitimate historical or research purposes." }
+  ]),
+  "/conflicts-of-interest": makePage("EDITORIAL GOVERNANCE", "Conflicts of interest", "Authors and editors should disclose interests that could reasonably affect interpretation or publication decisions.", [
+    { title: "Financial and professional ties", body: "Disclose relevant funding, employment, ownership or advisory relationships under the publication's policy." },
+    { title: "Editorial independence", body: "The responsible publication should explain how conflicts are reviewed and whether independent review or recusal is used." }
+  ]),
+  "/source-and-citation-guidelines": makePage("EDITORIAL GOVERNANCE", "Source and citation guidelines", "Public references should be sufficient for readers to locate or evaluate the source when feasible.", [
+    { title: "Attribution", body: "Identify the source, author or publisher and describe its relevance without revealing private working details." },
+    { title: "Private records", body: "Confidential source identities and notes should remain in the investigation unless the author has a lawful and editorially appropriate reason to publish them." }
+  ]),
+  "/ai-editorial-policy": makePage("EDITORIAL GOVERNANCE", "AI-assisted editorial policy", "AI tools may assist drafting or analysis, but responsible publications require human accountability.", [
+    { title: "Disclosure", body: "Follow the publication's disclosure policy. The platform does not guarantee that its own software can detect AI-generated text." },
+    { title: "Verification", body: "Human authors and editors must verify AI-assisted output, citations and quotations. AI-generated fabricated sources must not be presented as real." }
+  ]),
+  "/overview": makePage("PLATFORM", "A connected environment for research and publication", "THANATOS connects a private research studio to public publications and article pages while keeping the two boundaries explicit.", [
+    { title: "Private research", body: "Investigations organize sources, notes and timeline events for authorized members." },
+    { title: "Writing and review", body: "Articles use the studio and publication review workflow. Draft and submitted states are not public." },
+    { title: "Public discovery", body: "Published public articles and publications use public discovery routes." }
+  ]),
+  "/mission": makePage("MISSION", "Make knowledge easier to develop, examine and share", "THANATOS is intended to support careful research and transparent publication.", [
+    { title: "Better context", body: "Private work should remain connected to the public record without becoming public accidentally." },
+    { title: "Responsible publication", body: "Corrections, references and revision status should be clear to readers." }
+  ]),
+  "/approach": makePage("APPROACH", "Useful tools with clear boundaries", "The platform separates private evidence work, editorial review and public publication.", [
+    { title: "Evidence before assertion", body: "Public claims should be supported and attributable." },
+    { title: "Human accountability", body: "The operator, author and publication remain responsible for content and decisions." }
+  ]),
+  "/documentation/identity": makePage("DOCUMENTATION", "Identity and profiles", "Public profiles and account identity use profile settings and public author routes.", [
+    { title: "Profile fields", body: "The settings page exposes editable name, bio, location, website and selected profile media fields." },
+    { title: "Privacy", body: "Profile and contact visibility must be verified against the account privacy settings before public assumptions are made." }
+  ]),
+  "/documentation/formatting": makePage("DOCUMENTATION", "Formatting", "The editor exposes paragraph structure and inline formatting supported by Tiptap.", [
+    { title: "Basic formatting", body: "Paragraphs, headings, bold, italic, strike, inline code, blockquotes and ordered or unordered lists are available in the editor package." },
+    { title: "Links and images", body: "Links and images use configured editor extensions; upload behavior depends on the article workflow and server storage settings." },
+    { title: "Verify advanced nodes", body: "Tables and other advanced nodes exist as dependencies or UI components, but end-to-end browser and rendering coverage must be confirmed before documentation describes every formatting result." }
+  ]),
+  "/documentation/references": makePage("DOCUMENTATION", "References", "The reference library stores bibliographic metadata for the current authenticated user.", [
+    { title: "Create and import", body: "Reference entries and BibTeX import are available in the studio when the API is configured." },
+    { title: "Private versus public", body: "The public article should expose only selected bibliographic fields. Private abstracts and notes must remain out of public article references." }
+  ]),
+  "/documentation/citations": makePage("DOCUMENTATION", "Citations", "Citations connect article bibliography entries to saved reference records.", [
+    { title: "Citation keys", body: "A bibliography entry can include an optional citation key. Public rendering should use a key only if the workflow exposes it." },
+    { title: "Validation", body: "DOI and BibTeX parsing behavior depends on the implemented citation library and server validation." }
+  ]),
+  "/documentation/publications": makePage("DOCUMENTATION", "Publications", "A publication is a public editorial or research identity with its own members and articles.", [
+    { title: "Create", body: "Authorized users can create publication records from the studio." },
+    { title: "Membership", body: "Owner, editor and contributor roles must be enforced by the API. Publication membership is separate from investigation membership." }
+  ]),
+  "/documentation/profiles": makePage("DOCUMENTATION", "Author profiles", "Public profile pages show public author identity and public work only.", [
+    { title: "Find a profile", body: "Use the author route or public author search to locate a profile." },
+    { title: "Privacy", body: "Private account details, draft work and workspace records are not returned as public profile data." }
+  ]),
+  "/documentation/collaboration": makePage("DOCUMENTATION", "Collaboration", "Collaboration is currently limited to implemented publication review and investigation membership.", [
+    { title: "Investigation members", body: "The API checks investigation membership for private source and note operations." },
+    { title: "Publication members", body: "Publication roles govern article review and publication actions." },
+    { title: "Not yet available", body: "There is no complete real-time collaborative editor or public permission matrix in the current release." }
+  ]),
+  "/documentation/messaging": makePage("DOCUMENTATION", "Messaging", "Direct messaging is not implemented in the current application.", [
+    { title: "Do not rely on chat", body: "No complete one-to-one conversation, message-history or unread-count flow should be presented as available." },
+    { title: "Future work", body: "Messaging would require durable database models, authorization, rate limits and attachment controls." }
+  ]),
+  "/documentation/notifications": makePage("DOCUMENTATION", "Notifications", "Notification routes and preferences exist, but delivery should be confirmed before live use.", [
+    { title: "Account controls", body: "Settings include in-app and email notification preferences where the API supports them." },
+    { title: "Delivery", body: "Queue-backed notification delivery requires Redis and worker availability." }
+  ]),
+  "/documentation/exports": makePage("DOCUMENTATION", "Exports", "The platform has data-export models and route code, but browser workflows require verification.", [
+    { title: "Account export", body: "Do not claim delivery or format availability until the export endpoint, worker and download route are tested end-to-end." },
+    { title: "Publication export", body: "No public general-purpose document export should be presented as guaranteed." }
+  ]),
+  "/documentation/account-management": makePage("DOCUMENTATION", "Account management", "Account settings cover profile and notification preferences.", [
+    { title: "Change account details", body: "Use the settings route for supported profile and preference fields." },
+    { title: "Delete account", body: "Account-deletion data and grace behavior exist in the schema. Final deletion and backup behavior require live operator verification." }
+  ]),
+  "/theory": makePage("THEORY", "Forthcoming", "No theory text has been supplied. This route is informational only and does not contain invented intellectual arguments.", [
+    { title: "Publication status", body: "The THANATOS theory document is forthcoming. Do not cite or summarize it until source text is supplied." }
+  ], "coming-soon")
 };

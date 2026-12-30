@@ -23,10 +23,10 @@ export const footerGroups: FooterGroup[] = [
   {
     title: "Resources",
     links: [
-      { label: "Documentation", href: "/developers", availability: "available" },
+      { label: "Documentation", href: "/documentation", availability: "available" },
       { label: "API & developers", href: "/developers/api", availability: "available" },
       { label: "Engineering", href: "/engineering", availability: "available" },
-      { label: "Editorial standards", href: "/journalism/standards", availability: "available" },
+      { label: "Editorial standards", href: "/editorial-standards", availability: "available" },
       { label: "Getting started", href: "/getting-started", availability: "available" }
       ,
       { label: "Help centre", href: "/help", availability: "available" }

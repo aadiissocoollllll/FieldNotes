@@ -1,4 +1,5 @@
 import { canonicalSiteUrl, serverApiBase } from "@/lib/server-config";
+import { informationPages } from "@/config/information-pages";
 
 type SitemapArticle = { slug: string; publishedAt: string | null; publication: { slug: string } | null };
 type SitemapResponse = { articles: SitemapArticle[]; pagination: { total: number } };
@@ -21,6 +22,9 @@ const staticPaths = [
   "/about",
   "/journalism/standards"
 ];
+const publicInformationPaths = Object.entries(informationPages)
+  .filter(([, page]) => !page.status)
+  .map(([path]) => path);
 
 function urlEntry(location: string, lastModified?: string | null): string {
   const lastmod = lastModified ? `<lastmod>${new Date(lastModified).toISOString()}</lastmod>` : "";
@@ -48,7 +52,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pag
     )
   );
   const entries = [
-    ...(pageNumber === 1 ? staticPaths.map((path) => urlEntry(`${canonicalSiteUrl}${path}`)) : []),
+    ...(pageNumber === 1 ? [...new Set([...staticPaths, ...publicInformationPaths])].map((path) => urlEntry(`${canonicalSiteUrl}${path}`)) : []),
     ...pageResults.flatMap(({ articles }) => articles.flatMap((article) =>
       article.publication ? [urlEntry(
         `${canonicalSiteUrl}/article/${encodeURIComponent(article.publication.slug)}/${encodeURIComponent(article.slug)}`,

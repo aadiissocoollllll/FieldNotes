@@ -1,4 +1,5 @@
 import { canonicalSiteUrl, serverApiBase } from "@/lib/server-config";
+import { informationPages } from "@/config/information-pages";
 
 type SitemapResponse = { pagination: { total: number } };
 
