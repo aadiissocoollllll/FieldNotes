@@ -5,13 +5,14 @@ import express from "express";
 import test from "node:test";
 
 const testDatabaseUrl = process.env.AUTH_TEST_DATABASE_URL;
+const testRedisUrl = process.env.AUTH_TEST_REDIS_URL;
 
 test("workspace CRUD, publication ownership transfer, publishing, and public visibility", {
-  skip: !testDatabaseUrl
+  skip: !testDatabaseUrl || !testRedisUrl
 }, async () => {
   process.env.NODE_ENV = "test";
   process.env.DATABASE_URL = testDatabaseUrl!;
-  process.env.REDIS_URL ||= "redis://localhost:6379";
+  process.env.REDIS_URL = testRedisUrl!;
   process.env.GOOGLE_REDIRECT_URI ||= "http://localhost:4000/api/v1/auth/google/callback";
   process.env.SESSION_SECRET ||= "integration-test-session-secret-long-enough";
   process.env.ENCRYPTION_KEY ||= Buffer.alloc(32, 7).toString("base64");
@@ -190,6 +191,25 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     const personalFeed = await request(`/api/v1/public/articles?author=${owner.username}&section=NEWS_REPORTING`, "GET");
     const personalFeedResult = await personalFeed.json() as { articles: { id: string; publication: null }[] };
     assert.ok(personalFeedResult.articles.some((item) => item.id === personalDraft.id && item.publication === null));
+
+    const whitePaperResponse = await request("/api/v1/articles", "POST", {
+      title: "Filtered white paper",
+      contentType: "WHITE_PAPER"
+    }, ownerCookie);
+    const researchPaperResponse = await request("/api/v1/articles", "POST", {
+      title: "Filtered research paper",
+      contentType: "RESEARCH_PAPER"
+    }, ownerCookie);
+    assert.equal(whitePaperResponse.status, 201);
+    assert.equal(researchPaperResponse.status, 201);
+    const { article: whitePaper } = await whitePaperResponse.json() as { article: { id: string } };
+    const { article: researchPaper } = await researchPaperResponse.json() as { article: { id: string } };
+    const whitePapersResponse = await request("/api/v1/articles?contentType=WHITE_PAPER", "GET", undefined, ownerCookie);
+    assert.equal(whitePapersResponse.status, 200);
+    const whitePapers = await whitePapersResponse.json() as { articles: { id: string; contentType: string }[] };
+    assert.ok(whitePapers.articles.some((item) => item.id === whitePaper.id && item.contentType === "WHITE_PAPER"));
+    assert.ok(whitePapers.articles.every((item) => item.id !== researchPaper.id));
+
     assert.equal((await request(`/api/v1/articles/${article.id}/like`, "POST", {}, editorCookie)).status, 201);
     assert.equal((await request(`/api/v1/articles/${article.id}/like`, "POST", {}, editorCookie)).status, 201);
     assert.equal((await database.articleLike.count({ where: { userId: editor.id, articleId: article.id } })), 1);
@@ -200,13 +220,80 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     const reactionState = await reactions.json() as { likedArticleIds: string[]; repostedArticleIds: string[] };
     assert.deepEqual(reactionState.likedArticleIds, [article.id]);
     assert.deepEqual(reactionState.repostedArticleIds, [article.id]);
+    assert.equal((await request(`/api/v1/articles/${article.id}/bookmark`, "POST", {}, editorCookie)).status, 201);
+    assert.equal((await request(`/api/v1/articles/${article.id}/bookmark`, "POST", {}, editorCookie)).status, 201);
+    const savedBookmarks = await request("/api/v1/reader/bookmarks", "GET", undefined, editorCookie);
+    assert.ok((await savedBookmarks.json() as { bookmarks: { id: string }[] }).bookmarks.some(({ id }) => id === article.id));
+    assert.equal(await database.articleBookmark.count({ where: { userId: editor.id, articleId: article.id } }), 1);
+
+    const commentResponse = await request(`/api/v1/articles/${article.id}/comments`, "POST", {
+      content: "Which public record supports this finding?"
+    }, editorCookie);
+    assert.equal(commentResponse.status, 201);
+    const { comment } = await commentResponse.json() as { comment: { id: string; content: string } };
+    assert.equal(comment.content, "Which public record supports this finding?");
+    assert.equal((await request(`/api/v1/articles/${article.id}/comments/${comment.id}`, "PATCH", {
+      content: "Unauthorized edit."
+    }, readerCookie)).status, 403);
+    assert.equal((await request(`/api/v1/articles/${article.id}/comments/${comment.id}`, "PATCH", {
+      content: "Which primary public record supports this finding?"
+    }, editorCookie)).status, 200);
+    const replyResponse = await request(`/api/v1/articles/${article.id}/comments`, "POST", {
+      content: "The source is linked in the methods section.",
+      parentId: comment.id
+    }, readerCookie);
+    assert.equal(replyResponse.status, 201);
+    const { comment: replyComment } = await replyResponse.json() as { comment: { id: string; parentId: string } };
+    assert.equal(replyComment.parentId, comment.id);
+    assert.equal((await request(`/api/v1/articles/${article.id}/comments/${replyComment.id}`, "DELETE", undefined, ownerCookie)).status, 204);
+    assert.equal(await database.articleComment.count({ where: { id: replyComment.id, deletedAt: null } }), 0);
+
     assert.equal((await request(`/api/v1/authors/${editor.username}/follow`, "POST", {}, readerCookie)).status, 201);
     const repostedFeed = await request("/api/v1/reader/feed", "GET", undefined, readerCookie);
     assert.ok((await repostedFeed.json() as { articles: { id: string }[] }).articles.some((item) => item.id === article.id));
+
+    const conversationResponse = await request("/api/v1/messages/conversations", "POST", {
+      username: reader.username
+    }, ownerCookie);
+    assert.equal(conversationResponse.status, 201);
+    const { conversation } = await conversationResponse.json() as { conversation: { id: string } };
+    const privateText = "A private research follow-up.";
+    const sentMessage = await request(`/api/v1/messages/conversations/${conversation.id}/messages`, "POST", {
+      body: privateText
+    }, ownerCookie);
+    assert.equal(sentMessage.status, 201);
+    const sentMessageBody = await sentMessage.json() as { message: { id: string; body: string } };
+    assert.equal(sentMessageBody.message.body, privateText);
+    const storedMessage = await database.message.findUniqueOrThrow({
+      where: { id: sentMessageBody.message.id },
+      select: { bodyCipher: true }
+    });
+    assert.notEqual(storedMessage.bodyCipher, privateText);
+
+    const unreadConversations = await request("/api/v1/messages/conversations", "GET", undefined, readerCookie);
+    const unreadResult = await unreadConversations.json() as { conversations: { id: string; unreadCount: number }[] };
+    assert.equal(unreadResult.conversations.find(({ id }) => id === conversation.id)?.unreadCount, 1);
+    assert.equal((await request(`/api/v1/messages/conversations/${conversation.id}`, "GET", undefined, editorCookie)).status, 404);
+    const recipientView = await request(`/api/v1/messages/conversations/${conversation.id}`, "GET", undefined, readerCookie);
+    const recipientConversation = await recipientView.json() as { conversation: { messages: { body: string }[] } };
+    assert.equal(recipientConversation.conversation.messages[0].body, privateText);
+
+    const readerReply = await request(`/api/v1/messages/conversations/${conversation.id}/messages`, "POST", {
+      body: "I will check the source record."
+    }, readerCookie);
+    assert.equal(readerReply.status, 201);
+    const ownerConversations = await request("/api/v1/messages/conversations", "GET", undefined, ownerCookie);
+    const ownerConversationList = await ownerConversations.json() as { conversations: { id: string; unreadCount: number }[] };
+    assert.equal(ownerConversationList.conversations.find(({ id }) => id === conversation.id)?.unreadCount, 1);
+    assert.equal((await request(`/api/v1/messages/conversations/${conversation.id}`, "DELETE", undefined, ownerCookie)).status, 204);
+    assert.equal((await request(`/api/v1/messages/conversations/${conversation.id}`, "GET", undefined, ownerCookie)).status, 404);
+    assert.equal((await request(`/api/v1/messages/conversations/${conversation.id}`, "GET", undefined, readerCookie)).status, 200);
+
     const removeLike = await request(`/api/v1/articles/${article.id}/like`, "DELETE", undefined, editorCookie);
     const removeRepost = await request(`/api/v1/articles/${article.id}/repost`, "DELETE", undefined, editorCookie);
     assert.equal(removeLike.status, 204);
     assert.equal(removeRepost.status, 204);
+    assert.equal((await request(`/api/v1/articles/${article.id}/bookmark`, "DELETE", undefined, editorCookie)).status, 204);
     assert.equal(await database.articleLike.count({ where: { userId: editor.id, articleId: article.id } }), 0);
     assert.equal(await database.articleRepost.count({ where: { userId: editor.id, articleId: article.id } }), 0);
     const topic = await request("/api/v1/public/topics/open-records", "GET");

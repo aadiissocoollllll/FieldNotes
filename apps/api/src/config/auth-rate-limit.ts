@@ -65,3 +65,7 @@ export function authRateLimit(
     })().then(() => next(), next);
   };
 }
+
+export async function closeAuthRateLimit(): Promise<void> {
+  await redis.quit();
+}

@@ -103,7 +103,7 @@ export function Footer() {
           <Link href="/legal/privacy">Privacy</Link>
           <Link href="/legal/terms">Terms</Link>
           <Link href="/legal/cookies">Cookies</Link>
-          <Link href="/engineering/accessibility">Accessibility</Link>
+          <Link href="/legal/accessibility">Accessibility</Link>
         </nav>
         <ThemeToggle className="footer-theme-toggle" />
       </div>

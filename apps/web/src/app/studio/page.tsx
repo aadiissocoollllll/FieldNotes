@@ -25,6 +25,7 @@ export default function StudioPage() {
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [articleStatus, setArticleStatus] = useState("");
+  const [newContentType, setNewContentType] = useState("STORY");
 
   const load = useCallback(async () => {
     try {
@@ -51,6 +52,20 @@ export default function StudioPage() {
     if (!authLoading && user) void load();
     if (!authLoading && !user) router.replace("/signin");
   }, [authLoading, user, load, router]);
+
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    if (query.get("create") !== "article") return;
+    const requestedType = query.get("contentType") || "STORY";
+    const availableTypes = new Set([
+      "STORY", "ARTICLE", "INVESTIGATION", "INTERVIEW", "ESSAY", "ANALYSIS", "OPINION", "REVIEW", "EXPLAINER",
+      "RESEARCH_PAPER", "RESEARCH_NOTE", "WHITE_PAPER", "TECHNICAL_REPORT", "RESEARCH_BRIEF", "POLICY_BRIEF",
+      "WORKING_PAPER", "CASE_STUDY", "DATASET", "LITERATURE_REVIEW", "REVIEW_ARTICLE"
+    ]);
+    setNewContentType(availableTypes.has(requestedType) ? requestedType : "STORY");
+    setPanel("article");
+    window.history.replaceState(null, "", "/studio");
+  }, []);
 
   async function createInvestigation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -233,7 +248,7 @@ export default function StudioPage() {
           {panel === "investigation" ? <form onSubmit={createInvestigation} className="modal-form"><label>Investigation title<input name="title" required minLength={3} maxLength={180} autoFocus placeholder="What are you looking into?" /></label><label>Working description<textarea name="description" maxLength={5000} rows={3} placeholder="A note to your future self…" /></label><button className="button button-dark" disabled={saving}>{saving ? "Creating…" : "Create private workspace"} <span>↗</span></button></form> :
             panel === "publication" ? <form onSubmit={createPublication} className="modal-form"><label>Publication name<input name="name" required minLength={2} maxLength={120} autoFocus placeholder="The name readers will see" /></label><label>About this publication<textarea name="description" maxLength={2000} rows={3} placeholder="What does this publication cover?" /></label><button className="button button-dark" disabled={saving}>{saving ? "Creating…" : "Create publication"} <span>↗</span></button></form> :
               <form onSubmit={createArticle} className="modal-form">
-                <label>What are you creating?<select name="contentType" defaultValue="STORY" required><optgroup label="Editorial"><option value="STORY">Story</option><option value="ARTICLE">Article</option><option value="INVESTIGATION">Investigation</option><option value="INTERVIEW">Interview</option><option value="ESSAY">Essay</option><option value="ANALYSIS">Analysis</option><option value="OPINION">Opinion</option><option value="REVIEW">Review</option><option value="EXPLAINER">Explainer</option></optgroup><optgroup label="Research"><option value="RESEARCH_PAPER">Research paper</option><option value="RESEARCH_NOTE">Research note</option><option value="WHITE_PAPER">White paper</option><option value="TECHNICAL_REPORT">Technical report</option><option value="RESEARCH_BRIEF">Research brief</option><option value="POLICY_BRIEF">Policy brief</option><option value="WORKING_PAPER">Working paper</option><option value="CASE_STUDY">Case study</option><option value="DATASET">Dataset</option><option value="LITERATURE_REVIEW">Literature review</option><option value="REVIEW_ARTICLE">Review article</option></optgroup></select></label>
+                <label>What are you creating?<select name="contentType" value={newContentType} onChange={(event) => setNewContentType(event.target.value)} required><optgroup label="Editorial"><option value="STORY">Story</option><option value="ARTICLE">Article</option><option value="INVESTIGATION">Investigation</option><option value="INTERVIEW">Interview</option><option value="ESSAY">Essay</option><option value="ANALYSIS">Analysis</option><option value="OPINION">Opinion</option><option value="REVIEW">Review</option><option value="EXPLAINER">Explainer</option></optgroup><optgroup label="Research"><option value="RESEARCH_PAPER">Research paper</option><option value="RESEARCH_NOTE">Research note</option><option value="WHITE_PAPER">White paper</option><option value="TECHNICAL_REPORT">Technical report</option><option value="RESEARCH_BRIEF">Research brief</option><option value="POLICY_BRIEF">Policy brief</option><option value="WORKING_PAPER">Working paper</option><option value="CASE_STUDY">Case study</option><option value="DATASET">Dataset</option><option value="LITERATURE_REVIEW">Literature review</option><option value="REVIEW_ARTICLE">Review article</option></optgroup></select></label>
                 <label>Working title<input name="title" required maxLength={240} autoFocus defaultValue="Untitled work" /></label>
                 <label>Publication <span className="optional-label">OPTIONAL</span><select name="publicationId" defaultValue=""><option value="">Publish directly on THANATOS</option>{publications.map((publication) => <option value={publication.id} key={publication.id}>{publication.name}</option>)}</select></label>
                 <label>Research project <span className="optional-label">OPTIONAL</span><select name="projectId" defaultValue=""><option value="">No project</option>{researchProjects.map((project) => <option value={project.id} key={project.id}>{project.title}</option>)}</select></label>

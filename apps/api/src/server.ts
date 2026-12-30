@@ -1,6 +1,7 @@
 import { database } from "./config/database";
 import { env } from "./config/env";
 import { closeQueues } from "./config/queue";
+import { closeAuthRateLimit } from "./config/auth-rate-limit";
 import { closeStorageConnections } from "./services/storage";
 import app from "./app";
 
@@ -16,7 +17,7 @@ async function shutdown(signal: string): Promise<void> {
       process.exitCode = 1;
     }
     closeStorageConnections();
-    await Promise.all([database.$disconnect(), closeQueues()]);
+    await Promise.all([database.$disconnect(), closeQueues(), closeAuthRateLimit()]);
     process.exit();
   });
 }

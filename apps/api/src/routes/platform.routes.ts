@@ -1584,11 +1584,17 @@ platformRoutes.delete("/publications/:id", asyncHandler(async (request, response
 }));
 
 platformRoutes.get("/articles", asyncHandler(async (request, response) => {
+  const input = z.object({
+    contentType: z.nativeEnum(ContentType).optional()
+  }).parse(request.query);
   const articles = await database.article.findMany({
-    where: { authorId: request.userId, status: { not: ArticleStatus.ARCHIVED } },
+    where: {
+      authorId: request.userId,
+      ...(input.contentType ? { contentType: input.contentType } : {})
+    },
     orderBy: { updatedAt: "desc" },
     include: {
-      publication: { select: { id: true, name: true } },
+      publication: { select: { id: true, name: true, slug: true } },
       topics: { select: { topic: { select: { name: true, slug: true } } } }
     }
   });
@@ -1709,11 +1715,12 @@ platformRoutes.get("/articles/:id/submissions", asyncHandler(async (request, res
 platformRoutes.patch("/articles/:id", asyncHandler(async (request, response) => {
   const article = await database.article.findUnique({ where: { id: request.params.id } });
   if (!article || article.authorId !== request.userId) throw new HttpError(404, "Article not found");
-  if (![
+  const editableStatuses: ArticleStatus[] = [
     ArticleStatus.DRAFT,
     ArticleStatus.REVISION_REQUESTED,
     ArticleStatus.PUBLISHED
-  ].includes(article.status)) {
+  ];
+  if (!editableStatuses.includes(article.status)) {
     throw new HttpError(409, "Only drafts, requested revisions or published work can be edited");
   }
   const input = z.object({

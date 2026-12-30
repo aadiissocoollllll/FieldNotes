@@ -254,12 +254,37 @@ async function runFeedEventPublisher(): Promise<void> {
 
 const feedEventPublisher = runFeedEventPublisher();
 
+async function runSupportEmailDispatcher(): Promise<void> {
+  while (!stopping) {
+    try {
+      const apiUrl = process.env.THANATOS_API_INTERNAL_URL || process.env.FIELDNOTES_API_INTERNAL_URL;
+      if (!apiUrl) throw new Error("THANATOS_API_INTERNAL_URL or FIELDNOTES_API_INTERNAL_URL is required");
+      const secret = process.env.JWT_SECRET;
+      if (!secret) throw new Error("JWT_SECRET is required for support email delivery");
+      const response = await fetch(`${apiUrl.replace(/\/$/, "")}/support/internal/email-outbox/process`, {
+        method: "POST",
+        headers: { "x-thanatos-job-secret": secret, "content-type": "application/json" },
+        body: "{}",
+        signal: AbortSignal.timeout(20_000)
+      });
+      if (!response.ok) throw new Error(`Support email dispatch failed (${response.status})`);
+      const result = await response.json() as { processed: number; sent: number; retrying: number; failed: number };
+      if (result.processed > 0) logger.info(result, "Support ticket email outbox processed");
+    } catch (error) {
+      logger.error({ error }, "Support ticket email outbox dispatch failed");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 15_000));
+  }
+}
+
+const supportEmailDispatcher = runSupportEmailDispatcher();
+
 async function stop(signal: string): Promise<void> {
   if (stopping) return;
   stopping = true;
   logger.info({ signal }, "Stopping notification worker");
   clearInterval(heartbeatTimer);
-  await feedEventPublisher;
+  await Promise.all([feedEventPublisher, supportEmailDispatcher]);
   await Promise.all([worker.close(), accountLifecycleWorker.close(), documentExtractionWorker.close()]);
   await Promise.all([
     heartbeatConnection.quit(),

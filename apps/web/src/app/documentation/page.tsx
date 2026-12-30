@@ -19,6 +19,8 @@ const groups = [
     links: [
       ["Research workspaces", "/documentation/workspaces"],
       ["Documents", "/documentation/documents"],
+      ["Research collections", "/documentation/research-collections"],
+      ["White papers", "/documentation/white-papers"],
       ["Writing editor", "/documentation/editor"],
       ["Formatting", "/documentation/formatting"],
       ["References", "/documentation/references"],
@@ -32,9 +34,11 @@ const groups = [
       ["Publications", "/documentation/publications"],
       ["Profiles", "/documentation/profiles"],
       ["Collaboration", "/documentation/collaboration"],
+      ["Direct messaging", "/documentation/messaging"],
       ["Notifications", "/documentation/notifications"],
       ["Exports", "/documentation/exports"],
       ["Account management", "/documentation/account-management"],
+      ["Contact support", "/documentation/contact-support"],
       ["Troubleshooting", "/documentation/troubleshooting"]
     ]
   },

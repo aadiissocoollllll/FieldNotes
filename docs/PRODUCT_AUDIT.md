@@ -20,11 +20,12 @@ The audit is based on repository structure, route declarations, Prisma schema, A
 | Area | Classification | Evidence and remaining work |
 |---|---|---|
 | Next.js web application | 1 — Implemented and verified locally | The web workspace type-checks and builds with explicit local API/site URLs. Runtime still depends on correctly configured API and site variables. |
-| Express API | 1 — Implemented and partially verified | API build passes. Unit/route tests pass when valid isolated environment values are supplied; database-backed integration coverage remains environment-dependent. |
+| Express API | 2 — Implemented; latest Vercel build failed | The latest inspected Vercel API build failed TypeScript compilation due to an overly narrow article-status array; the source fix and a migration-free build configuration are local and have not been redeployed. The production API alias returned HTTP 200 for `/live` and `/ready`, so an earlier successful deployment remains active. |
 | Prisma/PostgreSQL | 3 — Partially implemented | Models and migrations exist. Live database connectivity and migration state require deployment verification. |
 | Redis/BullMQ worker | 3 — Partially implemented | Queue, worker and health code exist. Persistent worker deployment and live Redis connectivity require verification. |
-| Vercel frontend project `field-notes-ydnb` | 2 — Implemented but currently broken | Latest production deployment state is ERROR. The immediate build failure is an out-of-sync package-lock file, now locally repaired. |
-| Vercel Express project `field-notes` | 2 — Implemented but currently broken | Latest production deployment state is ERROR for the same npm lockfile mismatch. |
+| Vercel frontend project `field-notes-ydnb` | 1 — Production deployment ready; current local changes are not deployed | The latest queried production deployment for the audited commit is READY. This does not verify API connectivity or user workflows. |
+| Vercel Express project `field-notes` | 2 — Latest production build failed; earlier deployment still serving | The latest queried build failed API TypeScript compilation because the editable article status array inferred an overly narrow union. The local type fix and migration-free build change are not deployed. |
+| Persistent worker hosting | 3 — Not verified | The linked Vercel project inventory did not include a worker project. The support outbox poller and other persistent jobs require a separately hosted worker. |
 
 ## Authentication
 
@@ -55,19 +56,29 @@ The audit is based on repository structure, route declarations, Prisma schema, A
 | Messaging and conversations | 3 — Partially implemented | Prisma conversation, participant and encrypted message models plus participant-authorized API/UI routes now exist. Live migration, delivery, read-state and browser testing remain required. |
 | Notification preferences | 3 — Partially implemented | Notification routes and model fields exist. Delivery and preference behavior require live verification. |
 
+## Support
+
+| Area | Classification | Evidence and remaining work |
+|---|---|---|
+| Ticket and conversation persistence | 3 — Implemented locally; production migration not verified | Prisma models and a migration add tickets, encrypted subject/message data, conversations, and notification outbox records. Isolated database integration tests are available but have not been run in this environment. |
+| Requester and staff authorization | 3 — Implemented locally; database-backed verification pending | Requester queries are scoped by account ID; staff access uses the `SUPPORT_STAFF_EMAILS` allowlist. Integration tests require an isolated PostgreSQL database and Redis. |
+| Email notifications | 2 — Implemented but operationally blocked/unverified | A transactional outbox, provider integration, retry handling, and worker poller are implemented. The linked environment inventory did not show `SUPPORT_EMAIL` or `SUPPORT_STAFF_EMAILS`; secret values were not inspected. No worker project was listed, and provider acceptance/inbox delivery were not tested. |
+
 ## Public and documentation pages
 
 | Area | Classification | Evidence and remaining work |
 |---|---|---|
-| Documentation and developer routes | 3 — Partially implemented | Explicit documentation, article, developer, legal and public route files now exist with search, sidebars, metadata and contextual navigation. Full-page navigation, search index quality and browser verification remain. |
+| Documentation and developer routes | 3 — Partially implemented | Documentation pages include product and workflow guides, search, table of contents, metadata and contextual navigation. Accuracy and accessibility still require route-by-route verification. |
 | Legal and governance routes | 3 — Partially implemented; all draft | Route pages exist, but operator identity, jurisdiction, service facts and legal approval are unresolved. |
 | Footer and sitemap | 3 — Partially implemented | Footer links include real routes. Sitemap includes public information pages, excluding draft/coming-soon status. |
 | Marketing and public website | 3 — Partially implemented | Public discovery and studio pages exist. Complete route content and real-data populations require audit. |
 
 ## Immediate blockers
 
-1. Both latest Vercel deployments are ERROR, primarily because package-lock synchronization broke clean installs.
-2. Required production environment variables, database and Redis providers must be verified without exposing secret values.
-3. Live database-backed integration tests are not runnable until a test database is available.
-4. Documentation and policy content is not legally effective and must not be presented as adopted.
-5. Messaging and public API SDK/webhook capabilities are not implemented and must remain absent from completed-implementation claims.
+1. The latest queried production frontend deployment is READY; the latest queried API build is ERROR. The identified local TypeScript correction and this support implementation have not been deployed.
+2. Required production environment variables, database and Redis providers must be verified without exposing secret values. In particular, support mailbox/staff configuration was not present in the inspected environment-name inventory.
+3. The API project's database and Redis environment variables are assigned to Preview as well as Production. Preview API testing is unsafe until separate preview resources are configured.
+4. No worker project was present in the linked Vercel project inventory; persistent worker hosting is unverified.
+5. Live database-backed integration tests are not runnable until isolated PostgreSQL and Redis test services are available.
+6. Documentation and policy content is not legally effective and must not be presented as adopted.
+7. Public API SDK/webhook capabilities remain unimplemented and must not be represented as shipped.

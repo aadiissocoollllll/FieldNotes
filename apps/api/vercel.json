@@ -1,7 +1,7 @@
 {
   "framework": "express",
   "installCommand": "cd ../.. && npm ci --include=dev",
-  "buildCommand": "cd ../.. && npm ls htmlparser2 && if [ \"$VERCEL_ENV\" = \"production\" ]; then npm run db:migrate -w @fieldnotes/api; fi && npm run build -w @fieldnotes/api",
+  "buildCommand": "cd ../.. && npm ls htmlparser2 && npm run build -w @fieldnotes/api",
   "functions": {
     "api/**/*.ts": {
       "maxDuration": 30

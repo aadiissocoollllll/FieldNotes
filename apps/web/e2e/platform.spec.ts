@@ -26,6 +26,17 @@ test("recommended route aliases resolve", async ({ page }) => {
   }
 });
 
+test("every footer link resolves to a non-error page", async ({ page }) => {
+  await page.goto("/");
+  const hrefs = await page.getByRole("contentinfo").getByRole("link").evaluateAll((links) =>
+    [...new Set(links.map((link) => link.getAttribute("href")).filter((href): href is string => Boolean(href?.startsWith("/"))))]
+  );
+  for (const href of hrefs) {
+    const response = await page.request.get(new URL(href, "http://127.0.0.1:3000").toString());
+    expect(response.status(), `${href} should resolve`).toBeLessThan(400);
+  }
+});
+
 test("mobile visitors can sign in without opening the navigation menu", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
@@ -151,6 +162,55 @@ test("private route redirects an unauthenticated user", async ({ page }) => {
 test("documents route is private", async ({ page }) => {
   await page.goto("/studio/documents");
   await expect(page).toHaveURL(/\/signin/, { timeout: 10_000 });
+});
+
+test("white paper workspace filters its collection and starts a typed draft", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name.includes("mobile"), "The collection workflow is covered once in desktop Chromium.");
+  const user = { id: "user-1", name: "A. Reporter", username: "reporter", email: "reporter@example.com", avatarUrl: null, bio: "" };
+  let createdContentType = "";
+  await page.context().addCookies([{
+    name: "fieldnotes_session",
+    value: "e2e-session",
+    url: "http://127.0.0.1:3000"
+  }]);
+  await page.route("**/auth/me", (route) => route.fulfill({ status: 200, json: { user } }));
+  await page.route("**/articles?contentType=WHITE_PAPER", (route) => route.fulfill({
+    status: 200,
+    json: {
+      articles: [
+        { id: "white-paper-1", slug: "research-brief", title: "Research brief", status: "DRAFT", contentType: "WHITE_PAPER", updatedAt: "2026-12-29T00:00:00.000Z", publication: null },
+        { id: "archived-white-paper-1", slug: "archived-white-paper", title: "Archived record", status: "ARCHIVED", contentType: "WHITE_PAPER", updatedAt: "2026-12-28T00:00:00.000Z", publication: null }
+      ]
+    }
+  }));
+  await page.route("**/investigations", (route) => route.fulfill({ status: 200, json: { investigations: [] } }));
+  await page.route("**/publications", (route) => route.fulfill({ status: 200, json: { publications: [] } }));
+  await page.route("**/articles", async (route) => {
+    if (route.request().method() === "POST") {
+      createdContentType = route.request().postDataJSON().contentType;
+      return route.fulfill({ status: 201, json: { article: { id: "created-article-id" } } });
+    }
+    return route.fulfill({ status: 200, json: { articles: [] } });
+  });
+  await page.route("**/research/projects", (route) => route.fulfill({ status: 200, json: { projects: [] } }));
+
+  await page.goto("/studio/white-papers");
+  await expect(page.getByRole("heading", { name: /White papers/i })).toBeVisible();
+  await expect(page.getByText("Research brief")).toBeVisible();
+  await expect(page.getByText("Archived record")).toBeVisible();
+  await expect(page.getByText("Not a white paper")).toHaveCount(0);
+  await page.getByLabel("Status").selectOption("ARCHIVED");
+  await expect(page.getByText("Archived record")).toBeVisible();
+  await expect(page.locator(".draft-list .draft-row")).toHaveCount(1);
+  await expect(page.locator(".draft-list .draft-row").filter({ hasText: "Research brief" })).toHaveCount(0);
+  await page.getByRole("link", { name: /Create White paper/i }).click();
+  await expect(page).toHaveURL(/\/studio$/);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.locator('select[name="contentType"]')).toHaveValue("WHITE_PAPER");
+  await page.getByLabel("Working title").fill("New white paper");
+  await page.getByRole("button", { name: /Start writing/i }).click();
+  await expect(page).toHaveURL(/\/studio\/articles\/created-article-id$/);
+  expect(createdContentType).toBe("WHITE_PAPER");
 });
 
 test("authenticated browser journey", async ({ page }, testInfo) => {

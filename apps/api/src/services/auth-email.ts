@@ -152,3 +152,83 @@ export async function sendEditorialEmail(email: string, subject: string, message
     html: `<div style="font-family:Arial,sans-serif;max-width:600px;color:#171717"><p>${safeMessage}</p><p><a href="${safeUrl}">Open THANATOS</a></p></div>`
   });
 }
+
+export type SupportEmailKind =
+  | "REQUESTER_TICKET_RECEIVED"
+  | "SUPPORT_TICKET_RECEIVED"
+  | "REQUESTER_REPLIED"
+  | "SUPPORT_REPLIED"
+  | "REQUESTER_STATUS_CHANGED";
+
+export type SupportTicketEmailDetails = {
+  kind: SupportEmailKind;
+  reference: string;
+  category: string;
+  subject: string;
+  requesterName: string;
+  requesterEmail: string;
+  message: string;
+  actorName: string;
+  status: string;
+  ticketUrl: string;
+};
+
+export function isEmailDeliveryConfigured(): boolean {
+  if (env.RESEND_API_KEY) return Boolean(env.SMTP_FROM);
+  return Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASSWORD && env.SMTP_FROM);
+}
+
+export function supportTicketEmailTemplate(details: SupportTicketEmailDetails): EmailTemplate {
+  const normalizedSubject = details.subject.replace(/[\r\n]+/g, " ").trim();
+  const subject = `[${details.reference}] ${normalizedSubject}`;
+  const isInternal = details.kind === "SUPPORT_TICKET_RECEIVED" || details.kind === "REQUESTER_REPLIED";
+  const title = details.kind === "REQUESTER_TICKET_RECEIVED"
+    ? "We received your support request"
+    : details.kind === "SUPPORT_TICKET_RECEIVED"
+      ? "A support request needs attention"
+      : details.kind === "REQUESTER_REPLIED"
+        ? "A requester replied"
+        : details.kind === "SUPPORT_REPLIED"
+          ? "Support replied to your request"
+          : "Your support request was updated";
+  const messageText = details.message.trim();
+  const safeMessage = escapeHtml(messageText).replace(/\r?\n/g, "<br>");
+  const safeSubject = escapeHtml(normalizedSubject);
+  const safeReference = escapeHtml(details.reference);
+  const safeCategory = escapeHtml(details.category.replaceAll("_", " ").toLowerCase());
+  const safeStatus = escapeHtml(details.status.replaceAll("_", " ").toLowerCase());
+  const safeActor = escapeHtml(details.actorName);
+  const safeRequester = escapeHtml(details.requesterName);
+  const safeRequesterEmail = escapeHtml(details.requesterEmail);
+  const safeUrl = escapeHtml(details.ticketUrl);
+  const internalDetails = isInternal
+    ? `<p><strong>Requester:</strong> ${safeRequester} &lt;${safeRequesterEmail}&gt;</p>`
+    : "";
+  const messageBlock = messageText
+    ? `<h2 style="font-size:16px">Latest message</h2><p>${safeMessage}</p>`
+    : "";
+  const text = [
+    title,
+    `Ticket: ${details.reference}`,
+    `Subject: ${normalizedSubject}`,
+    `Category: ${details.category.replaceAll("_", " ").toLowerCase()}`,
+    `Status: ${details.status.replaceAll("_", " ").toLowerCase()}`,
+    isInternal ? `Requester: ${details.requesterName} <${details.requesterEmail}>` : "",
+    details.actorName ? `Update from: ${details.actorName}` : "",
+    messageText ? `\n${messageText}` : "",
+    `\nOpen ticket: ${details.ticketUrl}`
+  ].filter(Boolean).join("\n");
+
+  return {
+    subject: `${title} · ${subject}`,
+    text,
+    html: emailLayout(title, `<p>Ticket <strong>${safeReference}</strong> · ${safeCategory} · ${safeStatus}</p><p><strong>${safeSubject}</strong></p>${internalDetails}<p>Update from ${safeActor || "THANATOS"}.</p>${messageBlock}<p><a class="button" href="${safeUrl}">Open support ticket</a></p>`)
+  };
+}
+
+export async function sendSupportTicketEmail(
+  email: string,
+  details: SupportTicketEmailDetails
+): Promise<void> {
+  await send(email, supportTicketEmailTemplate(details));
+}

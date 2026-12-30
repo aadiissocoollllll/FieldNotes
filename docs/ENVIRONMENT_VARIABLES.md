@@ -31,6 +31,9 @@ The root template uses the Compose PostgreSQL database (`thanatos`) and Redis. I
 | `IEEE_*` | API | Secret credentials, public endpoints/URI | API only when an OIDC provider is registered |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` | API | Secret except port/from | API only for SMTP email |
 | `RESEND_API_KEY` | API | Secret | API only when Resend is used |
+| `SMTP_FROM` | API | Public sender address | Required by the configured Resend or SMTP mail path |
+| `SUPPORT_EMAIL` | API | Public mailbox address | Required for support-team notifications |
+| `SUPPORT_STAFF_EMAILS` | API | Sensitive access-control list | Comma-separated support-agent email addresses |
 | `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY` / `S3_SECRET_KEY` | API | Secret except endpoint/region/bucket | API storage |
 | `UPLOAD_DIR` | API | Public | Local/self-hosted API |
 
@@ -64,9 +67,12 @@ Never place database passwords, signing keys or provider secrets in `NEXT_PUBLIC
 | `GITHUB_*` | Yes for OAuth | Optional | GitHub OAuth credentials and callback. |
 | `IEEE_*` | Yes for OIDC | Optional | IEEE OIDC endpoints and credentials. |
 | `SMTP_*` / `RESEND_API_KEY` | Yes | Email | Transactional email delivery. |
+| `SMTP_FROM` | No | Email | Sender address used by the transactional email service. |
+| `SUPPORT_EMAIL` | No | Support | Mailbox receiving new-ticket and requester-reply notifications. |
+| `SUPPORT_STAFF_EMAILS` | Treat as sensitive | Support | Comma-separated account emails with access to every support ticket. Keep this allowlist minimal. |
 | `S3_*` or `STORAGE_CONNECTION_STRING` | Yes | Storage | S3-compatible or Azure Blob storage. |
 | `MALWARE_SCAN_URL/TOKEN` | Yes | Optional | Malware scan service. |
 
 ## Worker
 
-The worker requires `REDIS_URL`, `JWT_SECRET`, `THANATOS_API_INTERNAL_URL` (or the compatibility alias `FIELDNOTES_API_INTERNAL_URL`), and `NODE_ENV=production`. Add database variables when database-backed jobs are added.
+The worker requires `REDIS_URL`, `JWT_SECRET`, `THANATOS_API_INTERNAL_URL` (or the compatibility alias `FIELDNOTES_API_INTERNAL_URL`), and `NODE_ENV=production`. The support email processor is polled by this persistent worker. The API must have `SUPPORT_EMAIL`, `SUPPORT_STAFF_EMAILS`, `WEB_ORIGIN`, and a working transactional email provider configured for the corresponding support workflows. See [the support system runbook](./SUPPORT_SYSTEM.md).

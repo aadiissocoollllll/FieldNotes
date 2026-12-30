@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 
 type WorkspaceSidebarProps = {
-  active?: "overview" | "search" | "investigations" | "projects" | "sources" | "documents" | "references" | "notes" | "timeline" | "articles" | "submissions" | "editorial";
+  active?: string;
   editorial?: boolean;
 };
 
@@ -29,6 +29,17 @@ export function WorkspaceSidebar({ active = "overview", editorial = false }: Wor
         { id: "notes", label: "Research notes", href: "/studio/notes", icon: "▧" },
         { id: "timeline", label: "Timeline", href: "/studio/timeline", icon: "◷" },
         { id: "articles", label: "Articles", href: "/studio/articles", icon: "▤" },
+        { id: "white-papers", label: "White papers", href: "/studio/white-papers", icon: "▤" },
+        { id: "research-papers", label: "Research papers", href: "/studio/research-papers", icon: "▤" },
+        { id: "research-notes", label: "Research notes", href: "/studio/research-notes", icon: "▧" },
+        { id: "working-papers", label: "Working papers", href: "/studio/working-papers", icon: "▤" },
+        { id: "technical-reports", label: "Technical reports", href: "/studio/technical-reports", icon: "▤" },
+        { id: "research-briefs", label: "Research briefs", href: "/studio/research-briefs", icon: "▤" },
+        { id: "policy-briefs", label: "Policy briefs", href: "/studio/policy-briefs", icon: "▤" },
+        { id: "case-studies", label: "Case studies", href: "/studio/case-studies", icon: "▤" },
+        { id: "datasets", label: "Datasets", href: "/studio/datasets", icon: "▤" },
+        { id: "literature-reviews", label: "Literature reviews", href: "/studio/literature-reviews", icon: "▤" },
+        { id: "review-articles", label: "Review articles", href: "/studio/review-articles", icon: "▤" },
         { id: "submissions", label: "Submissions", href: "/studio/submissions", icon: "☷" },
         { id: "editorial", label: "Editorial desk", href: "/editorial/submissions", icon: "☷" }
       ];

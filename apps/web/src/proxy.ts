@@ -13,6 +13,7 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/studio/:path*",
+    "/support/:path*",
     "/editorial/:path*",
     "/settings",
     "/notifications",

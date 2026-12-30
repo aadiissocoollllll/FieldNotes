@@ -87,6 +87,48 @@ enum ContentType {
   REVIEW_ARTICLE
 }
 
+enum SupportTicketCategory {
+  ACCOUNT
+  LOGIN
+  TECHNICAL_ISSUE
+  EDITOR
+  PUBLISHING
+  RESEARCH
+  PRIVACY
+  SECURITY
+  COPYRIGHT
+  OTHER
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_ON_USER
+  RESOLVED
+  CLOSED
+}
+
+enum SupportMessageAuthorRole {
+  REQUESTER
+  SUPPORT
+}
+
+enum SupportTicketEmailKind {
+  REQUESTER_TICKET_RECEIVED
+  SUPPORT_TICKET_RECEIVED
+  REQUESTER_REPLIED
+  SUPPORT_REPLIED
+  REQUESTER_STATUS_CHANGED
+}
+
+enum SupportTicketEmailStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  BLOCKED
+}
+
 enum ContentVisibility {
   PUBLIC
   PRIVATE
@@ -187,6 +229,8 @@ model User {
   investigationActivities InvestigationActivity[]
   dataExports    DataExport[]
   deletionRequests AccountDeletionRequest[]
+  supportTickets SupportTicket[] @relation("SupportTicketRequester")
+  supportMessages SupportTicketMessage[] @relation("SupportMessageAuthor")
 }
 
 model DataExport {
@@ -625,6 +669,59 @@ model Notification {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt, createdAt])
+}
+
+model SupportTicket {
+  id           String               @id @default(uuid()) @db.Uuid
+  reference    String               @unique
+  requesterId  String               @db.Uuid
+  category     SupportTicketCategory
+  subjectCipher String              @db.Text
+  status       SupportTicketStatus  @default(OPEN)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  closedAt     DateTime?
+  requester    User                 @relation("SupportTicketRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  messages     SupportTicketMessage[]
+  emailNotifications SupportTicketEmail[]
+
+  @@index([requesterId, updatedAt])
+  @@index([status, updatedAt])
+}
+
+model SupportTicketMessage {
+  id         String                    @id @default(uuid()) @db.Uuid
+  ticketId   String                    @db.Uuid
+  authorId   String                    @db.Uuid
+  authorRole SupportMessageAuthorRole
+  bodyCipher String                    @db.Text
+  createdAt  DateTime                  @default(now())
+  ticket     SupportTicket             @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author     User                      @relation("SupportMessageAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  emails     SupportTicketEmail[]
+
+  @@index([ticketId, createdAt])
+  @@index([authorId, createdAt])
+}
+
+model SupportTicketEmail {
+  id            String                   @id @default(uuid()) @db.Uuid
+  ticketId      String                   @db.Uuid
+  messageId     String?                  @db.Uuid
+  kind          SupportTicketEmailKind
+  ticketStatus  SupportTicketStatus?
+  status        SupportTicketEmailStatus @default(PENDING)
+  attempts      Int                      @default(0)
+  nextAttemptAt DateTime                 @default(now())
+  processingStartedAt DateTime?
+  sentAt        DateTime?
+  lastError     String                   @default("")
+  createdAt     DateTime                 @default(now())
+  ticket        SupportTicket            @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  message       SupportTicketMessage?    @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([status, nextAttemptAt, createdAt])
+  @@index([ticketId, createdAt])
 }
 
 model Conversation {

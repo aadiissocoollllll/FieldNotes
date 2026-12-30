@@ -13,6 +13,7 @@ import { fileRoutes } from "./routes/file.routes";
 import { mediaRoutes } from "./routes/media.routes";
 import { investigationRoutes } from "./routes/investigation.routes";
 import { platformRoutes } from "./routes/platform.routes";
+import { supportRoutes } from "./routes/support.routes";
 
 const app = express();
 const allowedOrigins = new Set([env.WEB_ORIGIN]);
@@ -83,6 +84,7 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/files", fileRoutes);
 app.use("/api/v1/media", mediaRoutes);
 app.use("/api/v1/investigations", investigationRoutes);
+app.use("/api/v1/support", supportRoutes);
 app.use("/api/v1", platformRoutes);
 
 app.get(["/live", "/api/live"], (_request, response) => {

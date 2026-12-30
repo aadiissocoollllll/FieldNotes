@@ -29,5 +29,10 @@ The worker requires `REDIS_URL`, `JWT_SECRET`, `THANATOS_API_INTERNAL_URL` (or c
 - Keep worker and API queue names aligned.
 - Keep the Kafka feed-events topic provisioned and grant the worker only the required write permissions.
 - Kafka delivery is at-least-once. Consumers must deduplicate messages using `eventId`.
+- The process polls the API's support email outbox every 15 seconds. Keep the worker online and able to reach the configured API; an API-only deployment does not deliver support email notifications.
+- Support email delivery additionally requires API configuration for `SUPPORT_EMAIL`, `SUPPORT_STAFF_EMAILS`, `WEB_ORIGIN`, and a working Resend or SMTP provider. Tickets remain available in the application when delivery is blocked.
+- Email events stuck in `PROCESSING` are made eligible for retry after ten minutes. Delivery retries are bounded; monitor ticket notification states and worker/API logs.
 
 The worker heartbeat is stored in Redis as `fieldnotes:worker:last-seen`.
+
+See [support system operations](./SUPPORT_SYSTEM.md) for recipients, privacy limitations and delivery verification.

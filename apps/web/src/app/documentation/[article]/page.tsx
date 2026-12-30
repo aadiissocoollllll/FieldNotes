@@ -17,8 +17,17 @@ export async function generateMetadata({ params }: { params: Promise<{ article: 
 
 export default async function DocumentationArticlePage({ params }: { params: Promise<{ article: string }> }) {
   const { article } = await params;
-  const page = informationPages[`/documentation/${article}`];
+  const currentPath = `/documentation/${article}`;
+  const page = informationPages[currentPath];
   if (!page) notFound();
+  const articlePaths = Object.keys(informationPages).filter((path) =>
+    path.startsWith("/documentation/") && path !== "/documentation"
+  );
+  const articleIndex = articlePaths.indexOf(currentPath);
+  const previousPath = articleIndex > 0 ? articlePaths[articleIndex - 1] : undefined;
+  const nextPath = articleIndex >= 0 ? articlePaths[articleIndex + 1] : undefined;
+  const previous = previousPath ? informationPages[previousPath] : undefined;
+  const next = nextPath ? informationPages[nextPath] : undefined;
   return (
     <main className="documentation-article">
       <nav className="information-breadcrumb" aria-label="Breadcrumb">
@@ -43,6 +52,10 @@ export default async function DocumentationArticlePage({ params }: { params: Pro
             </section>
           ))}
         </div>
+        <nav className="information-next" aria-label="Documentation article navigation">
+          <div>{previous && previousPath && <Link href={previousPath}><span>← Previous guide</span>{previous.title}</Link>}</div>
+          <div>{next && nextPath && <Link href={nextPath}><span>Next guide →</span>{next.title}</Link>}</div>
+        </nav>
       </article>
     </main>
   );

@@ -50,6 +50,8 @@ const environmentSchema = z.object({
   SMTP_FROM: z.string().default(""),
   RESEND_API_KEY: z.string().default(""),
   EMAIL_FROM_NAME: z.string().default("THANATOS"),
+  SUPPORT_EMAIL: z.string().email().or(z.literal("")).default(""),
+  SUPPORT_STAFF_EMAILS: z.string().default(""),
   UPLOAD_MAX_BYTES: z.coerce.number().int().positive().default(20 * 1024 * 1024)
   ,
   MALWARE_SCAN_URL: z.union([z.literal(""), z.string().url()]).default(""),

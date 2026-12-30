@@ -13,7 +13,7 @@ RUN npm ci
 FROM dependencies AS build
 WORKDIR /app
 COPY apps/api apps/api
-RUN npm run db:generate -w @fieldnotes/api && npm run build -w @fieldnotes/api
+RUN npm run build -w @fieldnotes/api
 
 FROM build AS migration
 CMD ["npm", "run", "db:migrate", "-w", "@fieldnotes/api"]
