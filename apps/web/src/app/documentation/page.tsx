@@ -8,6 +8,7 @@ const groups = [
     title: "Start",
     links: [
       ["Introduction", "/documentation/introduction"],
+      ["Platform concepts", "/documentation/platform"],
       ["Accounts", "/documentation/accounts"],
       ["Identity and profiles", "/documentation/identity"],
       ["Getting started", "/getting-started"]

@@ -13,7 +13,7 @@ export const footerGroups: FooterGroup[] = [
   {
     title: "Product",
     links: [
-      { label: "Overview", href: "/platform", availability: "available" },
+      { label: "Overview", href: "/overview", availability: "available" },
       { label: "Features", href: "/features", availability: "available" },
       { label: "Publications", href: "/publications", availability: "available" },
       { label: "Research workspace", href: "/research-workspaces", availability: "available" },
@@ -36,8 +36,8 @@ export const footerGroups: FooterGroup[] = [
     title: "Company",
     links: [
       { label: "About", href: "/about", availability: "available" },
-      { label: "Our mission", href: "/our-mission", availability: "available" },
-      { label: "Our approach", href: "/our-approach", availability: "available" },
+      { label: "Our mission", href: "/mission", availability: "available" },
+      { label: "Our approach", href: "/approach", availability: "available" },
       { label: "Contact", href: "/contact", availability: "available" }
     ]
   },

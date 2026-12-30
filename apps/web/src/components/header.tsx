@@ -8,13 +8,11 @@ import { useAuth } from "@/lib/auth";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const publicLinks = [
-  { label: "Discover", href: "/discover" },
-  { label: "Platform", href: "/overview" },
-  { label: "Editorial", href: "/stories" },
-  { label: "Research", href: "/research" },
-  { label: "Publications", href: "/publications" },
-  { label: "Topics", href: "/topics" },
-  { label: "Documentation", href: "/documentation" },
+  { label: "Discover", href: "/discover", menu: [{ label: "All work", href: "/discover" }, { label: "Editorial", href: "/stories" }, { label: "Research", href: "/research" }, { label: "Topics", href: "/topics" }, { label: "Authors", href: "/authors" }] },
+  { label: "Platform", href: "/overview", menu: [{ label: "Overview", href: "/overview" }, { label: "Features", href: "/features" }, { label: "Research workspace", href: "/investigations" }, { label: "Editorial studio", href: "/editorial/submissions" }] },
+  { label: "Publications", href: "/publications", menu: [{ label: "Browse publications", href: "/publications" }, { label: "Explore by topic", href: "/topics" }] },
+  { label: "Resources", href: "/documentation", menu: [{ label: "Documentation", href: "/documentation" }, { label: "Getting started", href: "/getting-started" }, { label: "Help centre", href: "/help" }, { label: "API & developers", href: "/developers" }, { label: "Editorial standards", href: "/editorial-standards" }] },
+  { label: "About", href: "/about", menu: [{ label: "About THANATOS", href: "/about" }, { label: "Mission", href: "/mission" }, { label: "Approach", href: "/approach" }, { label: "Contact", href: "/contact" }] },
 ];
 
 export function Header() {
@@ -65,9 +63,16 @@ export function Header() {
           <span>THANATOS</span>
         </Link>
         <nav id="main-navigation" className={menuOpen ? "main-nav main-nav-open" : "main-nav"} aria-label="Main navigation">
-          {publicLinks.map(({ label, href }) => {
+          {publicLinks.map(({ label, href, menu }) => {
             const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
-            return <Link key={href} className={active ? "active" : ""} href={href} onClick={closeMenu}>{label}</Link>;
+            return (
+              <div className="nav-menu" key={href}>
+                <Link className={active ? "active" : ""} href={href} onClick={closeMenu}>{label}</Link>
+                <div className="nav-dropdown" role="menu">
+                  {menu.map((item) => <Link role="menuitem" href={item.href} key={item.href} onClick={closeMenu}><span>{item.label}</span><small>↗</small></Link>)}
+                </div>
+              </div>
+            );
           })}
           <Link className="mobile-search-link" href="/search" onClick={closeMenu}>Search THANATOS</Link>
           {user && <Link className="mobile-studio-link" href="/studio" onClick={closeMenu}>Research studio</Link>}

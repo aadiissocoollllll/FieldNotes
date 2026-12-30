@@ -35,6 +35,23 @@ export default function HomePage() {
         <p>Reporting is a process, not a post.<br /><em>Keep every part of it connected.</em></p>
         <span className="intro-note">From the first source<br />to the published correction.</span>
       </section>
+      <section className="home-discovery" aria-labelledby="home-discovery-title">
+        <div>
+          <span className="eyebrow"><span className="eyebrow-line" /> SEARCH THE PUBLIC RECORD</span>
+          <h2 id="home-discovery-title">Find work by <em>question, field or publication.</em></h2>
+        </div>
+        <form action="/search" className="home-discovery-search">
+          <label className="sr-only" htmlFor="home-search">Search THANATOS</label>
+          <input id="home-search" name="q" type="search" placeholder="Search articles, research, topics or authors" />
+          <button type="submit" className="button button-dark">Search <span aria-hidden="true">↗</span></button>
+        </form>
+        <nav className="home-discovery-links" aria-label="Popular discovery paths">
+          <Link href="/research">Research papers</Link>
+          <Link href="/publications">Publications</Link>
+          <Link href="/topics">Topics</Link>
+          <Link href="/authors">Authors</Link>
+        </nav>
+      </section>
       <section className="principles-section">
         <div className="section-heading"><div><span className="eyebrow eyebrow-light"><span className="eyebrow-line" /> ONE HOME FOR THE WHOLE STORY</span><h2>From the first lead<br />to the <em>lasting record.</em></h2></div><p>Research tools and publishing, connected by design. Your confidential workspace stays yours. Your published work stands on its own.</p></div>
         <div className="principle-grid">

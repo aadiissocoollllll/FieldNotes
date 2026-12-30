@@ -251,6 +251,21 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Sign-in fails", body: "Confirm email verification, account status and OAuth callback configuration. Password sign-up and OAuth availability depend on server environment settings." },
     { title: "Publication is missing", body: "Confirm the article status is PUBLISHED and public visibility rules pass. A draft or submitted article is not expected in public discovery." }
   ]),
+  "/documentation/platform": makePage("DOCUMENTATION", "Platform concepts", "THANATOS has distinct private research, editorial review and public publication experiences.", [
+    { title: "Private workspace", body: "Investigations, sources, notes and timeline records belong to authorized members." },
+    { title: "Editorial workflow", body: "Drafts can be submitted to publications and reviewed by authorized owners and editors." },
+    { title: "Public discovery", body: "Only public published records appear in public search and directory pages." }
+  ]),
+  "/documentation/research": makePage("DOCUMENTATION", "Research discovery", "The research directory presents published research and technical documents with available metadata.", [
+    { title: "Document types", body: "The directory supports research papers, research notes, working papers, white papers, technical reports, policy briefs, case studies and dataset descriptions." },
+    { title: "Filters", body: "Search and document-type filters use public article endpoints. Only published public work is returned." },
+    { title: "Review status", body: "THANATOS does not label work peer-reviewed unless a documented publication process establishes that status." }
+  ]),
+  "/documentation/security": makePage("DOCUMENTATION", "Platform security", "Security guidance describes implemented controls and the boundaries they do not cover.", [
+    { title: "Access control", body: "Private investigation and messaging routes require server-side membership checks." },
+    { title: "Data protection", body: "Selected private fields and files use encryption. The platform does not provide end-to-end encryption or guarantee anonymity." },
+    { title: "Reporting", body: "Use the security disclosure route only after a monitored security contact is operator-verified." }
+  ]),
   "/developers/quickstart": makePage("DEVELOPER RESOURCES", "Local quick start", "Start the repository from the root workspace after installing dependencies and configuring environment variables.", [
     { title: "Install and run", body: "Run npm install at the repository root, copy and adapt .env.example values, and use npm run dev for the web, API and worker when local infrastructure is available." },
     { title: "Verify", body: "Check /live for process liveness and /ready for database and Redis readiness on the API origin." }

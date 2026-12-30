@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
 type SearchArticle = {
@@ -22,10 +23,13 @@ type SearchResult = {
   authors: { name: string; username: string; avatarUrl: string | null; bio: string }[];
 };
 
-export default function SearchPage() {
-  const [query, setQuery] = useState("");
-  const [submitted, setSubmitted] = useState("");
-  const [type, setType] = useState("all");
+function SearchContent() {
+  const searchParams = useSearchParams();
+  const initialQuery = searchParams.get("q")?.trim() || "";
+  const initialType = searchParams.get("type") || "all";
+  const [query, setQuery] = useState(initialQuery);
+  const [submitted, setSubmitted] = useState(initialQuery);
+  const [type, setType] = useState(["all","articles","topics","publications","authors"].includes(initialType) ? initialType : "all");
   const [result, setResult] = useState<SearchResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -89,5 +93,13 @@ export default function SearchPage() {
         )}
       </main>
     </div>
+  );
+}
+
+export default function SearchPage() {
+  return (
+    <Suspense fallback={<div className="page-loading">Preparing search…</div>}>
+      <SearchContent />
+    </Suspense>
   );
 }
