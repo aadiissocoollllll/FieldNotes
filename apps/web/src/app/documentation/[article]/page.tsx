@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { informationPages } from "@/config/information-pages";
+import { InformationSections } from "@/components/information-sections";
 
 export function generateStaticParams() {
   return Object.keys(informationPages)
@@ -42,16 +43,13 @@ export default async function DocumentationArticlePage({ params }: { params: Pro
           <span className="eyebrow"><span className="eyebrow-line" /> {page.eyebrow}</span>
           <h1>{page.title}</h1>
           <p>{page.lede}</p>
-          <dl className="information-meta"><div><dt>Version</dt><dd>0.1</dd></div><div><dt>Last updated</dt><dd>2026-12-30</dd></div></dl>
+          <dl className="information-meta">
+            <div><dt>Document type</dt><dd>Product guide</dd></div>
+            <div><dt>Applies to</dt><dd>Current application behavior</dd></div>
+            <div><dt>Sections</dt><dd>{page.sections.length.toString().padStart(2, "0")}</dd></div>
+          </dl>
         </header>
-        <div className="information-content">
-          {page.sections.map((section, index) => (
-            <section id={`section-${index + 1}`} className="information-section" key={section.title}>
-              <span className="information-index">{String(index + 1).padStart(2, "0")}</span>
-              <div><h2>{section.title}</h2><p>{section.body}</p></div>
-            </section>
-          ))}
-        </div>
+        <InformationSections sections={page.sections} />
         <nav className="information-next" aria-label="Documentation article navigation">
           <div>{previous && previousPath && <Link href={previousPath}><span>← Previous guide</span>{previous.title}</Link>}</div>
           <div>{next && nextPath && <Link href={nextPath}><span>Next guide →</span>{next.title}</Link>}</div>

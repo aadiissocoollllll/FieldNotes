@@ -38,7 +38,7 @@ export async function extractDocumentText(buffer: Buffer, mimeType: string): Pro
     ignoreNotes: true,
     abortSignal: AbortSignal.timeout(60_000)
   });
-  const text = ast.toText().replace(/\u0000/g, "").trim();
+  const text = (await ast.to("text")).value.replace(/\u0000/g, "").trim();
   return {
     text: text.slice(0, MAX_EXTRACTED_TEXT_CHARACTERS),
     partial: text.length > MAX_EXTRACTED_TEXT_CHARACTERS

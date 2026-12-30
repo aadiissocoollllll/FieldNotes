@@ -1,0 +1,31 @@
+import type { InformationPage } from "@/config/information-pages";
+
+function InlineCodeText({ text }: { text: string }) {
+  return text.split(/(`[^`]+`)/g).map((part, index) =>
+    part.startsWith("`") && part.endsWith("`")
+      ? <code key={index}>{part.slice(1, -1)}</code>
+      : part
+  );
+}
+
+export function InformationSections({ sections }: { sections: InformationPage["sections"] }) {
+  return (
+    <div className="information-content">
+      {sections.map((section, index) => (
+        <section id={`section-${index + 1}`} className="information-section" key={section.title}>
+          <span className="information-index">{String(index + 1).padStart(2, "0")}</span>
+          <div>
+            <h2>{section.title}</h2>
+            <p><InlineCodeText text={section.body} /></p>
+            {section.code && (
+              <div className="information-code-example" aria-label={`${section.codeLanguage ?? "text"} example`}>
+                <span>{section.codeLanguage ?? "text"}</span>
+                <pre><code>{section.code}</code></pre>
+              </div>
+            )}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}

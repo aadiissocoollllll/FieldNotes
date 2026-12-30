@@ -18,4 +18,6 @@ For each new or materially changed user-facing feature, update all applicable it
 - Do not claim email delivery, production deployment, legal approval, accessibility conformance, or security certification without evidence.
 - Mark policies as drafts until operator and qualified legal review is complete.
 - Prefer instructions that name the current route, action, and expected result.
+- Render API paths, parameters, commands, and configuration names as code; include runnable examples only when the route and options are verified against the current implementation.
+- Show version numbers, review dates, and status labels only when backed by maintained release or review data.
 - Remove or update navigation when a route is unavailable; do not use placeholder destinations.

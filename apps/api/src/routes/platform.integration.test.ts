@@ -17,12 +17,13 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
   process.env.SESSION_SECRET ||= "integration-test-session-secret-long-enough";
   process.env.ENCRYPTION_KEY ||= Buffer.alloc(32, 7).toString("base64");
 
-  const [{ database }, { issueSession }, { platformRoutes }, { investigationRoutes }, { closeQueues }, { ArticleStatus, MemberRole, SubmissionStatus }] = await Promise.all([
+  const [{ database }, { issueSession }, { platformRoutes }, { investigationRoutes }, { closeQueues }, { closeAuthRateLimit }, { ArticleStatus, MemberRole, SubmissionStatus }] = await Promise.all([
     import("../config/database"),
     import("../middleware/authenticate"),
     import("./platform.routes"),
     import("./investigation.routes"),
     import("../config/queue"),
+    import("../config/auth-rate-limit"),
     import("../generated/prisma/client")
   ]);
   const app = express();
@@ -56,14 +57,17 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     const address = server.address();
     assert.ok(address && typeof address !== "string");
     const origin = `http://127.0.0.1:${address.port}`;
-    const request = (path: string, method: string, body?: object, cookie?: string) => fetch(`${origin}${path}`, {
-      method,
-      headers: {
-        ...(body ? { "content-type": "application/json" } : {}),
-        ...(cookie ? { cookie } : {})
-      },
-      ...(body ? { body: JSON.stringify(body) } : {})
-    });
+    const request = async (path: string, method: string, body?: object, cookie?: string) => {
+      return fetch(`${origin}${path}`, {
+        method,
+        headers: {
+          ...(body ? { "content-type": "application/json" } : {}),
+          ...(cookie ? { cookie } : {})
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+        signal: AbortSignal.timeout(15_000)
+      });
+    };
     const owner = await database.user.create({
       data: {
         email: ownerEmail,
@@ -323,7 +327,6 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     if (editorId) await database.user.deleteMany({ where: { id: editorId } });
     if (readerId) await database.user.deleteMany({ where: { id: readerId } });
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    await closeQueues();
-    await database.$disconnect();
+    await Promise.all([closeQueues(), closeAuthRateLimit(), database.$disconnect()]);
   }
 });

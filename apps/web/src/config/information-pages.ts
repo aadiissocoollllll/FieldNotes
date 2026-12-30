@@ -2,7 +2,7 @@ export type InformationPage = {
   eyebrow: string;
   title: string;
   lede: string;
-  sections: { title: string; body: string }[];
+  sections: { title: string; body: string; code?: string; codeLanguage?: "bash" | "json" }[];
   status?: "coming-soon" | "draft";
 };
 
@@ -68,10 +68,11 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "No published SDKs or webhook guarantees", body: "There are currently no official SDKs or webhook delivery endpoints. Those capabilities are marked as planned rather than documented as available." }
   ]),
   "/developers/api": makePage("API OVERVIEW", "The current API, by route group.", "Base path: /api/v1. JSON endpoints use standard HTTP status codes. Authenticated routes use the THANATOS session cookie; public discovery routes do not require a session.", [
-    { title: "Public routes", body: "GET /public/articles (optional q search, up to 30 results); GET /public/publications (up to 50); GET /public/publications/:slug; GET /public/articles/:publicationSlug/:articleSlug; GET /public/authors/:username." },
+    { title: "Public routes", body: "GET `/public/articles` supports q, section, format, topic, publication, author, since, and contentType filters, plus numeric page/pageSize pagination (default pageSize 12, maximum 50). Search matches title, subtitle, and excerpt. GET `/public/publications` uses numeric page/pageSize pagination (default and maximum 50). Detail routes are GET `/public/publications/:slug`, GET `/public/articles/:publicationSlug/:articleSlug`, and GET `/public/authors/:username`." },
+    { title: "Unauthenticated discovery request", body: "This local example requests a public article listing. The API returns an articles array and numeric pagination metadata; no session cookie is required for this public route.", codeLanguage: "bash", code: "curl --get \"http://localhost:4000/api/v1/public/articles\" \\\n  --data-urlencode \"q=field notes\" \\\n  --data \"page=1\" \\\n  --data \"pageSize=12\"" },
     { title: "Authentication", body: "POST /auth/register creates an unverified account and emails a link; GET /auth/verify-email?token=... verifies it; POST /auth/resend-verification can resend the link. POST /auth/login creates a session after verification; POST /auth/logout clears it; GET /auth/me returns the current account. POST /auth/request-password-reset and POST /auth/reset-password recover a password. Google OAuth is available at GET /auth/google and GET /auth/google/callback when configured. Production signup is disabled unless enabled; password signup requires both ALLOW_PUBLIC_SIGNUP=true and ALLOW_PASSWORD_SIGNUP=true. Auth limits use Redis, including per-IP and per-email limits on sensitive actions." },
     { title: "Research, articles and editorial", body: "Authenticated routes include GET/POST /investigations, GET/PATCH /investigations/:id, source/note/timeline creation under an investigation, POST /files/:sourceId, GET /files/:fileId/content, article create/read/update/submit/reference/publish routes, publication create/list, editorial submission list/review, and article corrections. Investigation and publication roles are checked by the API." },
-    { title: "Current limitations", body: "Public article search is a simple title/excerpt match, the listing endpoints use fixed result caps, and cursor pagination, webhooks and public SDKs are not implemented. Errors use a JSON { error } response; protected routes return 401 when a session is missing and authorization failures do not disclose private records." }
+    { title: "Current limitations", body: "Public article search matches title, subtitle, and excerpt; article and publication listings support numeric page/pageSize pagination but do not expose cursor pagination. Webhooks and public SDKs are not implemented. Errors use a JSON `{ error }` response; protected routes return 401 when a session is missing and authorization failures do not disclose private records." }
   ]),
   "/developers/authentication": makePage("API AUTHENTICATION", "Email-verified sessions for the web application.", "The API uses an HttpOnly session cookie for its browser-based authentication flow. Passwords use bcrypt; verification and reset tokens are single-use, expire after 30 minutes, and are stored as hashes.", [
     { title: "Sign in and registration", body: "Register with an email address, name and password of at least 12 characters. Verify the emailed link before signing in. Password-reset requests use a generic response; resetting a password invalidates prior sessions. Google OAuth is also available when configured." },
@@ -359,9 +360,10 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Common status codes", body: "401 means no valid session; 403 means the request is authenticated but not authorized; 404 means the resource or route is unavailable; 422 or 400 means validation failed; 429 means rate limits were reached." },
     { title: "Identifiers", body: "Responses may include an x-request-id header. Include that identifier in an operator report, without copying secrets or private request bodies." }
   ]),
-  "/developers/api/pagination": makePage("DEVELOPER RESOURCES", "Pagination", "Some discovery endpoints use fixed result caps rather than cursor pagination.", [
-    { title: "Current behavior", body: "Public article and publication listing routes document fixed limits. The global platform currently does not publish a cursor contract." },
-    { title: "Do not assume", body: "Clients must not assume next-page links or cursor tokens. Those capabilities are planned unless a route explicitly returns them." }
+  "/developers/api/pagination": makePage("DEVELOPER RESOURCES", "Pagination", "Public article and publication listings accept numeric page and pageSize parameters; they do not currently use cursor tokens.", [
+    { title: "Articles", body: "GET `/public/articles` defaults to page 1 and pageSize 12. page accepts 1–10,000 and pageSize accepts 1–50. The response includes page, pageSize, total, and totalPages in its pagination object." },
+    { title: "Publications", body: "GET `/public/publications` defaults to page 1 and pageSize 50. page accepts 1–10,000 and pageSize accepts 1–50. The response includes page, pageSize, total, and totalPages." },
+    { title: "Do not assume", body: "Clients must not assume next-page links or cursor tokens. Increment the numeric page parameter and use the returned totalPages value to determine whether another page is available." }
   ]),
   "/developers/rate-limits": makePage("DEVELOPER RESOURCES", "Rate limits", "Sensitive authentication operations use Redis-backed limits when Redis is configured.", [
     { title: "Scope", body: "Limits may apply by IP, email or account operation. Registration, verification, password reset and login flows have separate controls." },

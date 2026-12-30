@@ -20,8 +20,26 @@ const copy: Record<string, { eyebrow: string; title: string; description: string
   REVIEW_ARTICLE: { eyebrow: "SCHOLARLY REVIEW", title: "Review articles", description: "Critical reviews that compare and evaluate the current state of a field.", label: "Latest review articles" }
 };
 
+const guideByContentType: Record<keyof typeof copy, { href: string; label: string; description: string }> = {
+  STORY: { href: "/documentation/publishing", label: "Publishing workflow", description: "How drafts move through submission, review, and publication." },
+  ARTICLE: { href: "/documentation/publishing", label: "Publishing workflow", description: "How drafts move through submission, review, and publication." },
+  INVESTIGATION: { href: "/documentation/workspaces", label: "Research workspace guide", description: "How private sources, notes, and timeline entries are organized." },
+  RESEARCH_PAPER: { href: "/documentation/research-collections", label: "Research document guide", description: "Document types, public visibility, and current collection limits." },
+  RESEARCH_NOTE: { href: "/documentation/research-collections", label: "Research document guide", description: "Document types, public visibility, and current collection limits." },
+  WHITE_PAPER: { href: "/documentation/white-papers", label: "White-paper guide", description: "Create, save, preview, and manage a typed white-paper draft." },
+  TECHNICAL_REPORT: { href: "/documentation/research-collections", label: "Research document guide", description: "Document types, public visibility, and current collection limits." },
+  RESEARCH_BRIEF: { href: "/documentation/research-collections", label: "Research document guide", description: "Document types, public visibility, and current collection limits." },
+  POLICY_BRIEF: { href: "/documentation/research-collections", label: "Research document guide", description: "Document types, public visibility, and current collection limits." },
+  WORKING_PAPER: { href: "/documentation/research-collections", label: "Research document guide", description: "Document types, public visibility, and current collection limits." },
+  CASE_STUDY: { href: "/documentation/research-collections", label: "Research document guide", description: "Document types, public visibility, and current collection limits." },
+  DATASET: { href: "/documentation/research-collections", label: "Research document guide", description: "Document types, public visibility, and current collection limits." },
+  LITERATURE_REVIEW: { href: "/documentation/research-collections", label: "Research document guide", description: "Document types, public visibility, and current collection limits." },
+  REVIEW_ARTICLE: { href: "/documentation/research-collections", label: "Research document guide", description: "Document types, public visibility, and current collection limits." }
+};
+
 export function ContentDirectory({ contentType }: { contentType: keyof typeof copy }) {
   const item = copy[contentType];
+  const guide = guideByContentType[contentType];
   const research = ["RESEARCH_PAPER", "RESEARCH_NOTE", "WHITE_PAPER", "TECHNICAL_REPORT", "RESEARCH_BRIEF", "POLICY_BRIEF", "WORKING_PAPER", "CASE_STUDY", "DATASET"].includes(contentType);
   return (
     <div className={`public-page ${research ? "content-directory-research" : "content-directory-editorial"}`}>
@@ -29,6 +47,11 @@ export function ContentDirectory({ contentType }: { contentType: keyof typeof co
         <div><span className="eyebrow"><span className="eyebrow-line" /> {item.eyebrow}</span><h1>{item.title}</h1><p>{item.description}</p></div>
       </header>
       <section className="public-feed">
+        <aside className="directory-guide" aria-label={`Guide for ${item.title}`}>
+          <span className="eyebrow">READING GUIDE</span>
+          <p>{guide.description}</p>
+          <Link href={guide.href}>{guide.label}<span aria-hidden="true">↗</span></Link>
+        </aside>
         <div className="feed-heading"><div><span className="eyebrow">PUBLISHED WORK</span><h2>{item.label}</h2></div><Link href="/search">Search THANATOS ↗</Link></div>
         <ArticleList contentType={contentType} />
       </section>

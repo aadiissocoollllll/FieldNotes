@@ -19,6 +19,26 @@ test("public discovery routes render", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /Follow a question/i })).toBeVisible();
 });
 
+test("documentation search and reference pages explain current workflows", async ({ page }) => {
+  await page.goto("/documentation");
+  await expect(page.getByRole("heading", { name: /Understand the work/i })).toBeVisible();
+  const search = page.getByRole("searchbox", { name: "Search the documentation" });
+  await search.fill("white paper");
+  await expect(page.getByText("1 guide found")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Create and manage a typed white-paper draft/i })).toBeVisible();
+  await search.fill("");
+  await expect(page.getByText("Search by workflow, document type, or technical term.")).toBeVisible();
+
+  await page.goto("/developers/api");
+  await expect(page.getByRole("heading", { name: /current API, by route group/i })).toBeVisible();
+  await expect(page.locator(".information-code-example code")).toContainText("curl --get");
+
+  await page.goto("/developers/api/pagination");
+  await expect(page.getByRole("heading", { name: "Pagination" })).toBeVisible();
+  await expect(page.getByText(/pageSize 12/i)).toBeVisible();
+  await expect(page.getByText(/pageSize accepts 1–50/i)).toBeVisible();
+});
+
 test("recommended route aliases resolve", async ({ page }) => {
   for (const path of ["/explore", "/feed", "/library", "/dashboard", "/write", "/privacy", "/terms", "/contact", "/help"]) {
     const response = await page.goto(path);

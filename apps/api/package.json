@@ -7,15 +7,12 @@
     "dev": "tsx watch src/server.ts",
     "build": "npm run db:generate && tsc -p tsconfig.json",
     "start": "node dist/server.js",
-    "test": "tsx --test src/services/discovery.test.ts src/services/google-identity.test.ts src/services/github-identity.test.ts src/services/signup-policy.test.ts src/services/storage.test.ts src/services/file-signatures.test.ts src/services/media-visibility.test.ts src/services/auth-tokens.test.ts src/services/support-email.test.ts src/routes/auth.oauth.test.ts src/routes/auth.integration.test.ts src/routes/platform.integration.test.ts src/routes/support.integration.test.ts",
+    "test": "tsx --test src/services/discovery.test.ts src/services/google-identity.test.ts src/services/github-identity.test.ts src/services/signup-policy.test.ts src/services/storage.test.ts src/services/file-signatures.test.ts src/services/media-visibility.test.ts src/services/auth-tokens.test.ts src/services/support-email.test.ts src/config/postgres-connection.test.ts src/routes/auth.oauth.test.ts src/routes/auth.integration.test.ts src/routes/platform.integration.test.ts src/routes/support.integration.test.ts",
     "test:smtp": "tsx src/scripts/smtp-smoke.ts",
     "storage:smoke": "node dist/scripts/storage-smoke.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:generate": "node scripts/prisma.mjs generate",
     "db:migrate": "node scripts/prisma.mjs migrate deploy"
-  },
-  "overrides": {
-    "htmlparser2": "^9.1.0"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1197.0",

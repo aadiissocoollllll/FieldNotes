@@ -23,4 +23,6 @@ Status: Current repository inventory. This is an implementation record, not a pu
 
 Routes must be removed from public navigation if their implementation status changes. `Available for review` means a route exists and may describe implemented behavior; it does not mean legal approval or full feature completion.
 
-The documentation centre supplies a searchable category index, article table of contents, and contextual previous/next links. These navigation features do not replace review of article accuracy against the current API and UI.
+The documentation centre supplies a searchable category index, a private-research → editorial-review → public-record workflow map, article table of contents, and contextual previous/next links. Public research and editorial directories link to the guide appropriate to each document type. The developer portal documents implemented route groups, numeric pagination limits, and a local public-request example.
+
+Documentation search matches guide titles, routes, and summaries. Article metadata identifies the document as a product guide and describes its implementation scope; it does not display a fabricated release version or hard-coded review date. Navigation features do not replace review of article accuracy against the current API and UI.
