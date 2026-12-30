@@ -36,7 +36,15 @@ test("documentation search and reference pages explain current workflows", async
   await page.goto("/developers/api/pagination");
   await expect(page.getByRole("heading", { name: "Pagination" })).toBeVisible();
   await expect(page.getByText(/pageSize 12/i)).toBeVisible();
-  await expect(page.getByText(/pageSize accepts 1–50/i)).toBeVisible();
+  await expect(page.getByText(/pageSize accepts 1–50/i).first()).toBeVisible();
+
+  await page.goto("/documentation/accounts");
+  await expect(page.getByText(/creates an unverified account/i)).toBeVisible();
+  await expect(page.getByText("Document version")).toHaveCount(0);
+
+  await page.goto("/research-papers");
+  await expect(page.getByRole("heading", { name: "Interpret publication status carefully" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Assess the record" })).toBeVisible();
 });
 
 test("recommended route aliases resolve", async ({ page }) => {

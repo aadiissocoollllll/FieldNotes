@@ -33,13 +33,6 @@ export default async function InformationPage({ params }: { params: Promise<{ sl
         <span className="eyebrow"><span className="eyebrow-line" /> {page.eyebrow}</span>
         <h1>{page.title}</h1>
         <p>{page.lede}</p>
-        {(path.startsWith("/documentation") || path.startsWith("/developers") || path.startsWith("/editorial-") || path.startsWith("/research-integrity") || path.startsWith("/legal")) && (
-          <dl className="information-meta">
-            <div><dt>Document version</dt><dd>0.1</dd></div>
-            <div><dt>Effective date</dt><dd>{page.status === "draft" ? "Not set — draft" : "Review required"}</dd></div>
-            <div><dt>Last updated</dt><dd>2026-12-30</dd></div>
-          </dl>
-        )}
         {page.status && (
           <span className={`information-status information-status-${page.status}`}>
             {page.status === "draft" ? "Draft — review required before launch" : "Not available yet"}

@@ -2,7 +2,13 @@ export type InformationPage = {
   eyebrow: string;
   title: string;
   lede: string;
-  sections: { title: string; body: string; code?: string; codeLanguage?: "bash" | "json" }[];
+  sections: {
+    title: string;
+    body: string;
+    paragraphs?: string[];
+    code?: string;
+    codeLanguage?: "bash" | "json";
+  }[];
   status?: "coming-soon" | "draft";
 };
 
@@ -16,7 +22,8 @@ const makePage = (
 
 export const informationPages: Record<string, InformationPage> = {
   "/docs/deployment": makePage("DOCUMENTATION", "Production deployment", "THANATOS uses Vercel for the Next.js frontend and persistent hosts for the Express API and BullMQ worker.", [
-    { title: "Frontend", body: "Deploy apps/web as a Next.js project. Set NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SITE_URL, SITE_URL and THANATOS_API_INTERNAL_URL to the deployed HTTPS origins." },
+    { title: "Vercel project root", body: "The website project uses apps/web as its root directory and the Next.js framework.", paragraphs: ["The monorepo lockfile lives at the repository root. The configured install command returns to that root and runs `npm ci`, which requires package.json and package-lock.json to remain synchronized."] },
+    { title: "Frontend environment", body: "Set NEXT_PUBLIC_API_URL to the API's HTTPS origin and /api/v1 base path. Set SITE_URL or NEXT_PUBLIC_SITE_URL to the website's canonical HTTPS origin.", paragraphs: ["For server-side API rewrites, configure FIELDNOTES_API_INTERNAL_URL or THANATOS_API_INTERNAL_URL when the API origin differs from the browser-facing URL. Avoid hard-coded deployment hosts in rewrite rules."] },
     { title: "API", body: "Build and run apps/api as a persistent service. Run migrations before release, use /ready for traffic eligibility and supply PostgreSQL, Redis, signing keys, storage and email configuration." },
     { title: "Worker", body: "Build and run apps/worker as a separate always-on process using the same Redis instance and queue name as the API. Configure restart-on-failure and observe fieldnotes:worker:last-seen." },
     { title: "External dependencies", body: "Managed PostgreSQL, Redis, object storage, transactional email and OAuth credentials are operator-supplied. No production deployment is claimed until those services are configured and verified." }
@@ -78,7 +85,7 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Sign in and registration", body: "Register with an email address, name and password of at least 12 characters. Verify the emailed link before signing in. Password-reset requests use a generic response; resetting a password invalidates prior sessions. Google OAuth is also available when configured." },
     { title: "Recovery endpoints", body: "POST /auth/resend-verification resends verification instructions; POST /auth/request-password-reset starts password recovery; POST /auth/reset-password consumes the emailed token and sets a new password. Email delivery uses the API's server-only SMTP settings." },
     { title: "Request access", body: "Browser API requests include credentials. Do not copy a user's session cookie into logs, client-side storage or shared examples. Protected endpoints enforce authentication and role checks." },
-    { title: "Google OAuth callback", body: "The default local callback is http://localhost:4000/api/v1/auth/google/callback. In production, use https://thanatos-snowy.vercel.app/api/v1/auth/google/callback and proxy /api/* to https://thanatos-api.vercel.app. Configure the exact same URL in Google Cloud Console and in GOOGLE_REDIRECT_URI." }
+    { title: "Google OAuth callback", body: "Configure the callback route at `/api/v1/auth/google/callback` on the selected public API or proxied site origin. Set GOOGLE_REDIRECT_URI to that exact HTTPS URL and register the identical URL with the OAuth provider.", paragraphs: ["When the site proxies /api/v1 to a separate API origin, verify that the proxy forwards the callback request and that the API's configured redirect URI uses the same public origin users will reach. Do not reuse a preview URL for production OAuth configuration."] }
   ]),
   "/developers/webhooks": makePage("DEVELOPER ROADMAP", "Webhooks are not available yet.", "The current API does not deliver webhook events. Do not rely on webhook behavior for integrations.", [
     { title: "Current alternative", body: "Use the documented HTTP routes and their current response behavior. There is no event signing secret, retry policy or delivery guarantee to configure at this time." }
@@ -280,21 +287,21 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Current scope", body: "Use this documentation only for workflows implemented in the repository. Features described elsewhere as planned are not documented as available." }
   ]),
   "/documentation/accounts": makePage("DOCUMENTATION", "Accounts and sign-in", "Create, verify and recover an account using the current authentication routes.", [
-    { title: "Registration", body: "The sign-up form sends account details to the API. Password registration is disabled by default in production unless ALLOW_PUBLIC_SIGNUP and ALLOW_PASSWORD_SIGNUP are explicitly enabled." },
-    { title: "Email verification", body: "Where email delivery is configured, registration sends a verification link. Verification is required before password sign-in. Links expire and are consumed once." },
-    { title: "Password recovery", body: "The forgot-password flow requests a reset link. Resetting a password changes the account credential and invalidates existing sessions." }
+    { title: "Registration", body: "The sign-up form sends account details to the API. Password registration is disabled by default in production unless ALLOW_PUBLIC_SIGNUP and ALLOW_PASSWORD_SIGNUP are explicitly enabled.", paragraphs: ["A successful registration creates an unverified account; it does not create an authenticated session. The verification link must be completed before password sign-in is available."] },
+    { title: "Email verification", body: "Where email delivery is configured, registration sends a verification link. Verification is required before password sign-in. Links expire and are consumed once.", paragraphs: ["If the message does not arrive, use the resend-verification action and check that the deployment's mail provider and sender configuration are operational. Do not share verification links or tokens."] },
+    { title: "Password recovery", body: "The forgot-password flow requests a reset link. Resetting a password changes the account credential and invalidates existing sessions.", paragraphs: ["The request response is intentionally generic so the interface does not confirm whether an email address belongs to an account. Reset links are single-use and time-limited."] }
   ]),
   "/documentation/workspaces": makePage("DOCUMENTATION", "Research workspaces", "Investigations are private containers for sources, notes and timelines.", [
-    { title: "Create an investigation", body: "Open the research studio and create an investigation with a title and working description." },
-    { title: "Add material", body: "Authorized members can add source records, private notes and dated timeline events. Source files use access-checked storage." },
-    { title: "Keep it private", body: "Investigation membership controls private reads and edits. Publication membership is separate and does not grant research access." }
+    { title: "Create an investigation", body: "Open the research studio and create an investigation with a title and working description.", paragraphs: ["Use a clear working title and enough context for invited collaborators to understand the reporting question. Investigation access is controlled separately from publication roles."] },
+    { title: "Add material", body: "Authorized members can add source records, private notes and dated timeline events. Source files use access-checked storage.", paragraphs: ["Keep the source record, note and event attached to the investigation where the research took place. File retrieval is checked by the API rather than exposed as a public directory."] },
+    { title: "Keep it private", body: "Investigation membership controls private reads and edits. Publication membership is separate and does not grant research access.", paragraphs: ["Only material deliberately included in an article or its public references is intended to move into the publication workflow. Never treat a published article as a disclosure of the complete working file."] }
   ]),
   "/documentation/documents": makePage("DOCUMENTATION", "Documents and drafts", "Articles and documents use the studio, with server-side status and permission checks.", [
-    { title: "Choose a collection", body: "Open /studio/articles for editorial work, or use /studio/white-papers, /studio/research-papers, /studio/research-notes, /studio/working-papers, /studio/technical-reports, /studio/research-briefs, /studio/policy-briefs, /studio/case-studies, /studio/datasets, /studio/literature-reviews or /studio/review-articles for a specific research type. Each collection lists only your documents of that type." },
-    { title: "Create and edit", body: "Choose Create in a collection to open the shared editor with that document type selected. Open a row to edit the document by its ID. Search, status filters and sorting only change the current collection view." },
+    { title: "Choose a collection", body: "Open /studio/articles for editorial work, or use /studio/white-papers, /studio/research-papers, /studio/research-notes, /studio/working-papers, /studio/technical-reports, /studio/research-briefs, /studio/policy-briefs, /studio/case-studies, /studio/datasets, /studio/literature-reviews or /studio/review-articles for a specific research type. Each collection lists only your documents of that type.", paragraphs: ["The content type identifies the document's intended format; it does not imply editorial acceptance, peer review, institutional approval or a specific citation style."] },
+    { title: "Create and edit", body: "Choose Create in a collection to open the shared editor with that document type selected. Open a row to edit the document by its ID. Search, status filters and sorting only change the current collection view.", paragraphs: ["The API remains the source of truth for document ownership and status. Switching tabs, sorting or searching does not change the saved article record."] },
     { title: "Archived documents", body: "Archived work remains visible in Studio and can be found by selecting the Archived status. Public discovery pages do not show archived documents." },
     { title: "Save and recover", body: "Saving persists article fields and content. A successful save state is shown only after the API confirms the update." },
-    { title: "Visibility", body: "Drafts, submissions and private documents are not public. Published routes require the article to be PUBLISHED and public visibility rules to pass." }
+    { title: "Visibility", body: "Drafts, submissions and private documents are not public. Published routes require the article to be PUBLISHED and public visibility rules to pass.", paragraphs: ["A document appearing in your Studio collection is not evidence that it appears in public search. Verify its publication state and public article page separately."] }
   ]),
   "/documentation/white-papers": makePage("USER GUIDE", "Create and manage a white paper", "A white paper is a structured document for explaining a problem, evidence, analysis and a proposed response. In THANATOS, it is a typed document in your private Studio collection until it is deliberately published.", [
     { title: "Who can use this page", body: "The Studio collection and editor require an authenticated account. The API returns only documents owned by the signed-in author for this personal collection. Support staff do not gain access to a white paper through the support-ticket role." },
@@ -318,24 +325,24 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Related guides", body: "For the overall document workflow, read Documents and drafts. For publishing permissions, read Publishing workflow. For white-paper creation steps, see /documentation/white-papers." }
   ]),
   "/documentation/editor": makePage("DOCUMENTATION", "Writing editor", "The rich-text editor provides formatting actions that persist as structured article content.", [
-    { title: "Text formatting", body: "Available controls include paragraphs and headings, bold, italic, strike, inline code, blockquotes, lists, links and undo/redo." },
-    { title: "Advanced content", body: "The editor package supports image and table extensions where the article UI enables them. Tables, image handling and captions should be verified in the specific workflow before relying on them." },
-    { title: "Saving", body: "The editor sends content through the article update API. Refreshing or navigation should only follow a confirmed save, because unsaved client state is not a recovery guarantee." }
+    { title: "Text formatting", body: "Available controls include paragraphs and headings, bold, italic, strike, inline code, blockquotes, lists, links and undo/redo.", paragraphs: ["Use headings to establish a readable outline and list controls for grouped items. Formatting support is provided by the shared editor; it does not replace review of the rendered publication page."] },
+    { title: "Advanced content", body: "The editor package supports image and table extensions where the article UI enables them. Tables, image handling and captions should be verified in the specific workflow before relying on them.", paragraphs: ["The exact controls available can differ between editor surfaces. Confirm that an inserted element survives saving and appears correctly in preview before depending on it in a published document."] },
+    { title: "Saving", body: "The editor sends content through the article update API. Refreshing or navigation should only follow a confirmed save, because unsaved client state is not a recovery guarantee.", paragraphs: ["If the save request fails, keep the editor open, read the displayed error and retry. A visible saved state should follow API confirmation rather than an optimistic assumption."] }
   ]),
   "/documentation/publishing": makePage("DOCUMENTATION", "Publishing workflow", "Publication has distinct draft, submission, review and published states.", [
-    { title: "Draft", body: "Authors create and revise a draft that is not publicly discoverable." },
-    { title: "Submission and review", body: "An authorized submission moves the article into the publication review workflow. Editors can request revisions or approve or reject the submission." },
-    { title: "Publish", body: "Only a publication owner or editor can publish an approved article. The public page appears only after the API confirms publication." }
+    { title: "Draft", body: "Authors create and revise a draft that is not publicly discoverable.", paragraphs: ["Select the target publication and review the article's title, content and explicitly attached public references before submitting. Private research material remains separate."] },
+    { title: "Submission and review", body: "An authorized submission moves the article into the publication review workflow. Editors can request revisions or approve or reject the submission.", paragraphs: ["Review actions are performed by publication roles on the submission. A request for revision returns work to the author; it does not make the article public."] },
+    { title: "Publish", body: "Only a publication owner or editor can publish an approved article. The public page appears only after the API confirms publication.", paragraphs: ["After publishing, verify the public article page and its references. Corrections are recorded separately so later changes remain attributable."] }
   ]),
   "/documentation/privacy": makePage("DOCUMENTATION", "Privacy and permissions", "THANATOS separates public content, private research and account operations.", [
-    { title: "Public content", body: "Publication profiles and PUBLISHED public articles are returned through discovery routes." },
-    { title: "Private content", body: "Private investigations and their sources, notes and timeline records require authorized investigation membership." },
-    { title: "Private data protection", body: "The implementation applies access checks and selected encryption controls. It does not provide end-to-end encryption or guarantee anonymity." }
+    { title: "Public content", body: "Publication profiles and PUBLISHED public articles are returned through discovery routes.", paragraphs: ["Public visibility is intentional and distinct from a signed-in user's private Studio view. Review an article in its public route when checking what readers can access."] },
+    { title: "Private content", body: "Private investigations and their sources, notes and timeline records require authorized investigation membership.", paragraphs: ["Publication editors do not automatically receive investigation access when an article is submitted. The API enforces each membership boundary on protected operations."] },
+    { title: "Private data protection", body: "The implementation applies access checks and selected encryption controls. It does not provide end-to-end encryption or guarantee anonymity.", paragraphs: ["Do not use the platform as a substitute for a threat model, secure communications channel or newsroom source-protection procedure."] }
   ]),
   "/documentation/troubleshooting": makePage("DOCUMENTATION", "Troubleshooting", "Use observable checks to isolate account, API, publishing and deployment failures.", [
-    { title: "Page cannot load", body: "Check the web deployment state and browser console. A 404 means the route is not configured; an API failure may mean NEXT_PUBLIC_API_URL or THANATOS_API_INTERNAL_URL is incorrect." },
-    { title: "Sign-in fails", body: "Confirm email verification, account status and OAuth callback configuration. Password sign-up and OAuth availability depend on server environment settings." },
-    { title: "Publication is missing", body: "Confirm the article status is PUBLISHED and public visibility rules pass. A draft or submitted article is not expected in public discovery." }
+    { title: "Page cannot load", body: "Check the web deployment state and browser console. A 404 means the route is not configured; an API failure may mean NEXT_PUBLIC_API_URL or THANATOS_API_INTERNAL_URL is incorrect.", paragraphs: ["For a Vercel build that stops during install, run `npm ci` from the repository root and resolve any package.json/package-lock.json mismatch before deploying. The lockfile must contain every workspace dependency required by a clean install."] },
+    { title: "Sign-in fails", body: "Confirm email verification, account status and OAuth callback configuration. Password sign-up and OAuth availability depend on server environment settings.", paragraphs: ["Check the API response and deployment logs without copying a session cookie, password-reset link or verification token into a report. Confirm that the configured callback URL exactly matches the provider registration."] },
+    { title: "Publication is missing", body: "Confirm the article status is PUBLISHED and public visibility rules pass. A draft or submitted article is not expected in public discovery.", paragraphs: ["If the editor reports a successful publish but discovery is empty, verify the public article detail route and listing filters. A content type or publication membership alone does not make a draft public."] }
   ]),
   "/documentation/platform": makePage("DOCUMENTATION", "Platform concepts", "THANATOS has distinct private research, editorial review and public publication experiences.", [
     { title: "Private workspace", body: "Investigations, sources, notes and timeline records belong to authorized members." },
@@ -353,7 +360,7 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Reporting", body: "Use the security disclosure route only after a monitored security contact is operator-verified." }
   ]),
   "/developers/quickstart": makePage("DEVELOPER RESOURCES", "Local quick start", "Start the repository from the root workspace after installing dependencies and configuring environment variables.", [
-    { title: "Install and run", body: "Run npm install at the repository root, copy and adapt .env.example values, and use npm run dev for the web, API and worker when local infrastructure is available." },
+    { title: "Install and run", body: "Run `npm ci` at the repository root so the workspace install follows the committed lockfile, configure the values in `.env.example`, and use `npm run dev` when local infrastructure is available.", paragraphs: ["If `npm ci` reports a missing package in the lockfile, regenerate the lockfile from the repository root and commit it with the manifest change before deploying. Do not work around the error with a non-reproducible install on the build server."] },
     { title: "Verify", body: "Check /live for process liveness and /ready for database and Redis readiness on the API origin." }
   ]),
   "/developers/api/errors": makePage("DEVELOPER RESOURCES", "API errors", "The API returns JSON error objects and HTTP status codes.", [

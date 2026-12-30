@@ -14,9 +14,12 @@ export function InformationSections({ sections }: { sections: InformationPage["s
       {sections.map((section, index) => (
         <section id={`section-${index + 1}`} className="information-section" key={section.title}>
           <span className="information-index">{String(index + 1).padStart(2, "0")}</span>
-          <div>
+          <div className="information-section-copy">
             <h2>{section.title}</h2>
             <p><InlineCodeText text={section.body} /></p>
+            {section.paragraphs?.map((paragraph, paragraphIndex) => (
+              <p key={`${section.title}-${paragraphIndex}`}><InlineCodeText text={paragraph} /></p>
+            ))}
             {section.code && (
               <div className="information-code-example" aria-label={`${section.codeLanguage ?? "text"} example`}>
                 <span>{section.codeLanguage ?? "text"}</span>

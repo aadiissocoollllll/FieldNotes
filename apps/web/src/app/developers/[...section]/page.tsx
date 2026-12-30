@@ -26,7 +26,7 @@ export default async function DeveloperArticlePage({ params }: { params: Promise
       <nav className="information-breadcrumb" aria-label="Breadcrumb"><Link href="/developers">Developers</Link><span>/</span><span>{page.title}</span></nav>
       <aside className="documentation-article-toc" aria-label="Table of contents"><h2>On this page</h2>{page.sections.map((item, index) => <a key={item.title} href={`#section-${index + 1}`}>{item.title}</a>)}</aside>
       <article>
-        <header className="information-header"><span className="eyebrow"><span className="eyebrow-line" /> {page.eyebrow}</span><h1>{page.title}</h1><p>{page.lede}</p>{page.status && <span className="information-status information-status-coming-soon">{page.status === "draft" ? "Draft" : "Not available yet"}</span>}</header>
+        <header className="information-header"><span className="eyebrow"><span className="eyebrow-line" /> {page.eyebrow}</span><h1>{page.title}</h1><p>{page.lede}</p>{page.status && <span className={`information-status information-status-${page.status}`}>{page.status === "draft" ? "Draft — review required before launch" : "Not available yet"}</span>}</header>
         <InformationSections sections={page.sections} />
       </article>
     </main>
