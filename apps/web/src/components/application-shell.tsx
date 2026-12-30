@@ -11,6 +11,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
     pathname === "/editorial" ||
     pathname.startsWith("/editorial/") ||
     pathname === "/settings" ||
+    pathname === "/messages" ||
     pathname === "/signin" ||
     pathname === "/signup" ||
     pathname === "/forgot-password" ||

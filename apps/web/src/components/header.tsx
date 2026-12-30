@@ -9,12 +9,12 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 const publicLinks = [
   { label: "Discover", href: "/discover" },
-  { label: "Following", href: "/following" },
+  { label: "Platform", href: "/overview" },
   { label: "Editorial", href: "/stories" },
   { label: "Research", href: "/research" },
   { label: "Publications", href: "/publications" },
   { label: "Topics", href: "/topics" },
-  { label: "Authors", href: "/search?type=authors" },
+  { label: "Documentation", href: "/documentation" },
 ];
 
 export function Header() {
@@ -81,6 +81,7 @@ export function Header() {
             <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
           </Link>
           {user && <Link className="header-notification-link" href="/notifications" aria-label="Notifications" title="Notifications">◇</Link>}
+          {user && <Link className="header-notification-link" href="/messages" aria-label="Messages" title="Messages">▱</Link>}
           <ThemeToggle />
           {loading ? <span className="loading-dot" aria-label="Loading account" /> : user ? (
             <>

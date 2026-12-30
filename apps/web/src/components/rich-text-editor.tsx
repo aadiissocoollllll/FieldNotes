@@ -4,12 +4,16 @@ import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
+import TextAlign from "@tiptap/extension-text-align";
+import TaskItem from "@tiptap/extension-task-item";
+import TaskList from "@tiptap/extension-task-list";
+import Underline from "@tiptap/extension-underline";
 import { Table } from "@tiptap/extension-table";
 import { TableRow } from "@tiptap/extension-table-row";
 import { TableCell } from "@tiptap/extension-table-cell";
 import { TableHeader } from "@tiptap/extension-table-header";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
 export function RichTextEditor({
   value,
@@ -35,6 +39,10 @@ export function RichTextEditor({
       Link.configure({ openOnClick: false, HTMLAttributes: { rel: "noreferrer", target: "_blank" } }),
       Placeholder.configure({ placeholder: placeholder || "Start with what you know." }),
       Image.configure({ allowBase64: false, HTMLAttributes: { loading: "lazy" } }),
+      Underline,
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      TextAlign.configure({ types: ["heading", "paragraph"] }),
       Table.configure({ resizable: false }),
       TableRow,
       TableHeader,
@@ -44,6 +52,11 @@ export function RichTextEditor({
     editable: !disabled,
     onUpdate: ({ editor: current }) => onChange(current.getHTML())
   });
+
+  useEffect(() => {
+    if (!editor || editor.getHTML() === value) return;
+    editor.commands.setContent(value || "", { emitUpdate: false });
+  }, [editor, value]);
 
   if (!editor) return <div className="rich-text-loading">Opening the writing surface…</div>;
   const activeEditor: NonNullable<typeof editor> = editor;
@@ -85,20 +98,32 @@ export function RichTextEditor({
   return (
     <div className="rich-text-editor">
       <div className="rich-text-toolbar" role="toolbar" aria-label="Article formatting">
+        <button type="button" onClick={() => editor.chain().focus().setParagraph().run()} aria-label="Paragraph">P</button>
+        {[1, 2, 3, 4].map((level) => (
+          <button key={level} type="button" onClick={() => editor.chain().focus().toggleHeading({ level: level as 1 | 2 | 3 | 4 }).run()} aria-label={`Heading ${level}`}>H{level}</button>
+        ))}
         <button type="button" disabled={!editor.can().chain().focus().toggleBold().run()} onClick={() => editor.chain().focus().toggleBold().run()} aria-label="Bold"><b>B</b></button>
         <button type="button" disabled={!editor.can().chain().focus().toggleItalic().run()} onClick={() => editor.chain().focus().toggleItalic().run()} aria-label="Italic"><i>I</i></button>
-        <button type="button" onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} aria-label="Heading 2">H2</button>
-        <button type="button" onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} aria-label="Heading 3">H3</button>
+        <button type="button" onClick={() => editor.chain().focus().toggleUnderline().run()} aria-label="Underline"><u>U</u></button>
+        <button type="button" onClick={() => editor.chain().focus().toggleStrike().run()} aria-label="Strikethrough"><s>S</s></button>
+        <button type="button" onClick={() => editor.chain().focus().toggleCode().run()} aria-label="Inline code"><code>Code</code></button>
         <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()} aria-label="Bulleted list">• List</button>
         <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()} aria-label="Numbered list">1. List</button>
+        <button type="button" onClick={() => editor.chain().focus().toggleTaskList().run()} aria-label="Task list">☑ Tasks</button>
         <button type="button" onClick={() => editor.chain().focus().toggleBlockquote().run()} aria-label="Block quote">Quote</button>
         <button type="button" onClick={() => editor.chain().focus().toggleCodeBlock().run()} aria-label="Code block">Code</button>
+        <button type="button" onClick={() => editor.chain().focus().setHorizontalRule().run()} aria-label="Horizontal divider">Divider</button>
+        <button type="button" onClick={() => editor.chain().focus().setTextAlign("left").run()} aria-label="Align left">Left</button>
+        <button type="button" onClick={() => editor.chain().focus().setTextAlign("center").run()} aria-label="Align center">Center</button>
+        <button type="button" onClick={() => editor.chain().focus().setTextAlign("right").run()} aria-label="Align right">Right</button>
         <button type="button" onClick={setLink} aria-label="Add link">Link</button>
         {onImageUpload && <>
           <button type="button" onClick={() => imageInput.current?.click()} disabled={disabled || uploadingImage} aria-label="Upload image">{uploadingImage ? "Uploading…" : "Upload image"}</button>
           <input ref={imageInput} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadImage(event)} disabled={disabled || uploadingImage} />
         </>}
         <button type="button" onClick={() => activeEditor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} aria-label="Insert table">Table</button>
+        <button type="button" onClick={() => activeEditor.chain().focus().undo().run()} disabled={!activeEditor.can().undo()} aria-label="Undo">Undo</button>
+        <button type="button" onClick={() => activeEditor.chain().focus().redo().run()} disabled={!activeEditor.can().redo()} aria-label="Redo">Redo</button>
       </div>
       <EditorContent editor={editor} className="rich-text-canvas" />
     </div>

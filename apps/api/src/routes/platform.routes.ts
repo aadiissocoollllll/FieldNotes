@@ -1128,6 +1128,131 @@ platformRoutes.post("/notifications/read", asyncHandler(async (request, response
   response.status(204).end();
 }));
 
+platformRoutes.get("/messages/conversations", asyncHandler(async (request, response) => {
+  const participants = await database.conversationParticipant.findMany({
+    where: { userId: request.userId!, hiddenAt: null },
+    include: {
+      conversation: {
+        include: {
+          participants: { where: { hiddenAt: null }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } } },
+          messages: { where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true, bodyCipher: true, senderId: true, createdAt: true } }
+        }
+      }
+    },
+    orderBy: { conversation: { updatedAt: "desc" } },
+    take: 50
+  });
+  response.json({
+    conversations: participants.map(({ conversation, lastReadAt }) => ({
+      id: conversation.id,
+      updatedAt: conversation.updatedAt,
+      lastReadAt,
+      participants: conversation.participants.map(({ user }) => user),
+      lastMessage: conversation.messages[0] ? {
+        id: conversation.messages[0].id,
+        senderId: conversation.messages[0].senderId,
+        body: decrypt(conversation.messages[0].bodyCipher),
+        createdAt: conversation.messages[0].createdAt
+      } : null
+    }))
+  });
+}));
+
+platformRoutes.post("/messages/conversations", authRateLimit("message-create", 30, 60), asyncHandler(async (request, response) => {
+  const input = z.object({ username: z.string().trim().toLowerCase().min(3).max(30).regex(/^[a-z0-9_-]+$/) }).parse(request.body);
+  if (input.username === (await database.user.findUnique({ where: { id: request.userId! }, select: { username: true } }))?.username) {
+    throw new HttpError(400, "A direct conversation requires another account");
+  }
+  const recipient = await database.user.findFirst({
+    where: { username: input.username, deletedAt: null },
+    select: { id: true, name: true, username: true, avatarUrl: true }
+  });
+  if (!recipient) throw new HttpError(404, "User not found");
+
+  const existing = await database.conversationParticipant.findMany({
+    where: { userId: request.userId!, conversation: { participants: { some: { userId: recipient.id } } } },
+    include: { conversation: { include: { participants: true } } }
+  });
+  const conversation = existing.find(({ conversation }) =>
+    conversation.participants.length === 2 &&
+    conversation.participants.some((participant) => participant.userId === recipient.id)
+  )?.conversation;
+
+  if (conversation) {
+    await database.conversationParticipant.updateMany({
+      where: { conversationId: conversation.id, userId: { in: [request.userId!, recipient.id] } },
+      data: { hiddenAt: null }
+    });
+    response.json({ conversation: { id: conversation.id, participant: recipient } });
+    return;
+  }
+
+  const created = await database.conversation.create({
+    data: {
+      participants: {
+        create: [{ userId: request.userId! }, { userId: recipient.id }]
+      }
+    },
+    include: { participants: { include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } } } }
+  });
+  response.status(201).json({ conversation: { id: created.id, participant: recipient } });
+}));
+
+platformRoutes.get("/messages/conversations/:id", asyncHandler(async (request, response) => {
+  const conversationId = z.string().uuid().parse(request.params.id);
+  const membership = await database.conversationParticipant.findUnique({
+    where: { conversationId_userId: { conversationId, userId: request.userId! } },
+    include: {
+      conversation: {
+        include: {
+          participants: { where: { hiddenAt: null }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } } },
+          messages: { where: { deletedAt: null }, orderBy: { createdAt: "asc" }, take: 100, include: { sender: { select: { id: true, name: true, username: true, avatarUrl: true } } } }
+        }
+      }
+    }
+  });
+  if (!membership || membership.hiddenAt) throw new HttpError(404, "Conversation not found");
+  await database.conversationParticipant.update({
+    where: { conversationId_userId: { conversationId, userId: request.userId! } },
+    data: { lastReadAt: new Date() }
+  });
+  response.json({
+    conversation: {
+      id: membership.conversation.id,
+      participants: membership.conversation.participants.map(({ user }) => user),
+      messages: membership.conversation.messages.map(({ bodyCipher, ...message }) => ({ ...message, body: decrypt(bodyCipher) }))
+    }
+  });
+}));
+
+platformRoutes.post("/messages/conversations/:id/messages", authRateLimit("message-send", 60, 60), asyncHandler(async (request, response) => {
+  const conversationId = z.string().uuid().parse(request.params.id);
+  const input = z.object({ body: z.string().trim().min(1).max(5000) }).parse(request.body);
+  const membership = await database.conversationParticipant.findUnique({
+    where: { conversationId_userId: { conversationId, userId: request.userId! } }
+  });
+  if (!membership || membership.hiddenAt) throw new HttpError(404, "Conversation not found");
+  const message = await database.message.create({
+    data: { conversationId, senderId: request.userId!, bodyCipher: encrypt(input.body) },
+    include: { sender: { select: { id: true, name: true, username: true, avatarUrl: true } } }
+  });
+  await database.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
+  response.status(201).json({ message: { id: message.id, sender: message.sender, body: input.body, createdAt: message.createdAt } });
+}));
+
+platformRoutes.delete("/messages/conversations/:id", asyncHandler(async (request, response) => {
+  const conversationId = z.string().uuid().parse(request.params.id);
+  const membership = await database.conversationParticipant.findUnique({
+    where: { conversationId_userId: { conversationId, userId: request.userId! } }
+  });
+  if (!membership) throw new HttpError(404, "Conversation not found");
+  await database.conversationParticipant.update({
+    where: { conversationId_userId: { conversationId, userId: request.userId! } },
+    data: { hiddenAt: new Date() }
+  });
+  response.status(204).end();
+}));
+
 platformRoutes.get("/dashboard", asyncHandler(async (request, response) => {
   const userId = request.userId!;
   const [investigations, articles, publications, recentArticles] = await Promise.all([

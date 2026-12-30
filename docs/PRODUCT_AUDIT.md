@@ -39,7 +39,7 @@ The audit is based on repository structure, route declarations, Prisma schema, A
 
 | Area | Classification | Evidence and remaining work |
 |---|---|---|
-| Article routes and rich-text editor | 3 — Partially implemented | Tiptap-based editor, article APIs and article studio routes exist. End-to-end formatting persistence and every requested node require browser tests. |
+| Article routes and rich-text editor | 3 — Partially implemented | Tiptap-based editor includes headings, bold, italic, underline, strike, inline code, blockquotes, lists, tasks, text alignment, code blocks, links, images and tables. End-to-end persistence and all node render paths require browser tests. |
 | Draft and published separation | 3 — Partially implemented | Article status and public query logic exist; live public/preview behavior must be checked against data. |
 | Publication submission and review | 3 — Partially implemented | Publication membership and review routes exist. Role behavior and browser workflows remain to be verified. |
 | Revisions and corrections | 3 — Partially implemented | Version and correction models/routes exist. Revision history rendering and behavior need end-to-end verification. |
@@ -52,14 +52,14 @@ The audit is based on repository structure, route declarations, Prisma schema, A
 | Profiles | 3 — Partially implemented | Public profile and settings surfaces exist. Privacy settings require end-to-end verification. |
 | Following, likes and bookmarks | 3 — Partially implemented | Data models and UI/API surfaces may exist. Completion is not verified without database-backed browser tests. |
 | Comments | 3 — Partially implemented | Comment components/API routes exist. Moderation and threaded behavior require verification. |
-| Messaging and conversations | 5 — Missing | No complete conversation/message persistence flow was found. It must not be presented as implemented. |
+| Messaging and conversations | 3 — Partially implemented | Prisma conversation, participant and encrypted message models plus participant-authorized API/UI routes now exist. Live migration, delivery, read-state and browser testing remain required. |
 | Notification preferences | 3 — Partially implemented | Notification routes and model fields exist. Delivery and preference behavior require live verification. |
 
 ## Public and documentation pages
 
 | Area | Classification | Evidence and remaining work |
 |---|---|---|
-| Documentation and developer routes | 3 — Partially implemented | Catch-all information routes now cover the documented portal structure. Search, sidebar navigation and complete article navigation need dedicated components. |
+| Documentation and developer routes | 3 — Partially implemented | Explicit documentation, article, developer, legal and public route files now exist with search, sidebars, metadata and contextual navigation. Full-page navigation, search index quality and browser verification remain. |
 | Legal and governance routes | 3 — Partially implemented; all draft | Route pages exist, but operator identity, jurisdiction, service facts and legal approval are unresolved. |
 | Footer and sitemap | 3 — Partially implemented | Footer links include real routes. Sitemap includes public information pages, excluding draft/coming-soon status. |
 | Marketing and public website | 3 — Partially implemented | Public discovery and studio pages exist. Complete route content and real-data populations require audit. |
