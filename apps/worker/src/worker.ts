@@ -8,13 +8,20 @@ config({ path: resolve(__dirname, "../../../.env") });
 const logger = pino({ level: process.env.LOG_LEVEL || "info" });
 const redisUrl = process.env.REDIS_URL;
 if (!redisUrl) throw new Error("REDIS_URL is required");
+const redisConnectionOptions = {
+  connectTimeout: 10_000,
+  enableReadyCheck: false,
+  lazyConnect: true,
+  maxRetriesPerRequest: null,
+  retryStrategy: (attempt: number) => attempt <= 10 ? Math.min(attempt * 500, 5_000) : null
+};
 const heartbeatIntervalMs = Number(process.env.WORKER_HEARTBEAT_INTERVAL_MS || 30_000);
 if (!Number.isSafeInteger(heartbeatIntervalMs) || heartbeatIntervalMs < 1_000) {
   throw new Error("WORKER_HEARTBEAT_INTERVAL_MS must be an integer of at least 1000");
 }
 
 const heartbeatKey = "fieldnotes:worker:last-seen";
-const heartbeatConnection = new Redis(redisUrl, { maxRetriesPerRequest: null });
+const heartbeatConnection = new Redis(redisUrl, redisConnectionOptions);
 const worker = new Worker("fieldnotes-notifications", async (job) => {
   logger.info({ jobId: job.id, type: job.name }, "Notification event received");
   if (job.name === "schedule-publish") {
@@ -35,7 +42,7 @@ const worker = new Worker("fieldnotes-notifications", async (job) => {
     }
   }
 }, {
-  connection: { url: redisUrl, maxRetriesPerRequest: null },
+  connection: { url: redisUrl, ...redisConnectionOptions },
   concurrency: 5
 });
 

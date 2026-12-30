@@ -16,7 +16,7 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
   process.env.SESSION_SECRET ||= "integration-test-session-secret-long-enough";
   process.env.ENCRYPTION_KEY ||= Buffer.alloc(32, 7).toString("base64");
 
-  const [{ database }, { issueSession }, { platformRoutes }, { investigationRoutes }, { notifications }, { ArticleStatus, MemberRole, SubmissionStatus }] = await Promise.all([
+  const [{ database }, { issueSession }, { platformRoutes }, { investigationRoutes }, { closeQueues }, { ArticleStatus, MemberRole, SubmissionStatus }] = await Promise.all([
     import("../config/database"),
     import("../middleware/authenticate"),
     import("./platform.routes"),
@@ -186,7 +186,7 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     if (ownerId) await database.user.deleteMany({ where: { id: ownerId } });
     if (editorId) await database.user.deleteMany({ where: { id: editorId } });
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    await notifications.close();
+    await closeQueues();
     await database.$disconnect();
   }
 });

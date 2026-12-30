@@ -3,7 +3,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { database } from "../config/database";
 import { decrypt, encrypt } from "../config/encryption";
-import { notifications } from "../config/queue";
+import { getNotificationsQueue } from "../config/queue";
 import { authenticate } from "../middleware/authenticate";
 import { asyncHandler, HttpError } from "../middleware/errors";
 import { requireInvestigationAccess, requirePublicationRole } from "../services/access";
@@ -1197,7 +1197,7 @@ platformRoutes.post("/articles/:id/submit", asyncHandler(async (request, respons
       }
     }
   }
-  await notifications.add("submission-created", { submissionId: submission.id, publicationId: article.publicationId });
+  await getNotificationsQueue().add("submission-created", { submissionId: submission.id, publicationId: article.publicationId });
   response.status(201).json({ submission });
 }));
 
@@ -1289,7 +1289,7 @@ platformRoutes.patch("/editorial/submissions/:id", asyncHandler(async (request, 
       request.log.error({ errorCode: error instanceof Error ? error.name : "UnknownEmailError" }, "Editorial decision email could not be sent");
     }
   }
-  await notifications.add("submission-updated", { submissionId: submission.id, status });
+  await getNotificationsQueue().add("submission-updated", { submissionId: submission.id, status });
   response.json({ submission: updated });
 }));
 
@@ -1337,7 +1337,7 @@ platformRoutes.post("/editorial/submissions/:id/assign", asyncHandler(async (req
   } catch (error) {
     request.log.error({ errorCode: error instanceof Error ? error.name : "UnknownEmailError" }, "Reviewer assignment email could not be sent");
   }
-  await notifications.add("submission-assigned", { submissionId: submission.id, reviewerId: reviewer.userId });
+  await getNotificationsQueue().add("submission-assigned", { submissionId: submission.id, reviewerId: reviewer.userId });
   response.status(204).end();
 }));
 
@@ -1403,7 +1403,7 @@ platformRoutes.post("/articles/:id/schedule", asyncHandler(async (request, respo
     where: { id: article.id },
     data: { status: ArticleStatus.SCHEDULED, scheduledAt: input.scheduledAt }
   });
-  await notifications.add("schedule-publish", { articleId: article.id }, {
+  await getNotificationsQueue().add("schedule-publish", { articleId: article.id }, {
     delay: Math.max(input.scheduledAt.getTime() - Date.now(), 0)
   });
   response.json({ article: { id: article.id, status: "SCHEDULED", scheduledAt: input.scheduledAt } });

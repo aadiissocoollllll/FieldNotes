@@ -1,6 +1,6 @@
 import { database } from "./config/database";
 import { env } from "./config/env";
-import { notifications } from "./config/queue";
+import { closeQueues } from "./config/queue";
 import { closeStorageConnections } from "./services/storage";
 import app from "./app";
 
@@ -16,7 +16,7 @@ async function shutdown(signal: string): Promise<void> {
       process.exitCode = 1;
     }
     closeStorageConnections();
-    await Promise.all([database.$disconnect(), notifications.close()]);
+    await Promise.all([database.$disconnect(), closeQueues()]);
     process.exit();
   });
 }

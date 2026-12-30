@@ -6,7 +6,7 @@ import helmet from "helmet";
 import pinoHttp from "pino-http";
 import { database } from "./config/database";
 import { env } from "./config/env";
-import { notifications } from "./config/queue";
+import { getNotificationsQueue } from "./config/queue";
 import { authRateLimit } from "./config/auth-rate-limit";
 import { errorHandler, HttpError } from "./middleware/errors";
 import { authRoutes } from "./routes/auth.routes";
@@ -16,6 +16,19 @@ import { platformRoutes } from "./routes/platform.routes";
 
 const app = express();
 const allowedOrigins = new Set([env.WEB_ORIGIN]);
+
+function withTimeout<T>(operation: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  return Promise.race([
+    operation,
+    new Promise<T>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+    })
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
 const localOrigin = new URL(env.WEB_ORIGIN);
 if (localOrigin.hostname === "localhost" || localOrigin.hostname === "127.0.0.1") {
   const alternateOrigin = new URL(localOrigin);
@@ -77,7 +90,11 @@ app.get(["/live", "/api/live"], (_request, response) => {
 
 app.get(["/ready", "/api/ready"], async (_request, response) => {
   const databaseReady = await database.$queryRaw`SELECT 1`.then(() => true).catch(() => false);
-  const redisReady = await notifications.getJobCounts().then(() => true).catch(() => false);
+  const redisReady = await withTimeout(
+    getNotificationsQueue().getJobCounts(),
+    12_000,
+    "Redis readiness check timed out"
+  ).then(() => true).catch(() => false);
   response.status(databaseReady && redisReady ? 200 : 503).json({
     status: databaseReady && redisReady ? "ready" : "not-ready",
     services: { database: databaseReady, redis: redisReady }
@@ -93,19 +110,15 @@ app.get(["/health", "/api/health"], async (_request, response) => {
   } catch (error) {
     console.error("Database health check failed", error);
   }
-  let redisHealthTimer: NodeJS.Timeout | undefined;
   try {
-    await Promise.race([
-      notifications.getJobCounts(),
-      new Promise<never>((_resolve, reject) => {
-        redisHealthTimer = setTimeout(() => reject(new Error("Redis health check timed out")), 12_000);
-      })
-    ]);
+    await withTimeout(
+      getNotificationsQueue().getJobCounts(),
+      12_000,
+      "Redis health check timed out"
+    );
     redisHealthy = true;
   } catch (error) {
     console.error("Redis health check failed", error);
-  } finally {
-    if (redisHealthTimer) clearTimeout(redisHealthTimer);
   }
   const healthy = databaseHealthy && redisHealthy;
   response.status(databaseHealthy ? 200 : 503).json({
