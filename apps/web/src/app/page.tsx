@@ -9,9 +9,9 @@ export default function HomePage() {
       <section className="hero">
         <div className="hero-grain" aria-hidden="true" />
         <div className="hero-copy">
-          <div className="eyebrow"><span className="eyebrow-line" /> AN INDEPENDENT JOURNALISM PLATFORM <span className="eyebrow-index">INDEPENDENT, ALWAYS</span></div>
-          <h1>Independent journalism.<br />Built on <em>research.</em></h1>
-          <p className="hero-intro">THANATOS gives independent journalists and editorial teams a place to investigate, document, and publish stories with clarity and accountability.</p>
+          <div className="eyebrow"><span className="eyebrow-line" /> RESEARCH · EDITORIAL · PUBLICATION <span className="eyebrow-index">A KNOWLEDGE PLATFORM</span></div>
+          <h1>Research deeply.<br />Publish <em>responsibly.</em></h1>
+          <p className="hero-intro">THANATOS brings the work of investigating, organizing, writing, reviewing and publishing into one connected environment built around clarity, context and intellectual responsibility.</p>
           <div className="hero-actions">
             <Link href="/publications" className="button button-lime">Explore publications <span>↗</span></Link>
             <Link href="/signin?create=1" className="button button-ghost">Start publishing <span>→</span></Link>

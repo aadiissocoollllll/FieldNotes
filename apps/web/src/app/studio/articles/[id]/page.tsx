@@ -216,6 +216,29 @@ export default function ArticleEditorPage() {
     }
   }
 
+  async function publishIndependent() {
+    if (!(await save(fields))) return;
+    try {
+      const result = await api<{ article: { slug: string; publishedAt: string } }>(`/articles/${params.id}/publish`, { method: "POST" });
+      setArticle((current) => current ? { ...current, status: "PUBLISHED" } : current);
+      setMessage("Published successfully.");
+      if (result.article.slug) router.push(`/content/${result.article.slug}`);
+    } catch (error) {
+      setMessage(error instanceof ApiError ? error.message : "Could not publish this work.");
+    }
+  }
+
+  async function deleteDraft() {
+    if (!window.confirm("Delete this draft permanently? This cannot be undone.")) return;
+    try {
+      await api(`/articles/${params.id}`, { method: "DELETE" });
+      router.push("/studio");
+      router.refresh();
+    } catch (error) {
+      setMessage(error instanceof ApiError ? error.message : "Could not delete this draft.");
+    }
+  }
+
   async function createCorrection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
@@ -312,7 +335,22 @@ export default function ArticleEditorPage() {
 
   return (
     <div className="editor-page">
-      <header className="editor-topbar"><Link href="/studio" className="editor-back">← <span>Studio</span></Link><div className="editor-context"><span className={`status-pill status-${article.status.toLowerCase()}`}>{article.status.replaceAll("_", " ")}</span><span>{article.publication?.name || "Independent draft"}</span></div><div className="editor-actions"><span className={`save-indicator save-${saveState}`}><i /> {saveState === "saving" ? "Saving" : saveState === "unsaved" ? "Unsaved changes" : saveState === "error" ? "Save failed" : savedAt ? `Saved ${new Date(savedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Not saved yet"}</span><Link className="button button-outline button-small" href={`/studio/articles/${params.id}/preview`}>Preview</Link>{editable && <><button className="button button-outline button-small" onClick={() => void saveNow()} disabled={saveState === "saving"}>Save now</button><button className="button button-dark button-small" onClick={() => void submit()}>{article.status === "SUBMITTED" || article.status === "IN_REVIEW" ? "Submitted" : "Submit to editor"} <span>↗</span></button></>}{published && article.canManagePublication && <button className="button button-outline button-small" onClick={() => void unpublish()}>Unpublish</button>}</div></header>
+      <header className="editor-topbar">
+        <Link href="/studio" className="editor-back">← <span>Studio</span></Link>
+        <div className="editor-context"><span className={`status-pill status-${article.status.toLowerCase()}`}>{article.status.replaceAll("_", " ")}</span><span>{article.publication?.name || "Independent draft"}</span></div>
+        <div className="editor-actions">
+          <span className={`save-indicator save-${saveState}`}><i /> {saveState === "saving" ? "Saving" : saveState === "unsaved" ? "Unsaved changes" : saveState === "error" ? "Save failed" : savedAt ? `Saved ${new Date(savedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Not saved yet"}</span>
+          <Link className="button button-outline button-small" href={`/studio/articles/${params.id}/preview`}>Preview</Link>
+          {editable && <>
+            <button className="button button-outline button-small" onClick={() => void saveNow()} disabled={saveState === "saving"}>Save now</button>
+            {article.publication
+              ? <button className="button button-dark button-small" onClick={() => void submit()}>{article.status === "SUBMITTED" || article.status === "IN_REVIEW" ? "Submitted" : "Submit to editor"} <span>↗</span></button>
+              : <button className="button button-dark button-small" onClick={() => void publishIndependent()}>Publish now <span>↗</span></button>}
+            <button className="text-button" onClick={() => void deleteDraft()} type="button">Delete draft</button>
+          </>}
+          {published && article.canManagePublication && <button className="button button-outline button-small" onClick={() => void unpublish()}>Unpublish</button>}
+        </div>
+      </header>
       <div className="editor-layout">
         <aside className="editor-outline"><span className="eyebrow">IN THIS STORY</span><a href="#headline">Headline</a><a href="#dek">The summary</a><a href="#body">Story body</a><a href="#editorial-help">Editorial process</a><div className="editor-private"><span>◇</span><b>Drafts are private</b><p>Editors only see your story after you submit it for review.</p></div></aside>
         <main className="editor-canvas">

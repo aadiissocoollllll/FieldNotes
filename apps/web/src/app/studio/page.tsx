@@ -102,6 +102,39 @@ export default function StudioPage() {
     }
   }
 
+  async function deletePublication(publication: Publication) {
+    if (!window.confirm(`Delete "${publication.name}"? It can only be deleted if it has no stories.`)) return;
+    setSaving(true);
+    setError("");
+    try {
+      await api(`/publications/${publication.id}`, { method: "DELETE" });
+      await load();
+    } catch (problem) {
+      setError(problem instanceof ApiError ? problem.message : "This publication could not be deleted.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function editPublication(publication: Publication) {
+    const name = window.prompt("Publication name", publication.name);
+    if (!name?.trim()) return;
+    const description = window.prompt("Publication description", "") || "";
+    setSaving(true);
+    setError("");
+    try {
+      await api(`/publications/${publication.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name: name.trim(), description })
+      });
+      await load();
+    } catch (problem) {
+      setError(problem instanceof ApiError ? problem.message : "This publication could not be updated.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (authLoading || loading) return <div className="page-loading"><span className="loading-dot" /> Opening your studio…</div>;
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
@@ -153,7 +186,7 @@ export default function StudioPage() {
         <section className="workspace-section" id="publications">
           <div className="workspace-section-heading"><div><span className="eyebrow"><span className="eyebrow-line" /> YOUR EDITORIAL HOMES</span><h2>Publications <span>{publications.length}</span></h2></div><button className="button button-outline button-small" onClick={() => setPanel("publication")}>Create publication <span>＋</span></button></div>
           {publications.length === 0 ? <div className="workspace-empty"><span>⌂</span><div><b>A publication gives your reporting a public home.</b><p>Set up your editorial identity and invite your first contributors.</p></div><button className="text-button" onClick={() => setPanel("publication")}>Create one ↗</button></div> : (
-            <div className="publication-list">{publications.map((publication) => <div className="publication-row" key={publication.id}><span className="publication-monogram">{publication.name.slice(0, 1)}</span><span><b>{publication.name}</b><small>{publication.members[0]?.role.toLowerCase()} · {publication._count.articles} stories</small></span><Link href={`/publications/${publication.slug}`} aria-label={`Visit ${publication.name}`}>↗</Link></div>)}</div>
+            <div className="publication-list">{publications.map((publication) => <div className="publication-row" key={publication.id}><span className="publication-monogram">{publication.name.slice(0, 1)}</span><span><b>{publication.name}</b><small>{publication.members[0]?.role.toLowerCase()} · {publication._count.articles} stories</small></span><div className="publication-row-actions"><Link className="button button-outline button-small" href={`/publications/${publication.slug}`} aria-label={`Visit ${publication.name}`}>Visit</Link>{publication.members[0]?.role === "OWNER" && <><button className="text-button" type="button" disabled={saving} onClick={() => void editPublication(publication)}>Edit</button><button className="text-button" type="button" disabled={saving} onClick={() => void deletePublication(publication)}>Delete</button></>}</div></div>)}</div>
           )}
         </section>
       </main>

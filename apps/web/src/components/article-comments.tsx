@@ -23,6 +23,8 @@ export function ArticleComments({ articleId }: { articleId: string }) {
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
+  const [editingId, setEditingId] = useState("");
+  const [editContent, setEditContent] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -75,6 +77,25 @@ export function ArticleComments({ articleId }: { articleId: string }) {
     }
   }
 
+  async function editComment(commentId: string) {
+    if (!editContent.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api<{ comment: ArticleComment }>(`/articles/${articleId}/comments/${commentId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ content: editContent.trim() })
+      });
+      setComments((current) => current.map((comment) => comment.id === commentId ? result.comment : comment));
+      setEditingId("");
+      setEditContent("");
+    } catch (problem) {
+      setError(problem instanceof ApiError ? problem.message : "The comment could not be edited.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section id="comments" className="article-comments" aria-labelledby="article-comments-title">
       <div className="article-comments-heading">
@@ -90,9 +111,14 @@ export function ArticleComments({ articleId }: { articleId: string }) {
                   ? <Link href={`/authors/${comment.author.username}`}>{comment.author.name}</Link>
                   : <span>{comment.author.name}</span>}
                 <time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleDateString()}</time>
-                {user?.id === comment.authorId && <button className="text-button" type="button" disabled={busy} onClick={() => void removeComment(comment.id)}>Delete</button>}
+                {user?.id === comment.authorId && <><button className="text-button" type="button" disabled={busy} onClick={() => { setEditingId(comment.id); setEditContent(comment.content); }}>Edit</button><button className="text-button" type="button" disabled={busy} onClick={() => void removeComment(comment.id)}>Delete</button></>}
               </div>
-              <p>{comment.content}</p>
+              {editingId === comment.id ? (
+                <form className="article-comment-edit" onSubmit={(event) => { event.preventDefault(); void editComment(comment.id); }}>
+                  <textarea value={editContent} onChange={(event) => setEditContent(event.target.value)} maxLength={3000} rows={4} />
+                  <div><button className="button button-dark button-small" type="submit" disabled={busy || !editContent.trim()}>{busy ? "Saving…" : "Save edit"}</button><button className="text-button" type="button" onClick={() => { setEditingId(""); setEditContent(""); }}>Cancel</button></div>
+                </form>
+              ) : <p>{comment.content}</p>}
             </li>
           ))}
         </ol>

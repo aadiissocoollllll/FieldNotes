@@ -984,6 +984,40 @@ platformRoutes.post("/articles/:id/comments", authRateLimit("article-comment", 2
   });
 }));
 
+platformRoutes.patch("/articles/:id/comments/:commentId", asyncHandler(async (request, response) => {
+  const articleId = z.string().uuid().parse(request.params.id);
+  const commentId = z.string().uuid().parse(request.params.commentId);
+  const input = z.object({ content: z.string().trim().min(1).max(3000) }).parse(request.body);
+  const comment = await database.articleComment.findFirst({
+    where: { id: commentId, articleId, deletedAt: null },
+    include: { article: { select: { status: true, visibility: true } } }
+  });
+  if (!comment ||
+      comment.article.status !== ArticleStatus.PUBLISHED ||
+      comment.article.visibility !== ContentVisibility.PUBLIC) {
+    throw new HttpError(404, "Comment not found");
+  }
+  if (comment.authorId !== request.userId) {
+    throw new HttpError(403, "You can only edit your own comment");
+  }
+  const updated = await database.articleComment.update({
+    where: { id: comment.id },
+    data: { content: input.content },
+    include: { author: { select: { name: true, username: true, avatarUrl: true, profileVisibility: true } } }
+  });
+  const { profileVisibility, ...publicAuthor } = updated.author;
+  response.json({
+    comment: {
+      ...updated,
+      author: {
+        ...publicAuthor,
+        username: profileVisibility === "PRIVATE" ? null : publicAuthor.username,
+        avatarUrl: profileVisibility === "PRIVATE" ? null : publicAuthor.avatarUrl
+      }
+    }
+  });
+}));
+
 platformRoutes.delete("/articles/:id/comments/:commentId", asyncHandler(async (request, response) => {
   const articleId = z.string().uuid().parse(request.params.id);
   const commentId = z.string().uuid().parse(request.params.commentId);
@@ -1645,6 +1679,21 @@ platformRoutes.patch("/articles/:id", asyncHandler(async (request, response) => 
       topics: updatedTopics.map(({ topic }) => topic)
     }
   });
+}));
+
+platformRoutes.delete("/articles/:id", asyncHandler(async (request, response) => {
+  const article = await database.article.findUnique({
+    where: { id: request.params.id },
+    select: { id: true, authorId: true, status: true }
+  });
+  if (!article || article.authorId !== request.userId) {
+    throw new HttpError(404, "Article not found");
+  }
+  if (article.status !== ArticleStatus.DRAFT && article.status !== ArticleStatus.REVISION_REQUESTED) {
+    throw new HttpError(409, "Only drafts or requested revisions can be deleted");
+  }
+  await database.article.delete({ where: { id: article.id } });
+  response.status(204).end();
 }));
 
 platformRoutes.post("/articles/:id/references", asyncHandler(async (request, response) => {
