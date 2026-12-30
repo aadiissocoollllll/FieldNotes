@@ -36,7 +36,7 @@ export function WorkspaceSidebar({ active = "overview", editorial = false }: Wor
   return (
     <aside className="workspace-sidebar" aria-label={editorial ? "Editorial navigation" : "Workspace navigation"}>
       <Link href="/studio" className="workspace-logo" aria-label="Thanatos workspace home">
-        <span>F</span> THANATOS
+        <span>T</span> THANATOS
       </Link>
       <div className="workspace-label">{editorial ? "EDITORIAL" : "WORKSPACE"}</div>
       <nav className="workspace-nav">
@@ -56,7 +56,7 @@ export function WorkspaceSidebar({ active = "overview", editorial = false }: Wor
         <p>{editorial ? "Submissions share only the article. Private investigations stay with the journalist." : "Investigations and notes are visible only to you and authorized collaborators."}</p>
       </div>
       <div className="sidebar-user">
-        <span className="avatar" aria-hidden="true">{user?.name.slice(0, 1).toUpperCase() || "F"}</span>
+        <span className="avatar" aria-hidden="true">{user?.name.slice(0, 1).toUpperCase() || "T"}</span>
         <span><b>{user?.name || "Thanatos user"}</b><small>{user?.username ? `@${user.username}` : "Private workspace"}</small></span>
         <Link href="/settings" aria-label="Account settings">↗</Link>
       </div>

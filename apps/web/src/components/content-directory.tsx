@@ -15,7 +15,9 @@ const copy: Record<string, { eyebrow: string; title: string; description: string
   POLICY_BRIEF: { eyebrow: "POLICY DOCUMENTS", title: "Policy briefs", description: "Concise policy analysis, evidence, implications and recommendations.", label: "Latest policy briefs" },
   WORKING_PAPER: { eyebrow: "WORKING RESEARCH", title: "Working papers", description: "Versioned preliminary research with methods, findings, limitations and revision status.", label: "Latest working papers" },
   CASE_STUDY: { eyebrow: "EMPIRICAL DOCUMENTS", title: "Case studies", description: "Documented cases, context, evidence, findings and implications.", label: "Latest case studies" },
-  DATASET: { eyebrow: "RESEARCH DATA", title: "Datasets", description: "Published research datasets with metadata, versions and access conditions.", label: "Latest datasets" }
+  DATASET: { eyebrow: "RESEARCH DATA", title: "Datasets", description: "Published research datasets with metadata, versions and access conditions.", label: "Latest datasets" },
+  LITERATURE_REVIEW: { eyebrow: "SYSTEMATIC RESEARCH", title: "Literature reviews", description: "Structured reviews of prior work, research gaps and thematic synthesis.", label: "Latest literature reviews" },
+  REVIEW_ARTICLE: { eyebrow: "SCHOLARLY REVIEW", title: "Review articles", description: "Critical reviews that compare and evaluate the current state of a field.", label: "Latest review articles" }
 };
 
 export function ContentDirectory({ contentType }: { contentType: keyof typeof copy }) {

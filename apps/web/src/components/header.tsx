@@ -59,7 +59,7 @@ export function Header() {
     <>
       <header className="site-header">
         <Link className="brand" href="/" aria-label="Thanatos home" onClick={closeMenu}>
-          <span className="brand-mark" aria-hidden="true">F</span>
+          <span className="brand-mark" aria-hidden="true">T</span>
           <span>THANATOS</span>
         </Link>
         <nav id="main-navigation" className={menuOpen ? "main-nav main-nav-open" : "main-nav"} aria-label="Main navigation">

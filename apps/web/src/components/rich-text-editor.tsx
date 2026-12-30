@@ -8,12 +8,41 @@ import TextAlign from "@tiptap/extension-text-align";
 import TaskItem from "@tiptap/extension-task-item";
 import TaskList from "@tiptap/extension-task-list";
 import Underline from "@tiptap/extension-underline";
+import { Mark } from "@tiptap/core";
+import { TextStyle } from "@tiptap/extension-text-style";
+import { FontFamily } from "@tiptap/extension-font-family";
+import { Color } from "@tiptap/extension-color";
+import { Highlight } from "@tiptap/extension-highlight";
 import { Table } from "@tiptap/extension-table";
 import { TableRow } from "@tiptap/extension-table-row";
 import { TableCell } from "@tiptap/extension-table-cell";
 import { TableHeader } from "@tiptap/extension-table-header";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+
+const FontSize = Mark.create({
+  name: "fontSize",
+  addOptions() {
+    return { HTMLAttributes: {} };
+  },
+  addAttributes() {
+    return {
+      size: {
+        default: null,
+        parseHTML: (element) => element.style.fontSize || null,
+        renderHTML: (attributes) => attributes.size
+          ? { style: `font-size: ${attributes.size}` }
+          : {}
+      }
+    };
+  },
+  parseHTML() {
+    return [{ style: "font-size" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["span", HTMLAttributes, 0];
+  }
+});
 
 export function RichTextEditor({
   value,
@@ -43,6 +72,11 @@ export function RichTextEditor({
       TaskList,
       TaskItem.configure({ nested: true }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
+      TextStyle,
+      FontFamily,
+      FontSize,
+      Color,
+      Highlight.configure({ multicolor: true }),
       Table.configure({ resizable: false }),
       TableRow,
       TableHeader,
@@ -102,10 +136,40 @@ export function RichTextEditor({
         {[1, 2, 3, 4].map((level) => (
           <button key={level} type="button" onClick={() => editor.chain().focus().toggleHeading({ level: level as 1 | 2 | 3 | 4 }).run()} aria-label={`Heading ${level}`}>H{level}</button>
         ))}
+        <select aria-label="Font family" defaultValue="" onChange={(event) => {
+          if (!event.target.value) return;
+          activeEditor.chain().focus().setMark("textStyle", { fontFamily: event.target.value }).run();
+        }}>
+          <option value="">Font</option>
+          <option value="Georgia, serif">Serif</option>
+          <option value="Inter, sans-serif">Sans</option>
+          <option value="IBM Plex Mono, monospace">Mono</option>
+        </select>
+        <select aria-label="Font size" defaultValue="" onChange={(event) => {
+          if (!event.target.value) {
+            activeEditor.chain().focus().unsetMark("fontSize").run();
+            return;
+          }
+          activeEditor.chain().focus().setMark("fontSize", { size: event.target.value }).run();
+        }}>
+          <option value="">Size</option>
+          <option value="14px">14</option>
+          <option value="16px">16</option>
+          <option value="18px">18</option>
+          <option value="20px">20</option>
+          <option value="24px">24</option>
+          <option value="32px">32</option>
+        </select>
         <button type="button" disabled={!editor.can().chain().focus().toggleBold().run()} onClick={() => editor.chain().focus().toggleBold().run()} aria-label="Bold"><b>B</b></button>
         <button type="button" disabled={!editor.can().chain().focus().toggleItalic().run()} onClick={() => editor.chain().focus().toggleItalic().run()} aria-label="Italic"><i>I</i></button>
         <button type="button" onClick={() => editor.chain().focus().toggleUnderline().run()} aria-label="Underline"><u>U</u></button>
         <button type="button" onClick={() => editor.chain().focus().toggleStrike().run()} aria-label="Strikethrough"><s>S</s></button>
+        <label className="rich-text-color-control" aria-label="Text color">
+          <input type="color" defaultValue="#263e52" onChange={(event) => activeEditor.chain().focus().setMark("textStyle", { color: event.target.value }).run()} />
+        </label>
+        <label className="rich-text-color-control" aria-label="Highlight">
+          <input type="color" defaultValue="#f4d9a8" onChange={(event) => activeEditor.chain().focus().setMark("highlight", { color: event.target.value }).run()} />
+        </label>
         <button type="button" onClick={() => editor.chain().focus().toggleCode().run()} aria-label="Inline code"><code>Code</code></button>
         <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()} aria-label="Bulleted list">• List</button>
         <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()} aria-label="Numbered list">1. List</button>

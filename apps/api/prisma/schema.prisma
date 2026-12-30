@@ -83,6 +83,8 @@ enum ContentType {
   WORKING_PAPER
   CASE_STUDY
   DATASET
+  LITERATURE_REVIEW
+  REVIEW_ARTICLE
 }
 
 enum ContentVisibility {

@@ -165,24 +165,80 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Use the product accurately", body: "For current product capabilities and limitations, refer to the platform overview and developer documentation." }
   ], "coming-soon"),
   "/legal/terms": makePage("LEGAL / DRAFT", "Terms of service", "DRAFT FOR LEGAL REVIEW — this page is not an agreement and is not legal advice.", [
-    { title: "Review required before launch", body: "Counsel must prepare and approve terms covering account eligibility, acceptable use, user content, publication responsibilities, termination, liability, governing law and dispute resolution for the operating jurisdictions." },
-    { title: "No contractual effect", body: "This notice is an implementation placeholder. Do not rely on it as a contract or publish the service for production users until the final terms have been reviewed and adopted." }
+    { title: "1. Acceptance and scope", body: "By creating an account or using THANATOS, a person accepts these terms. Separate publication policies may apply to work hosted by an independent publication, but they do not displace platform rules." },
+    { title: "2. Eligibility and registration", body: "Users must provide accurate account information and meet the age and capacity requirements applicable in their jurisdiction. Operator confirmation is required before this draft becomes an effective eligibility clause." },
+    { title: "3. Account security", body: "Users are responsible for safeguarding credentials, sessions and verified account information. THANATOS may provide session revocation and recovery controls, but the platform cannot guarantee that compromised devices or credentials remain secure." },
+    { title: "4. User content", body: "Users retain ownership of original work that they submit or publish. Publishing does not transfer ownership to THANATOS." },
+    { title: "5. Limited hosting licence", body: "To operate and display a user's selected content, THANATOS may need a limited, revocable licence to host, process, reproduce, transmit, adapt formatting and make the content available according to its configured public or private visibility." },
+    { title: "6. Private and public content", body: "Private drafts and investigation material must not be presented as public merely because a related article exists. Publication and visibility controls must be enforced by the server." },
+    { title: "7. Prohibited use", body: "Users must not violate law, infringe rights, distribute malware, impersonate others, compromise accounts, evade access controls, spam or manipulate public or private records." },
+    { title: "8. Editorial responsibility", body: "Authors remain responsible for accuracy, permissions, citations and disclosure obligations. THANATOS does not guarantee peer review or fact-checking by every publication." },
+    { title: "9. Moderation", body: "The platform may restrict, remove or preserve content and records when required by law, safety, security, a reported violation or a legitimate moderation process." },
+    { title: "10. Suspension and termination", body: "Access may be suspended or terminated for unlawful use, serious policy violations, security threats or legal requirements. Where account deletion is requested, applicable rights and operational records must still be respected." },
+    { title: "11. Availability and changes", body: "The service is provided with no promise of uninterrupted availability. Features and interfaces may change; material policy changes require notice according to the adopted policy." },
+    { title: "12. Third-party services", body: "Third-party authentication, storage, email or infrastructure providers may operate under their own terms. The final operator must identify providers and transfer responsibilities accurately." },
+    { title: "13. Disclaimers and limitation", body: "Except where law requires otherwise, published content and the service are provided without guarantees of accuracy or fitness. Liability limits, governing law and jurisdiction remain subject to counsel review." },
+    { title: "14. Contact", body: "The effective contact addresses are not established in this draft. Operators must supply general, legal, privacy and copyright channels before adoption." }
   ], "draft"),
   "/legal/privacy": makePage("LEGAL / DRAFT", "Privacy policy", "DRAFT FOR PRIVACY AND LEGAL REVIEW — this page is not a privacy notice and is not legal advice.", [
-    { title: "Review required before launch", body: "The final notice must describe actual data collection, purposes, legal bases where relevant, service providers, retention, user rights, international transfers, security practices and contact channels." },
-    { title: "Sensitive research", body: "Operators must map every data flow and storage location, including logs, backups and uploads. Do not treat this placeholder as a complete disclosure or guarantee of source protection." }
+    { title: "1. Introduction and scope", body: "This draft explains how THANATOS data may be collected, used, disclosed and retained. The actual legal operator and controller identity remain unresolved." },
+    { title: "2. Controller identity", body: "The production operator must insert the legal entity name, registered address, grievance or privacy contact and applicable jurisdiction before this notice becomes effective." },
+    { title: "3. Account information", body: "Account processing may include name, username, email, password credential, provider subject identifiers, account status and session records." },
+    { title: "4. Profile and public information", body: "Public profiles may include the display name, username, biography, avatar, website and content intentionally published under the applicable profile settings." },
+    { title: "5. Publications and drafts", body: "Public documents are processed to host and display the user's publication. Private drafts are handled under their existing authorisation and should not be returned by public APIs." },
+    { title: "6. Private research workspaces", body: "Investigations may contain source records, notes, timeline entries, attachments and encrypted private fields. Access is expected to follow investigation membership and server-side authorisation." },
+    { title: "7. Messages and communications", body: "Direct messages may include sender, recipient, conversation membership, message content, timestamps and read state. The service does not claim end-to-end encryption." },
+    { title: "8. Technical information", body: "The platform may process IP address, browser type, device characteristics, request metadata, authentication events and security logs as needed for operation and abuse prevention." },
+    { title: "9. Cookies", body: "The application uses or may use an HttpOnly session cookie, OAuth state cookies and theme preference storage. Analytics and third-party cookie names must be confirmed before publication." },
+    { title: "10. Processing purposes", body: "Information may be used to authenticate accounts, operate publishing and research features, enforce privacy and permissions, prevent abuse, deliver notifications and provide support." },
+    { title: "11. Legal bases", body: "Applicable legal bases must be determined for the jurisdictions in which the operator is legally established or processes users. In India, the operator must consider the Digital Personal Data Protection Act, 2023 and commencement rules applicable to its processing." },
+    { title: "12. Service providers", body: "Hosting, database, Redis, storage, email and authentication providers are operator-supplied dependencies. No provider name or transfer mechanism should be published until verified." },
+    { title: "13. International transfers", body: "A final notice must disclose actual regions and contractual or statutory safeguards for cross-border processing." },
+    { title: "14. Security", body: "The implementation uses authenticated sessions, server-side checks, password hashing, input validation and selected encryption controls. No security certification or guaranteed breach-free state is claimed." },
+    { title: "15. Retention and deletion", body: "Retention periods and backup behaviour require actual system verification. Account deletion, draft removal and published-record preservation must be explained separately." },
+    { title: "16. Rights", body: "Where applicable, users may request access, correction, deletion, portability or objection. Identity verification and legal exceptions must be explained in the adopted notice." },
+    { title: "17. Children's privacy", body: "The operator must state its intended minimum age and measures for processing children's information under the applicable jurisdiction." },
+    { title: "18. Changes and contact", body: "Policy changes require an effective date and notice appropriate to their significance. Privacy, complaint and grievance channels remain to be inserted after operator confirmation." }
   ], "draft"),
   "/legal/cookies": makePage("LEGAL / DRAFT", "Cookie policy", "DRAFT FOR LEGAL REVIEW — confirm the deployed application's cookie and storage behavior before publication.", [
-    { title: "Review required before launch", body: "Document the session and OAuth cookies, any analytics or third-party cookies actually enabled, their purposes, lifetimes and user controls. The implementation should not claim cookies that are not used." }
+    { title: "1. Essential session cookie", body: "The application authenticates browser sessions with a server-backed HttpOnly session cookie named fieldnotes_session. It is used for account identity and protected API access, not for public article analytics." },
+    { title: "2. OAuth state cookies", body: "When Google or GitHub OAuth is configured, provider-specific state cookies may protect callback initiation and are intended to be short-lived." },
+    { title: "3. Preference storage", body: "The thanatos-theme preference is stored in browser local storage. This is a preference rather than a server-known analytics identifier." },
+    { title: "4. Analytics", body: "No analytics provider is asserted here until installation and deployment configuration are verified." },
+    { title: "5. Third-party cookies", body: "Authentication provider and embedded third-party content, if used, may set cookies. Their names and purposes must be listed after actual deployment verification." },
+    { title: "6. Controls", body: "Users can control cookies through browser settings and may remove preferences. Blocking essential authentication cookies may prevent sign-in or protected features." },
+    { title: "7. Consent", body: "Consent requirements depend on jurisdiction and actual cookie classification. Operators must verify banner and consent behavior before legal adoption." },
+    { title: "8. Changes", body: "This document must be updated whenever a cookie, storage mechanism or third-party service is added or removed." }
   ], "draft"),
   "/legal/acceptable-use": makePage("LEGAL / DRAFT", "Acceptable use policy", "DRAFT FOR LEGAL REVIEW — this page is not an enforceable policy.", [
-    { title: "Review required before launch", body: "Define prohibited conduct, reporting and moderation procedures, account enforcement, appeals and emergency handling. Ensure the policy reflects the platform's actual operational capacity." }
+    { title: "1. Lawful use", body: "Users must comply with applicable law and must not use THANATOS to facilitate fraud, unlawful surveillance, malware, trafficking, threats or other prohibited conduct." },
+    { title: "2. Account integrity", body: "Do not share or misuse accounts, credentials or session tokens; impersonate another person or entity; bypass authentication; or automate abusive access." },
+    { title: "3. Privacy and confidentiality", body: "Do not publish private communications or personal information without authorization. Private investigation material must not be exposed through public fields or public publishing actions." },
+    { title: "4. Research integrity", body: "Do not fabricate evidence, falsify data, misrepresent sources or present AI-generated citations as verified material." },
+    { title: "5. Abuse prevention", body: "Do not spam, scrape unauthorized private content, harass users or manipulate follows, likes, comments or discovery." },
+    { title: "6. Reporting", body: "Users may report content or account behavior through the channels established by the operator. Reports should include specific evidence without exposing unnecessary private data." },
+    { title: "7. Enforcement", body: "Violations may lead to content restriction, account suspension or termination, subject to adopted due-process and appeal procedures." }
   ], "draft"),
   "/legal/content-policy": makePage("LEGAL / DRAFT", "Content policy", "DRAFT FOR LEGAL AND EDITORIAL REVIEW — this page does not determine publication eligibility.", [
-    { title: "Review required before launch", body: "Set clear standards for lawful content, harassment, privacy, defamation risks, moderation, removal requests and the responsibilities retained by each publication." }
+    { title: "1. Scope", body: "This policy governs public publications, comments, profiles and private communications to the extent platform operations can reasonably review them." },
+    { title: "2. Illegal content", body: "Content that violates applicable law or threatens users or the public may be restricted or preserved for legal handling." },
+    { title: "3. Harassment and threats", body: "Targeted harassment, intimidation and credible threats are prohibited. Editorial disagreement does not excuse abuse." },
+    { title: "4. Hate and discrimination", body: "Hateful abuse aimed at protected characteristics is prohibited. Academic analysis should be framed with context and should not become demeaning or inciting conduct." },
+    { title: "5. Impersonation and fraud", body: "Misleading impersonation, deceptive credentials and fraudulent solicitation are not allowed." },
+    { title: "6. Privacy violations", body: "Do not publish intimate, confidential or identifying information without a lawful and editorially responsible basis." },
+    { title: "7. Copyright and research misconduct", body: "Unlicensed reproduction, plagiarism, fabrication and falsification may lead to correction, removal or account restrictions." },
+    { title: "8. Manipulated media", body: "Misleading synthetic or manipulated media must be disclosed and may be restricted where it risks serious deception or harm." },
+    { title: "9. Reporting and appeals", body: "The final operator must publish the reporting, review and appeal mechanism and identify the role of independent publications in editorial decisions." }
   ], "draft"),
   "/legal/copyright": makePage("LEGAL / DRAFT", "Copyright policy", "DRAFT FOR LEGAL REVIEW — this page is not legal advice or a takedown procedure.", [
-    { title: "Review required before launch", body: "Counsel should define rights in user content, permitted platform use, notice-and-response procedures, repeat infringement handling and the responsible contact." }
+    { title: "1. Ownership", body: "Authors retain ownership of original work that they submit or publish. Platform rules do not grant THANATOS ownership of user-created content." },
+    { title: "2. Limited licence", body: "A user grants only the hosting, formatting, processing, transmission and display licence needed to operate the service and present content according to the selected visibility." },
+    { title: "3. Third-party material", body: "Authors must have permission to use quotations, images, datasets and other third-party material, and must provide appropriate attribution." },
+    { title: "4. Infringement notice", body: "A notice must identify the copyrighted work, the infringing location, the claimant's contact details and a good-faith statement under applicable law." },
+    { title: "5. Review", body: "The operator may remove or restrict material while a valid complaint is reviewed, preserve related records and notify affected parties where appropriate." },
+    { title: "6. Counter-notification", body: "Where applicable law permits, a rights holder or uploader may submit a counter-notification identifying the removed work and the basis for restoration." },
+    { title: "7. Repeat infringement", body: "The operator must define and lawfully apply an escalation process for repeat infringement, without claiming an unsupported automated detection system." },
+    { title: "8. Contact", body: "The designated copyright contact and address remain placeholders until a monitored channel is verified." }
   ], "draft"),
   "/legal/editorial-standards": makePage("EDITORIAL POLICY / DRAFT", "Editorial standards", "DRAFT FOR PUBLICATION REVIEW — THANATOS provides workflow tools but does not set standards for every publication.", [
     { title: "Review required before adoption", body: "A final standard should describe verification, sourcing, conflicts of interest, corrections, right of reply, sensitive material and the independent editorial accountability of each publication." }
@@ -199,8 +255,14 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Operational placeholders", body: "No production backup retention period or deletion completion SLA is asserted here. Supply and verify these values before production launch." }
   ], "draft"),
   "/legal/security": makePage("LEGAL / DRAFT", "Security disclosure policy", "DRAFT FOR SECURITY AND LEGAL REVIEW — provide monitored reporting channels before public launch.", [
-    { title: "Responsible reporting", body: "The final policy must specify an authenticated reporting channel, acknowledgement expectations, response coordination, embargo handling and safe-harbour language." },
-    { title: "No certification claim", body: "Security controls implemented in the repository do not constitute SOC 2, ISO 27001 or other certification." }
+    { title: "1. Reporting", body: "Security researchers may report vulnerabilities through the operator-verified security channel. Reports should include reproducible steps, affected components and the minimum proof needed." },
+    { title: "2. Safe testing", body: "Testing should avoid accessing other users' private data, degrading service, destructive actions or bypassing authentication beyond the minimum proof." },
+    { title: "3. Prohibited testing", body: "Do not perform denial-of-service, social engineering, credential stuffing, persistent account compromise or uncontrolled automated scanning." },
+    { title: "4. Data boundaries", body: "Stop testing if you encounter private user data and do not copy, modify or retain it. Report the issue with only enough evidence to reproduce and triage." },
+    { title: "5. Coordination", body: "Researchers should allow the operator time to investigate and coordinate disclosure. Publication embargoes must be agreed in writing." },
+    { title: "6. Handling", body: "The operator may acknowledge, investigate, remediate, request more detail and notify affected parties where appropriate." },
+    { title: "7. No bounty claim", body: "A response-time service level or bounty is not promised unless formally adopted." },
+    { title: "8. Scope", body: "The final notice must identify verified domains, API hosts and excluded systems." }
   ], "draft"),
   "/legal/accessibility": makePage("LEGAL / DRAFT", "Accessibility statement", "DRAFT FOR ACCESSIBILITY REVIEW — the implementation is working toward WCAG-aligned interaction, but no conformance claim is made.", [
     { title: "Known limitations", body: "Test keyboard navigation, screen-reader behavior, contrast and responsive behavior in every production workflow before adopting a formal conformance statement." },
@@ -292,12 +354,24 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Unresolved facts", body: "See docs/LEGAL_FACTS_REQUIRED.md in the repository. Do not infer legal entity, jurisdiction, provider or retention information from a page." }
   ], "draft"),
   "/legal/community-guidelines": makePage("LEGAL / DRAFT", "Community guidelines", "DRAFT FOR EDITORIAL AND LEGAL REVIEW.", [
-    { title: "Respect and good faith", body: "Use criticism to address arguments and evidence, not to harass or impersonate people. Preserve context and attribution." },
-    { title: "Reporting and appeals", body: "A final published procedure must identify a monitored reporting channel and explain the available review or appeal process." }
+    { title: "1. Good-faith participation", body: "Engage with ideas, evidence and publication standards rather than targeting people or private identities." },
+    { title: "2. Respect and disagreement", body: "Disagreement is allowed when it remains factual and civil. Harassment, threats and demeaning conduct are prohibited." },
+    { title: "3. Attribution", body: "Credit sources and distinguish reporting, opinion and analysis. Do not present copied or generated material as original." },
+    { title: "4. Anti-manipulation", body: "Do not coordinate spam, fake engagement, platform evasion or deceptive follows and comments." },
+    { title: "5. Privacy", body: "Do not publish private communications, protected identities or confidential source information without authority." },
+    { title: "6. Reporting", body: "Reports should describe the exact content, rule and evidence. Do not publicly redistribute sensitive material." },
+    { title: "7. Enforcement", body: "Moderation may include warning, removal, restriction or suspension. Independent publication decisions do not displace platform safety rules." },
+    { title: "8. Appeals", body: "A monitored appeal route and review period must be adopted before the guideline becomes effective." }
   ], "draft"),
   "/legal/ai-policy": makePage("LEGAL / DRAFT", "AI policy", "DRAFT FOR EDITORIAL AND LEGAL REVIEW.", [
-    { title: "Human responsibility", body: "AI-assisted output remains the responsibility of the person using it. Authors must verify facts, sources and quotations and disclose AI use where required by the relevant publication." },
-    { title: "No detection claim", body: "THANATOS does not claim to reliably detect AI-generated content. Automated recommendations or moderation, if enabled, must remain transparent and subject to review." }
+    { title: "1. Human accountability", body: "Authors and editors remain responsible for content assisted by AI tools. Accountability cannot be delegated to software." },
+    { title: "2. Disclosure", body: "AI assistance should be disclosed according to the publication's policy and any applicable legal or institutional requirement." },
+    { title: "3. Verification", body: "Facts, quotations, citations and source URLs must be checked by a person. Generated references must not be presented as verified." },
+    { title: "4. Research integrity", body: "AI output must not fabricate data, methods or findings. Authors must identify real sources and preserve limitations." },
+    { title: "5. Copyright", body: "Users must not generate or publish infringing reproductions or present third-party copyrighted material as their own." },
+    { title: "6. Automated moderation", body: "Any automated moderation or ranking must remain reviewable and must not be represented as a definitive editorial judgment." },
+    { title: "7. No detection guarantee", body: "THANATOS does not claim reliable AI-generated-content detection or a guaranteed ability to identify manipulated media." },
+    { title: "8. User control", body: "The adopted policy should explain whether users can opt out of, inspect or challenge automated platform features." }
   ], "draft"),
   "/legal/third-party-services": makePage("LEGAL / DRAFT", "Third-party services", "DRAFT FOR PRIVACY AND LEGAL REVIEW.", [
     { title: "Provider disclosure", body: "The final policy must identify the hosting, database, storage, email, authentication and analytics providers actually used by the production deployment." },
@@ -401,8 +475,10 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Not yet available", body: "There is no complete real-time collaborative editor or public permission matrix in the current release." }
   ]),
   "/documentation/messaging": makePage("DOCUMENTATION", "Messaging", "Direct messaging is not implemented in the current application.", [
-    { title: "Do not rely on chat", body: "No complete one-to-one conversation, message-history or unread-count flow should be presented as available." },
-    { title: "Future work", body: "Messaging would require durable database models, authorization, rate limits and attachment controls." }
+    { title: "Conversations", body: "Signed-in users can create or open a one-to-one conversation by username at /messages." },
+    { title: "Message history", body: "Messages are persisted in the API database and loaded through participant-authorized conversation routes." },
+    { title: "Read state", body: "Opening a conversation updates the user's read state. The conversation list reports unread message counts." },
+    { title: "Attachment status", body: "The current persisted release does not yet provide message attachments or real-time WebSocket delivery." }
   ]),
   "/documentation/notifications": makePage("DOCUMENTATION", "Notifications", "Notification routes and preferences exist, but delivery should be confirmed before live use.", [
     { title: "Account controls", body: "Settings include in-app and email notification preferences where the API supports them." },

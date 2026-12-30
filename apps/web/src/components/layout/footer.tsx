@@ -68,7 +68,7 @@ export function Footer() {
       <div className="footer-main">
         <div className="footer-intro">
           <Link href="/" className="footer-wordmark" aria-label="THANATOS home">
-            <span className="brand-mark">F</span> THANATOS
+            <span className="brand-mark">T</span> THANATOS
           </Link>
           <h2>Research, evidence<br /><em>and knowledge.</em></h2>
           <p>Editorial publishing, scholarly documents, research projects and references in a connected platform.</p>

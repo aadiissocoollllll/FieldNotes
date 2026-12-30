@@ -25,7 +25,7 @@ export default function HomePage() {
           <div className="map-point point-a"><span /></div><div className="map-point point-b"><span /></div><div className="map-point point-c"><span /></div>
           <div className="map-note note-top"><span>FIELD NOTE 04</span><b>Follow the record.</b></div>
           <div className="map-note note-bottom"><span>RESEARCH PRIVATELY</span><b>Publish transparently.</b></div>
-          <div className="map-stamp">FN<br /><span>RESEARCH<br />& REPORTING</span></div>
+          <div className="map-stamp">TH<br /><span>RESEARCH<br />& PUBLICATION</span></div>
           <span className="art-coordinates">SOURCE RECORD<br />PUBLIC REFERENCE</span>
         </div>
         <div className="hero-bottom"><span>01 — THE WORKSPACE</span><span>02 — THE PUBLICATION</span><span>SCROLL TO EXPLORE <b>↓</b></span></div>
@@ -86,7 +86,7 @@ export default function HomePage() {
       <section className="manifesto">
         <span className="eyebrow eyebrow-light"><span className="eyebrow-line" /> OUR POINT OF VIEW</span>
         <blockquote>“The work behind a story<br />should be <em>as trustworthy</em><br />as the story itself.”</blockquote>
-        <div className="manifesto-bottom"><span>RESEARCH PRIVATELY.<br />PUBLISH TRANSPARENTLY.</span><span className="manifesto-mark">F<span>/</span>N</span><span>BUILT FOR INDEPENDENT<br />REPORTING, EVERYWHERE.</span></div>
+        <div className="manifesto-bottom"><span>RESEARCH PRIVATELY.<br />PUBLISH TRANSPARENTLY.</span><span className="manifesto-mark">TH<span>/</span>TS</span><span>BUILT FOR ORIGINAL<br />IDEAS, EVERYWHERE.</span></div>
       </section>
       <section className="closing-cta"><div><span className="eyebrow"><span className="eyebrow-line" /> YOUR NEXT QUESTION STARTS HERE</span><h2>Make room for<br /><em>the whole story.</em></h2></div><Link className="button button-dark" href="/signin?create=1">Start your Thanatos <span>↗</span></Link></section>
     </>

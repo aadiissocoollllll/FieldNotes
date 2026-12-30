@@ -464,6 +464,32 @@ export default function ArticleEditorPage() {
                 ["citation", "RECOMMENDED CITATION"]
               ].map(([key, label]) => <div key={key}><label className="editor-field-title" htmlFor={`dataset-${key}`}>{label}</label><textarea id={`dataset-${key}`} value={metadataValue(key)} onChange={(event) => updateTypeMetadata(key, event.target.value)} disabled={!editable} rows={3} /></div>)}
             </section>}
+            {article.contentType === "LITERATURE_REVIEW" && <section className="document-editor-fields" aria-labelledby="literature-review-fields">
+              <span id="literature-review-fields" className="eyebrow">LITERATURE REVIEW STRUCTURE</span>
+              {[
+                ["abstract", "ABSTRACT"],
+                ["scope", "REVIEW SCOPE"],
+                ["searchMethodology", "SEARCH METHODOLOGY"],
+                ["inclusionCriteria", "INCLUSION AND EXCLUSION CRITERIA"],
+                ["thematicSynthesis", "THEMATIC SYNTHESIS"],
+                ["comparativeAnalysis", "COMPARATIVE ANALYSIS"],
+                ["researchGaps", "RESEARCH GAPS"],
+                ["limitations", "LIMITATIONS"],
+                ["conclusion", "CONCLUSION"]
+              ].map(([key, label]) => <div key={key}><label className="editor-field-title" htmlFor={`review-${key}`}>{label}</label><textarea id={`review-${key}`} value={metadataValue(key)} onChange={(event) => updateTypeMetadata(key, event.target.value)} disabled={!editable} rows={4} /></div>)}
+            </section>}
+            {article.contentType === "REVIEW_ARTICLE" && <section className="document-editor-fields" aria-labelledby="review-article-fields">
+              <span id="review-article-fields" className="eyebrow">REVIEW ARTICLE STRUCTURE</span>
+              {[
+                ["abstract", "ABSTRACT"],
+                ["scope", "SCOPE"],
+                ["synthesis", "SYNTHESIS"],
+                ["comparison", "COMPARATIVE ANALYSIS"],
+                ["evaluation", "CRITICAL EVALUATION"],
+                ["limitations", "LIMITATIONS"],
+                ["conclusion", "CONCLUSION"]
+              ].map(([key, label]) => <div key={key}><label className="editor-field-title" htmlFor={`article-review-${key}`}>{label}</label><textarea id={`article-review-${key}`} value={metadataValue(key)} onChange={(event) => updateTypeMetadata(key, event.target.value)} disabled={!editable} rows={4} /></div>)}
+            </section>}
             <div className="editor-separator"><span>THE STORY</span><i /></div>
             <label className="sr-only" htmlFor="article-body">Article body</label>
             <div id="article-body"><RichTextEditor value={fields.body} onChange={(value) => update("body", value)} onImageUpload={uploadArticleImage} disabled={!editable} placeholder="Start with what you know. Build on what you can show. Separate fact from what remains uncertain." /></div>

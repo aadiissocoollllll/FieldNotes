@@ -76,11 +76,27 @@ export default function StudioPage() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     await submitCreate(async () => {
+      const contentType = String(form.get("contentType") || "ARTICLE");
+      const templates: Record<string, Record<string, string | string[]>> = {
+        RESEARCH_PAPER: { abstract: "", keywords: [], researchQuestion: "", methodology: "", findings: "", limitations: "" },
+        WHITE_PAPER: { executiveSummary: "", problemStatement: "", context: "", analysis: "", findings: "", recommendations: "", limitations: "" },
+        RESEARCH_NOTE: { researchQuestion: "", context: "", observation: "", evidence: "", analysis: "", implications: "", limitations: "" },
+        WORKING_PAPER: { abstract: "", context: "", methodology: "", preliminaryFindings: "", limitations: "", nextSteps: "" },
+        TECHNICAL_REPORT: { executiveSummary: "", scope: "", requirements: "", methodology: "", findings: "", evaluation: "", recommendations: "" },
+        POLICY_BRIEF: { executiveSummary: "", policyProblem: "", evidence: "", policyOptions: "", recommendations: "", risks: "" },
+        CASE_STUDY: { summary: "", background: "", problem: "", approach: "", evidence: "", outcomes: "", lessons: "", limitations: "" },
+        DATASET: { abstract: "", purpose: "", methodology: "", fields: "", coverage: "", format: "", qualityNotes: "", accessConditions: "", license: "" },
+        LITERATURE_REVIEW: { abstract: "", scope: "", searchMethodology: "", inclusionCriteria: "", thematicSynthesis: "", researchGaps: "", limitations: "" },
+        ARTICLE: { introduction: "", body: "", conclusion: "" },
+        ESSAY: { thesis: "", context: "", argument: "", counterpoint: "", conclusion: "" },
+        INVESTIGATION: { lead: "", findings: "", evidence: "", questions: "", conclusion: "" }
+      };
       const result = await api<{ article: { id: string } }>("/articles", {
         method: "POST",
         body: JSON.stringify({
           title: form.get("title"),
-          contentType: form.get("contentType"),
+          contentType,
+          typeMetadata: templates[contentType] || {},
           publicationId: form.get("publicationId") || undefined,
           projectId: form.get("projectId") || undefined,
           investigationId: form.get("investigationId") || undefined
@@ -199,7 +215,7 @@ export default function StudioPage() {
           {panel === "investigation" ? <form onSubmit={createInvestigation} className="modal-form"><label>Investigation title<input name="title" required minLength={3} maxLength={180} autoFocus placeholder="What are you looking into?" /></label><label>Working description<textarea name="description" maxLength={5000} rows={3} placeholder="A note to your future self…" /></label><button className="button button-dark" disabled={saving}>{saving ? "Creating…" : "Create private workspace"} <span>↗</span></button></form> :
             panel === "publication" ? <form onSubmit={createPublication} className="modal-form"><label>Publication name<input name="name" required minLength={2} maxLength={120} autoFocus placeholder="The name readers will see" /></label><label>About this publication<textarea name="description" maxLength={2000} rows={3} placeholder="What does this publication cover?" /></label><button className="button button-dark" disabled={saving}>{saving ? "Creating…" : "Create publication"} <span>↗</span></button></form> :
               <form onSubmit={createArticle} className="modal-form">
-                <label>What are you creating?<select name="contentType" defaultValue="STORY" required><optgroup label="Editorial"><option value="STORY">Story</option><option value="ARTICLE">Article</option><option value="INVESTIGATION">Investigation</option><option value="INTERVIEW">Interview</option><option value="ESSAY">Essay</option><option value="ANALYSIS">Analysis</option><option value="OPINION">Opinion</option><option value="REVIEW">Review</option><option value="EXPLAINER">Explainer</option></optgroup><optgroup label="Research"><option value="RESEARCH_PAPER">Research paper</option><option value="RESEARCH_NOTE">Research note</option><option value="WHITE_PAPER">White paper</option><option value="TECHNICAL_REPORT">Technical report</option><option value="RESEARCH_BRIEF">Research brief</option><option value="POLICY_BRIEF">Policy brief</option><option value="WORKING_PAPER">Working paper</option><option value="CASE_STUDY">Case study</option><option value="DATASET">Dataset</option></optgroup></select></label>
+                <label>What are you creating?<select name="contentType" defaultValue="STORY" required><optgroup label="Editorial"><option value="STORY">Story</option><option value="ARTICLE">Article</option><option value="INVESTIGATION">Investigation</option><option value="INTERVIEW">Interview</option><option value="ESSAY">Essay</option><option value="ANALYSIS">Analysis</option><option value="OPINION">Opinion</option><option value="REVIEW">Review</option><option value="EXPLAINER">Explainer</option></optgroup><optgroup label="Research"><option value="RESEARCH_PAPER">Research paper</option><option value="RESEARCH_NOTE">Research note</option><option value="WHITE_PAPER">White paper</option><option value="TECHNICAL_REPORT">Technical report</option><option value="RESEARCH_BRIEF">Research brief</option><option value="POLICY_BRIEF">Policy brief</option><option value="WORKING_PAPER">Working paper</option><option value="CASE_STUDY">Case study</option><option value="DATASET">Dataset</option><option value="LITERATURE_REVIEW">Literature review</option><option value="REVIEW_ARTICLE">Review article</option></optgroup></select></label>
                 <label>Working title<input name="title" required maxLength={240} autoFocus defaultValue="Untitled work" /></label>
                 <label>Publication <span className="optional-label">OPTIONAL</span><select name="publicationId" defaultValue=""><option value="">Publish directly on THANATOS</option>{publications.map((publication) => <option value={publication.id} key={publication.id}>{publication.name}</option>)}</select></label>
                 <label>Research project <span className="optional-label">OPTIONAL</span><select name="projectId" defaultValue=""><option value="">No project</option>{researchProjects.map((project) => <option value={project.id} key={project.id}>{project.title}</option>)}</select></label>

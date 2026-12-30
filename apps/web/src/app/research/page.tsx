@@ -16,7 +16,9 @@ export default function ResearchPage() {
     ["Technical report", "TECHNICAL_REPORT"],
     ["Policy brief", "POLICY_BRIEF"],
     ["Case study", "CASE_STUDY"],
-    ["Dataset", "DATASET"]
+    ["Dataset", "DATASET"],
+    ["Literature review", "LITERATURE_REVIEW"],
+    ["Review article", "REVIEW_ARTICLE"]
   ];
   return (
     <div className="public-page">

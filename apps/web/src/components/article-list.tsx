@@ -136,7 +136,7 @@ export function ArticleList({
             <Link className="story-cover" href={detailHref} aria-label={`Read ${article.title}`}>
               {article.coverImageId
                 ? <img src={publicMediaUrl(`/api/v1/media/${article.coverImageId}/content`)} alt="" loading="lazy" />
-                : <span className="story-cover-placeholder"><i>F/N</i><small>{article.contentType.replaceAll("_", " ")}</small></span>}
+                : <span className="story-cover-placeholder"><i>TH</i><small>{article.contentType.replaceAll("_", " ")}</small></span>}
             </Link>
             <div className="story-copy">
               <div className="story-kicker"><span>{research ? article.contentType.replaceAll("_", " ") : `${sectionName} · ${formatName}`}</span><time dateTime={article.publishedAt}>{new Date(article.publishedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time></div>

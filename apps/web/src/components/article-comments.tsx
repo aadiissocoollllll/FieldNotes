@@ -54,13 +54,12 @@ export function ArticleComments({ articleId }: { articleId: string }) {
     setBusy(true);
     setError("");
     try {
-      const result = await api<{ comment: ArticleComment }>(`/articles/${articleId}/comments`, {
+      await api<{ comment: ArticleComment }>(`/articles/${articleId}/comments`, {
         method: "POST",
         body: JSON.stringify({ content })
       });
-      setComments((current) => [...current, result.comment]);
-      setTotal((current) => current + 1);
       setContent("");
+      setRetryCount((current) => current + 1);
     } catch (problem) {
       setError(problem instanceof ApiError ? problem.message : "Your comment could not be posted.");
     } finally {
@@ -93,7 +92,9 @@ export function ArticleComments({ articleId }: { articleId: string }) {
     setError("");
     try {
       await api(`/articles/${articleId}/comments/${commentId}`, { method: "DELETE" });
-      setComments((current) => current.filter((comment) => comment.id !== commentId));
+      setComments((current) => current
+        .filter((comment) => comment.id !== commentId)
+        .map((comment) => ({ ...comment, replies: comment.replies?.filter((reply) => reply.id !== commentId) })));
       setTotal((current) => Math.max(0, current - 1));
     } catch (problem) {
       setError(problem instanceof ApiError ? problem.message : "The comment could not be removed.");
@@ -111,7 +112,12 @@ export function ArticleComments({ articleId }: { articleId: string }) {
         method: "PATCH",
         body: JSON.stringify({ content: editContent.trim() })
       });
-      setComments((current) => current.map((comment) => comment.id === commentId ? result.comment : comment));
+      setComments((current) => current.map((comment) => {
+        if (comment.id === commentId) return { ...comment, ...result.comment };
+        return comment.replies
+          ? { ...comment, replies: comment.replies.map((reply) => reply.id === commentId ? { ...reply, ...result.comment } : reply) }
+          : comment;
+      }));
       setEditingId("");
       setEditContent("");
     } catch (problem) {
