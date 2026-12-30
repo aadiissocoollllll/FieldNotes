@@ -205,6 +205,24 @@ export default function StudioPage() {
             <div className="publication-list">{publications.map((publication) => <div className="publication-row" key={publication.id}><span className="publication-monogram">{publication.name.slice(0, 1)}</span><span><b>{publication.name}</b><small>{publication.members[0]?.role.toLowerCase()} · {publication._count.articles} stories</small></span><div className="publication-row-actions"><Link className="button button-outline button-small" href={`/publications/${publication.slug}`} aria-label={`Visit ${publication.name}`}>Visit</Link>{publication.members[0]?.role === "OWNER" && <><button className="text-button" type="button" disabled={saving} onClick={() => void editPublication(publication)}>Edit</button><button className="text-button" type="button" disabled={saving} onClick={() => void deletePublication(publication)}>Delete</button></>}</div></div>)}</div>
           )}
         </section>
+        <section className="workspace-section" id="document-types">
+          <div className="workspace-section-heading"><div><span className="eyebrow"><span className="eyebrow-line" /> DOCUMENT LIBRARY</span><h2>Publication types</h2></div><Link className="button button-outline button-small" href="/research">Browse research <span>↗</span></Link></div>
+          <div className="workspace-document-types">
+            {[
+              ["Articles", "/articles"],
+              ["White papers", "/white-papers"],
+              ["Research papers", "/research-papers"],
+              ["Research notes", "/research-notes"],
+              ["Working papers", "/working-papers"],
+              ["Technical reports", "/technical-reports"],
+              ["Policy briefs", "/policy-briefs"],
+              ["Case studies", "/case-studies"],
+              ["Datasets", "/datasets"],
+              ["Literature reviews", "/literature-reviews"],
+              ["Review articles", "/review-articles"]
+            ].map(([label, href]) => <Link href={href} key={href}><b>{label}</b><span>↗</span></Link>)}
+          </div>
+        </section>
       </main>
       {panel && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPanel(null); }}>
         <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">

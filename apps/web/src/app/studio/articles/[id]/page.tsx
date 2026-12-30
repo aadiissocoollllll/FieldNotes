@@ -222,7 +222,7 @@ export default function ArticleEditorPage() {
       const result = await api<{ article: { slug: string; publishedAt: string } }>(`/articles/${params.id}/publish`, { method: "POST" });
       setArticle((current) => current ? { ...current, status: "PUBLISHED" } : current);
       setMessage("Published successfully.");
-      if (result.article.slug) router.push(`/content/${result.article.slug}`);
+      if (result.article.slug) router.push(`/articles/${result.article.slug}`);
     } catch (error) {
       setMessage(error instanceof ApiError ? error.message : "Could not publish this work.");
     }
@@ -331,7 +331,7 @@ export default function ArticleEditorPage() {
   if (!article) return <div className="page-loading">{message || "This draft is not available."}</div>;
 
   const published = article.status === "PUBLISHED";
-  const editable = article.status === "DRAFT" || article.status === "REVISION_REQUESTED";
+  const editable = article.status === "DRAFT" || article.status === "REVISION_REQUESTED" || article.status === "PUBLISHED";
 
   return (
     <div className="editor-page">

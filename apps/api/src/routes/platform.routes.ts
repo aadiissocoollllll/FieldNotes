@@ -289,6 +289,7 @@ platformRoutes.get("/public/search", asyncHandler(async (request, response) => {
       ? database.user.findMany({
           where: {
             deletedAt: null,
+            profileVisibility: "PUBLIC",
             OR: [
               { name: { contains: input.q, mode: "insensitive" } },
               { username: { contains: input.q, mode: "insensitive" } }
@@ -489,8 +490,8 @@ platformRoutes.get("/public/authors/:username", asyncHandler(async (request, res
       profileVisibility,
       publicAuthorAttribution,
       publishedArticleCount: _count.articles,
-      followerCount: _count.authorFollows,
-      followingCount: _count.followedAuthors,
+      followerCount: _count.followedAuthors,
+      followingCount: _count.authorFollows,
       accountDeleted: deletedAt !== null
     }
   });
@@ -1708,8 +1709,12 @@ platformRoutes.get("/articles/:id/submissions", asyncHandler(async (request, res
 platformRoutes.patch("/articles/:id", asyncHandler(async (request, response) => {
   const article = await database.article.findUnique({ where: { id: request.params.id } });
   if (!article || article.authorId !== request.userId) throw new HttpError(404, "Article not found");
-  if (article.status !== ArticleStatus.DRAFT && article.status !== ArticleStatus.REVISION_REQUESTED) {
-    throw new HttpError(409, "Only drafts or requested revisions can be edited");
+  if (![
+    ArticleStatus.DRAFT,
+    ArticleStatus.REVISION_REQUESTED,
+    ArticleStatus.PUBLISHED
+  ].includes(article.status)) {
+    throw new HttpError(409, "Only drafts, requested revisions or published work can be edited");
   }
   const input = z.object({
     title: z.string().trim().min(1).max(240).optional(),

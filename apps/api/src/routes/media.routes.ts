@@ -107,7 +107,7 @@ mediaRoutes.post("/articles/:articleId", authenticate, upload.single("file"), as
     where: {
       id: request.params.articleId,
       authorId: request.userId,
-      status: { in: [ArticleStatus.DRAFT, ArticleStatus.REVISION_REQUESTED] }
+      status: { in: [ArticleStatus.DRAFT, ArticleStatus.REVISION_REQUESTED, ArticleStatus.PUBLISHED] }
     },
     select: { id: true }
   });
@@ -126,7 +126,7 @@ mediaRoutes.post("/articles/:articleId/cover", authenticate, upload.single("file
     where: {
       id: request.params.articleId,
       authorId: request.userId,
-      status: { in: [ArticleStatus.DRAFT, ArticleStatus.REVISION_REQUESTED] }
+      status: { in: [ArticleStatus.DRAFT, ArticleStatus.REVISION_REQUESTED, ArticleStatus.PUBLISHED] }
     },
     select: { id: true }
   });

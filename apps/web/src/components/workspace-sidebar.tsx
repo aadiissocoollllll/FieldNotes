@@ -21,16 +21,16 @@ export function WorkspaceSidebar({ active = "overview", editorial = false }: Wor
     : [
         { id: "overview", label: "Overview", href: "/studio", icon: "◫" },
         { id: "search", label: "Private search", href: "/studio/search", icon: "⌕" },
-        { id: "investigations", label: "Investigations", href: "/studio#investigations", icon: "⌕" },
+        { id: "investigations", label: "Investigations", href: "/studio/investigations", icon: "⌕" },
         { id: "projects", label: "Research projects", href: "/studio/projects", icon: "◫" },
         { id: "sources", label: "Sources", href: "/studio/sources", icon: "⌁" },
         { id: "documents", label: "Documents", href: "/studio/documents", icon: "▤" },
         { id: "references", label: "References", href: "/studio/references", icon: "⌁" },
         { id: "notes", label: "Research notes", href: "/studio/notes", icon: "▧" },
         { id: "timeline", label: "Timeline", href: "/studio/timeline", icon: "◷" },
-        { id: "articles", label: "Articles", href: "/studio#articles", icon: "▤" },
+        { id: "articles", label: "Articles", href: "/studio/articles", icon: "▤" },
         { id: "submissions", label: "Submissions", href: "/studio/submissions", icon: "☷" },
-        { id: "editorial", label: "Editorial desk", href: "/editorial", icon: "☷" }
+        { id: "editorial", label: "Editorial desk", href: "/editorial/submissions", icon: "☷" }
       ];
 
   return (
