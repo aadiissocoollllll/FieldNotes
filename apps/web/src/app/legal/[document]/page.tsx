@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ document:
   return page ? { title: page.title, description: page.lede, robots: { index: false, follow: true } } : {};
 }
 
-export default async function LegalDocumentPage({ params }: { params: Promise<{ document: string }> }) {
+export async function LegalDocumentPage({ params }: { params: Promise<{ document: string }> }) {
   const { document } = await params;
   const page = informationPages[`/legal/${document}`];
   if (!page) notFound();
@@ -35,3 +35,5 @@ export default async function LegalDocumentPage({ params }: { params: Promise<{ 
     </main>
   );
 }
+
+export default LegalDocumentPage;

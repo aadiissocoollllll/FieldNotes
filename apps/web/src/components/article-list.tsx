@@ -131,7 +131,7 @@ export function ArticleList({
           const keywords = Array.isArray(article.typeMetadata?.keywords) ? article.typeMetadata.keywords.filter((item): item is string => typeof item === "string") : [];
           const detailHref = article.publication
             ? `/article/${article.publication.slug}/${article.slug}`
-            : `/content/${article.slug}`;
+            : `/articles/${article.slug}`;
           return <article className="story-card" key={article.id}>
             <Link className="story-cover" href={detailHref} aria-label={`Read ${article.title}`}>
               {article.coverImageId

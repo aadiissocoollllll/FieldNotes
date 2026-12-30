@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 type Publication = { name: string; slug: string };
 type Topic = { name: string; slug: string };
 
-export default function DiscoverPage() {
+export function DiscoverPage() {
   const [query, setQuery] = useState("");
   const [section, setSection] = useState("");
   const [format, setFormat] = useState("");
@@ -70,3 +70,5 @@ export default function DiscoverPage() {
     </div>
   );
 }
+
+export default DiscoverPage;

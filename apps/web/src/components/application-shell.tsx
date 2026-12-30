@@ -8,6 +8,17 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const privateEnvironment = pathname === "/studio" ||
     pathname.startsWith("/studio/") ||
+    pathname === "/feed" ||
+    pathname === "/library" ||
+    pathname.startsWith("/library/") ||
+    pathname === "/write" ||
+    pathname.startsWith("/write/") ||
+    pathname === "/dashboard" ||
+    pathname.startsWith("/dashboard/") ||
+    pathname === "/profile" ||
+    pathname.startsWith("/profile/") ||
+    pathname === "/messages" ||
+    pathname.startsWith("/messages/") ||
     pathname === "/editorial" ||
     pathname.startsWith("/editorial/") ||
     pathname === "/settings" ||

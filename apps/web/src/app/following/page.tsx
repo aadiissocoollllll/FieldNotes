@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArticleList } from "@/components/article-list";
 import { useAuth } from "@/lib/auth";
 
-export default function FollowingPage() {
+export function FollowingPage() {
   const { user, loading } = useAuth();
   return (
     <div className="public-page">
@@ -24,3 +24,5 @@ export default function FollowingPage() {
     </div>
   );
 }
+
+export default FollowingPage;

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 
 test("public homepage renders and switches theme", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: /Independent journalism/i })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /Research deeply/i })).toBeVisible();
   await page.getByRole("button", { name: /Switch to dark theme|Switch to light theme/i }).first().click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", /dark|light/);
 });
@@ -17,6 +17,13 @@ test("public discovery routes render", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /Follow knowledge/i })).toBeVisible();
   await page.goto("/search");
   await expect(page.getByRole("heading", { name: /Follow a question/i })).toBeVisible();
+});
+
+test("recommended route aliases resolve", async ({ page }) => {
+  for (const path of ["/explore", "/feed", "/library", "/dashboard", "/write", "/privacy", "/terms", "/contact", "/help"]) {
+    const response = await page.goto(path);
+    expect(response?.status()).toBeLessThan(400);
+  }
 });
 
 test("mobile visitors can sign in without opening the navigation menu", async ({ page }) => {

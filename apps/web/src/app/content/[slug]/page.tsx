@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: content.title, description: content.excerpt || content.subtitle };
 }
 
-export default async function DirectContentPage({ params }: { params: Promise<{ slug: string }> }) {
+export async function DirectContentPage({ params }: { params: Promise<{ slug: string }> }) {
   const content = await getContent((await params).slug);
   const metadataEntries = Object.entries(content.typeMetadata).filter(([, value]) => value !== null && value !== "");
   const paragraphs = content.body.split(/\n{2,}/).filter((paragraph) => paragraph.trim());
@@ -63,3 +63,5 @@ export default async function DirectContentPage({ params }: { params: Promise<{ 
     </article>
   );
 }
+
+export default DirectContentPage;

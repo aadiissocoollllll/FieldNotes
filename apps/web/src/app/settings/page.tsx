@@ -53,7 +53,7 @@ function downloadBlob(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-export default function SettingsPage() {
+export function SettingsPage() {
   const router = useRouter();
   const { user, loading: authLoading, refresh, signOut } = useAuth();
   const [profile, setProfile] = useState({ name: "", bio: "", avatarUrl: "", coverUrl: "", location: "", website: "", profileVisibility: "PUBLIC", showEmail: false, emailNotifications: true, inAppNotifications: true, securityNotifications: true, searchIndexing: true, publicAuthorAttribution: true });
@@ -641,3 +641,5 @@ export default function SettingsPage() {
     </div>
   );
 }
+
+export default SettingsPage;

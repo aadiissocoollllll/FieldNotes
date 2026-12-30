@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 type Participant = { id: string; name: string; username: string; avatarUrl: string | null };
-type ConversationSummary = { id: string; updatedAt: string; participants: Participant[]; lastMessage: { id: string; senderId: string; body: string; createdAt: string } | null };
+type ConversationSummary = { id: string; updatedAt: string; unreadCount: number; participants: Participant[]; lastMessage: { id: string; senderId: string; body: string; createdAt: string } | null };
 type ConversationDetail = { id: string; participants: Participant[]; messages: { id: string; sender: Participant; body: string; createdAt: string }[] };
 
-export default function MessagesPage() {
+export function MessagesPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeId, setActiveId] = useState("");
@@ -28,8 +30,12 @@ export default function MessagesPage() {
   useEffect(() => {
     if (authLoading) return;
     if (!user) { router.replace("/signin"); return; }
-    loadConversations().catch((problem) => setError(problem instanceof ApiError ? problem.message : "Messages could not be loaded.")).finally(() => setLoading(false));
-  }, [authLoading, user, router]);
+    const conversationId = searchParams.get("conversation");
+    loadConversations()
+      .then(() => { if (conversationId) void openConversation(conversationId); })
+      .catch((problem) => setError(problem instanceof ApiError ? problem.message : "Messages could not be loaded."))
+      .finally(() => setLoading(false));
+  }, [authLoading, user, router, searchParams]);
 
   async function openConversation(id: string) {
     setActiveId(id);
@@ -89,7 +95,7 @@ export default function MessagesPage() {
           return (
             <button type="button" className={item.id === activeId ? "conversation-row active" : "conversation-row"} key={item.id} onClick={() => void openConversation(item.id)}>
               <span className="avatar">{participant?.name.slice(0, 1).toUpperCase()}</span>
-              <span><b>{participant?.name || "Conversation"}</b><small>{item.lastMessage?.body || "No messages yet"}</small></span>
+              <span><b>{participant?.name || "Conversation"}{item.unreadCount > 0 && <em className="conversation-unread">{item.unreadCount}</em>}</b><small>{item.lastMessage?.body || "No messages yet"}</small></span>
             </button>
           );
         })}
@@ -105,3 +111,13 @@ export default function MessagesPage() {
     </main>
   );
 }
+
+function MessagesPageWithSearch() {
+  return (
+    <Suspense fallback={<div className="page-loading">Loading messages…</div>}>
+      <MessagesPage />
+    </Suspense>
+  );
+}
+
+export default MessagesPageWithSearch;
