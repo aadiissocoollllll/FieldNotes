@@ -87,6 +87,7 @@ export function Header() {
           </Link>
           {user && <Link className="header-notification-link" href="/notifications" aria-label="Notifications" title="Notifications">◇</Link>}
           {user && <Link className="header-notification-link" href="/messages" aria-label="Messages" title="Messages">▱</Link>}
+          {user && <Link className="header-notification-link" href="/bookmarks" aria-label="Saved articles" title="Saved articles">◇</Link>}
           <ThemeToggle />
           {loading ? <span className="loading-dot" aria-label="Loading account" /> : user ? (
             <>
