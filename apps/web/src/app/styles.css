@@ -1,3 +1,51 @@
+/* Hero plate */
+.hero-plate { position: relative; overflow: hidden; }
+.hero-plate-img { object-fit: cover; }
+.hero-plate-scrim {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, transparent 55%, rgba(0,0,0,.55) 100%);
+  pointer-events: none;
+}
+.hero-plate-caption {
+  position: absolute; left: 1.25rem; bottom: 1.25rem;
+  display: flex; gap: .75rem; align-items: baseline;
+  color: #fff; font-size: .72rem; letter-spacing: .14em; text-transform: uppercase;
+}
+
+/* Shared figure language */
+.plate-caption {
+  display: flex; gap: .75rem; align-items: baseline;
+  padding-top: .6rem; margin-top: .6rem;
+  border-top: 1px solid currentColor;
+  font-size: .72rem; letter-spacing: .14em; text-transform: uppercase;
+  opacity: .8;
+}
+.plate-index { font-family: ui-monospace, monospace; }
+.plate-meta { margin-left: auto; opacity: .65; }
+
+/* Editorial split */
+.home-editorial-section {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 4rem; align-items: center;
+  padding: 6rem 0;
+}
+.editorial-plate-frame,
+.research-plate-frame,
+.publications-plate-frame {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+}
+.editorial-plate-img,
+.research-plate-img,
+.publications-plate-img { object-fit: cover; }
+
+.research-plate,
+.publications-plate { margin-top: 3rem; }
+
+@media (max-width: 1024px) {
+  .home-editorial-section { grid-template-columns: 1fr; gap: 2rem; }
+}
 :root {
   --ink: #171717;
   --ink-soft: #666666;
