@@ -822,7 +822,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     });
   });
 
-  routes.get("/google", (_request, response) => {
+  routes.get("/google", rateLimit("oauth-login", 20, 15 * 60), (_request, response) => {
     if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new HttpError(503, "Google sign-in is not configured");
     const state = createOAuthState("google", "login");
     const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
@@ -837,7 +837,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     response.redirect(url.toString());
   });
 
-  routes.get("/google/link", authenticateMiddleware, (_request, response) => {
+  routes.get("/google/link", rateLimit("oauth-link", 20, 15 * 60), authenticateMiddleware, (_request, response) => {
     if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new HttpError(503, "Google sign-in is not configured");
     const state = createOAuthState("google", "link");
     const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
@@ -852,7 +852,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     response.redirect(url.toString());
   });
 
-  routes.get("/github", (_request, response) => {
+  routes.get("/github", rateLimit("oauth-login", 20, 15 * 60), (_request, response) => {
     if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) throw new HttpError(503, "GitHub sign-in is not configured");
     const state = createOAuthState("github", "login");
     const url = new URL("https://github.com/login/oauth/authorize");
@@ -865,7 +865,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     response.redirect(url.toString());
   });
 
-  routes.get("/github/link", authenticateMiddleware, (_request, response) => {
+  routes.get("/github/link", rateLimit("oauth-link", 20, 15 * 60), authenticateMiddleware, (_request, response) => {
     if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) throw new HttpError(503, "GitHub sign-in is not configured");
     const state = createOAuthState("github", "link");
     const url = new URL("https://github.com/login/oauth/authorize");
@@ -945,7 +945,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     response.redirect(new URL("/studio", env.WEB_ORIGIN).toString());
   }));
 
-  routes.get("/ieee", (_request, response) => {
+  routes.get("/ieee", rateLimit("oauth-login", 20, 15 * 60), (_request, response) => {
     if (!env.IEEE_CLIENT_ID || !env.IEEE_CLIENT_SECRET || !env.IEEE_AUTHORIZATION_URL || !env.IEEE_TOKEN_URL || !env.IEEE_USERINFO_URL) {
       throw new HttpError(503, "IEEE sign-in is not configured");
     }
@@ -961,7 +961,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     response.redirect(url.toString());
   });
 
-  routes.get("/ieee/link", authenticateMiddleware, (_request, response) => {
+  routes.get("/ieee/link", rateLimit("oauth-link", 20, 15 * 60), authenticateMiddleware, (_request, response) => {
     if (!env.IEEE_CLIENT_ID || !env.IEEE_CLIENT_SECRET || !env.IEEE_AUTHORIZATION_URL) throw new HttpError(503, "IEEE sign-in is not configured");
     const state = createOAuthState("ieee", "link");
     const url = new URL(env.IEEE_AUTHORIZATION_URL);

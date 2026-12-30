@@ -7,7 +7,6 @@ import pinoHttp from "pino-http";
 import { database } from "./config/database";
 import { env } from "./config/env";
 import { getNotificationsQueue } from "./config/queue";
-import { authRateLimit } from "./config/auth-rate-limit";
 import { errorHandler, HttpError } from "./middleware/errors";
 import { authRoutes } from "./routes/auth.routes";
 import { fileRoutes } from "./routes/file.routes";
@@ -79,7 +78,7 @@ app.use((request, response, next) => {
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 
-app.use("/api/v1/auth", authRateLimit("auth-global", 20, 15 * 60), authRoutes);
+app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/files", fileRoutes);
 app.use("/api/v1/investigations", investigationRoutes);
 app.use("/api/v1", platformRoutes);
