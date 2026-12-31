@@ -7,7 +7,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "npm run db:generate && tsc -p tsconfig.json",
     "start": "node dist/server.js",
-    "test": "tsx --test src/services/discovery.test.ts src/services/google-identity.test.ts src/services/github-identity.test.ts src/services/signup-policy.test.ts src/services/storage.test.ts src/services/file-signatures.test.ts src/services/media-visibility.test.ts src/services/auth-tokens.test.ts src/services/support-email.test.ts src/config/postgres-connection.test.ts src/routes/auth.oauth.test.ts src/routes/auth.integration.test.ts src/routes/platform.integration.test.ts src/routes/support.integration.test.ts",
+    "test": "tsx --test src/services/discovery.test.ts src/services/google-identity.test.ts src/services/github-identity.test.ts src/services/signup-policy.test.ts src/services/storage.test.ts src/services/file-signatures.test.ts src/services/media-visibility.test.ts src/services/auth-tokens.test.ts src/services/support-email.test.ts src/services/sanitize.test.ts src/config/postgres-connection.test.ts src/routes/auth.oauth.test.ts src/routes/auth.integration.test.ts src/routes/platform.integration.test.ts src/routes/support.integration.test.ts",
     "test:smtp": "tsx src/scripts/smtp-smoke.ts",
     "storage:smoke": "node dist/scripts/storage-smoke.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -36,7 +36,7 @@
     "pg": "^8.16.3",
     "pino": "^9.6.0",
     "pino-http": "^10.4.0",
-    "sanitize-html": "^2.19.0",
+    "xss": "1.0.17",
     "yazl": "^3.3.1",
     "zod": "^4.6.7"
   },
@@ -50,7 +50,6 @@
     "@types/multer": "^2.0.0",
     "@types/node": "^22.13.10",
     "@types/nodemailer": "^8.0.2",
-    "@types/sanitize-html": "^2.16.2",
     "prisma": "^7.10.1",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2"
