@@ -6,7 +6,7 @@ export default function ArticlesPage() {
   return (
     <main className="public-page">
       <header className="public-page-hero"><div><span className="eyebrow"><span className="eyebrow-line" /> ARTICLES</span><h1>Original work for <em>considered reading.</em></h1><p>Browse published articles and reporting from independent authors and publications.</p></div></header>
-      <section className="public-feed"><div className="feed-heading"><div><span className="eyebrow">PUBLIC RECORD</span><h2>Latest articles</h2></div></div><ArticleList /></section>
+      <section className="public-feed"><div className="feed-heading"><div><h2>Latest articles</h2></div></div><ArticleList contentType="ARTICLE" /></section>
     </main>
   );
 }

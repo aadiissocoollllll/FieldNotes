@@ -5,11 +5,13 @@ import { useDeferredValue, useEffect, useState } from "react";
 import { ArticleList } from "@/components/article-list";
 import { articleFormats, editorialSections } from "@/config/editorial-sections";
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 
 type Publication = { name: string; slug: string };
 type Topic = { name: string; slug: string };
 
 export function DiscoverPage() {
+  const { user, loading: authLoading } = useAuth();
   const [query, setQuery] = useState("");
   const [section, setSection] = useState("");
   const [format, setFormat] = useState("");
@@ -52,7 +54,13 @@ export function DiscoverPage() {
     <div className="public-page">
       <section className="public-page-hero discover-hero"><div><span className="eyebrow"><span className="eyebrow-line" /> THE PUBLIC RECORD</span><h1>Reporting with<br /><em>room to breathe.</em></h1><p>Find independent stories grounded in original research, careful sourcing, and a commitment to the record.</p></div><div className="public-hero-art"><span>✳</span><i /><b>FIELD<br />REPORT</b></div></section>
       <section className="public-feed">
-        <div className="feed-heading"><div><span className="eyebrow">STORIES & INVESTIGATIONS</span><h2>Latest reporting</h2></div><div className="discovery-actions"><Link href="/following">Your feed ↗</Link><Link href="/sections">Browse sections ↗</Link><Link href="/feed.xml">RSS feed ↗</Link></div></div>
+        <div className="feed-heading"><h2>Latest reporting</h2><div className="discovery-actions"><Link href="/following">Your feed ↗</Link><Link href="/sections">Browse sections ↗</Link><Link href="/feed.xml">RSS feed ↗</Link></div></div>
+        {!authLoading && user && <section className="discovery-recommendations" aria-labelledby="recommendations-title">
+          <div className="feed-heading">
+            <div><h2 id="recommendations-title">Recommended for you</h2><p>Public work matched to topics you follow and current reader interest.</p></div>
+          </div>
+          <ArticleList recommended />
+        </section>}
         <div className="discovery-filters">
           <label>Search<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Headline, summary, subject" aria-label="Search reporting" /></label>
           <label>Section<select value={section} onChange={(event) => setSection(event.target.value)}><option value="">All sections</option>{editorialSections.map((item) => <option key={item.value} value={item.value}>{item.title}</option>)}</select></label>

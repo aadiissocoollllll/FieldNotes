@@ -1,7 +1,7 @@
 import { canonicalSiteUrl, serverApiBase } from "@/lib/server-config";
 import { informationPages } from "@/config/information-pages";
 
-type SitemapArticle = { slug: string; publishedAt: string | null; publication: { slug: string } | null };
+type SitemapArticle = { slug: string; contentType: string; publishedAt: string | null; publication: { slug: string } | null };
 type SitemapResponse = { articles: SitemapArticle[]; pagination: { total: number } };
 
 const articlesPerRequest = 10_000;
@@ -9,6 +9,9 @@ const articlesPerSitemap = 50_000;
 const staticPaths = [
   "/",
   "/discover",
+  "/articles",
+  "/stories",
+  "/white-papers",
   "/investigations",
   "/publications",
   "/sections",
@@ -53,12 +56,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pag
   );
   const entries = [
     ...(pageNumber === 1 ? [...new Set([...staticPaths, ...publicInformationPaths])].map((path) => urlEntry(`${canonicalSiteUrl}${path}`)) : []),
-    ...pageResults.flatMap(({ articles }) => articles.flatMap((article) =>
-      article.publication ? [urlEntry(
-        `${canonicalSiteUrl}/article/${encodeURIComponent(article.publication.slug)}/${encodeURIComponent(article.slug)}`,
-        article.publishedAt
-      )] : []
-    ))
+    ...pageResults.flatMap(({ articles }) => articles.map((article) => {
+      const slug = encodeURIComponent(article.slug);
+      const publicationSlug = article.publication ? encodeURIComponent(article.publication.slug) : null;
+      const path = article.contentType === "STORY"
+        ? publicationSlug ? `/stories/${publicationSlug}/${slug}` : `/stories/${slug}`
+        : publicationSlug ? `/article/${publicationSlug}/${slug}` : `/articles/${slug}`;
+      return urlEntry(`${canonicalSiteUrl}${path}`, article.publishedAt);
+    }))
   ].join("");
   return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries}</urlset>`, {
     headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=300, s-maxage=300" }

@@ -195,6 +195,22 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     const personalFeed = await request(`/api/v1/public/articles?author=${owner.username}&section=NEWS_REPORTING`, "GET");
     const personalFeedResult = await personalFeed.json() as { articles: { id: string; publication: null }[] };
     assert.ok(personalFeedResult.articles.some((item) => item.id === personalDraft.id && item.publication === null));
+    const sitemapResponse = await request("/api/v1/public/sitemap?page=1&pageSize=100", "GET");
+    const sitemap = await sitemapResponse.json() as {
+      articles: { slug: string; contentType: string; publication: { slug: string } | null }[];
+    };
+    assert.equal(sitemapResponse.status, 200);
+    assert.ok(sitemap.articles.some((item) => item.slug === article.slug && item.publication?.slug === publication.slug));
+    assert.ok(sitemap.articles.some((item) => item.slug === personalDraft.slug && item.contentType === "STORY" && item.publication === null));
+
+    assert.equal((await request("/api/v1/reader/recommendations", "GET")).status, 401);
+    const recommendationsResponse = await request("/api/v1/reader/recommendations", "GET", undefined, readerCookie);
+    assert.equal(recommendationsResponse.status, 200);
+    const recommendations = await recommendationsResponse.json() as {
+      articles: { id: string; recommendationReason: string }[];
+    };
+    assert.ok(recommendations.articles.some(({ id }) => id === article.id));
+    assert.ok(recommendations.articles.every(({ recommendationReason }) => recommendationReason.length > 0));
 
     const whitePaperResponse = await request("/api/v1/articles", "POST", {
       title: "Filtered white paper",
@@ -213,6 +229,10 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     const whitePapers = await whitePapersResponse.json() as { articles: { id: string; contentType: string }[] };
     assert.ok(whitePapers.articles.some((item) => item.id === whitePaper.id && item.contentType === "WHITE_PAPER"));
     assert.ok(whitePapers.articles.every((item) => item.id !== researchPaper.id));
+    const recommendationsAfterDraft = await request("/api/v1/reader/recommendations", "GET", undefined, readerCookie);
+    assert.equal(recommendationsAfterDraft.status, 200);
+    const draftFilteredRecommendations = await recommendationsAfterDraft.json() as { articles: { id: string }[] };
+    assert.ok(draftFilteredRecommendations.articles.every(({ id }) => id !== whitePaper.id));
 
     assert.equal((await request(`/api/v1/articles/${article.id}/like`, "POST", {}, editorCookie)).status, 201);
     assert.equal((await request(`/api/v1/articles/${article.id}/like`, "POST", {}, editorCookie)).status, 201);

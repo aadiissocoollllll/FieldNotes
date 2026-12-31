@@ -104,6 +104,7 @@ export default function SignInPage() {
             {providers.github && <a className="button button-outline" href={apiUrl("/auth/github")}><span aria-hidden="true">GH</span> Continue with GitHub <span>↗</span></a>}
             {providers.ieee && <a className="button button-outline" href={apiUrl("/auth/ieee")}><span aria-hidden="true">IEEE</span> Continue with IEEE <span>↗</span></a>}
           </div>}
+          {providers.github && <p className="auth-provider-note">A new GitHub identity with a verified primary email can create an account when registration is enabled. To connect GitHub to an existing account, sign in first and link it from Settings. <Link href="/documentation/accounts">Account linking details</Link>.</p>}
           <div className="form-divider"><span /> OR WITH EMAIL <span /></div>
           <form className="auth-form" onSubmit={submit}>
             {createAccount && <label>Full name<input autoComplete="name" name="name" required minLength={2} maxLength={100} placeholder="How should we address you?" /></label>}

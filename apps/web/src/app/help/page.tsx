@@ -30,6 +30,14 @@ const guides: HelpGuide[] = [
     href: "/documentation/accounts"
   },
   {
+    category: "Account and login",
+    title: "GitHub says my email is already in use",
+    summary: "Linking a provider requires an authenticated session; matching email addresses do not merge accounts.",
+    steps: ["Sign in to the existing account with its current sign-in method.", "Open Settings → Linked accounts.", "Choose Connect GitHub and complete the provider authorization."],
+    expected: "GitHub is attached to the account you are signed in to. If that GitHub identity is already linked to another account, disconnect it from that account first; no accounts or content are automatically merged.",
+    href: "/documentation/accounts"
+  },
+  {
     category: "Profile",
     title: "Update my author profile",
     summary: "Change the public byline and profile fields supported by account settings.",
@@ -94,18 +102,10 @@ const guides: HelpGuide[] = [
     href: "/documentation/profiles"
   },
   {
-    category: "Comments and community",
-    title: "Comment on published work",
-    summary: "Use the discussion control on a public article.",
-    steps: ["Open the public article.", "Sign in if the page asks you to.", "Write a relevant comment and submit it.", "Use the reporting or moderation control if you encounter harmful or abusive content."],
-    expected: "The comment appears only after the server accepts it. Deleted or unavailable comments may no longer appear in the thread.",
-    href: "/community-guidelines"
-  },
-  {
     category: "Messages",
     title: "Start a private message",
-    summary: "Open a conversation through the Messages area.",
-    steps: ["Sign in and open Messages.", "Choose the available new-conversation action and enter the recipient's username.", "Send a message and reopen the conversation to see its persisted history."],
+    summary: "Start from Messages or open a conversation directly from an author's profile.",
+    steps: ["Sign in and open the author's public profile, then choose Message; or open Messages and enter the recipient's username.", "Confirm the recipient and start the conversation.", "Send a message and reopen the conversation to see its persisted history."],
     expected: "Conversation access is restricted to participants. The current implementation does not promise real-time delivery, attachments or end-to-end encryption.",
     href: "/documentation/messaging"
   },

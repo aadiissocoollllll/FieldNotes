@@ -98,7 +98,6 @@ export function FollowButton({
 export function ArticleEngagementActions({
   articleId,
   detailHref,
-  commentCount,
   likeCount,
   repostCount,
   initiallyLiked,
@@ -106,7 +105,6 @@ export function ArticleEngagementActions({
 }: {
   articleId: string;
   detailHref: string;
-  commentCount: number;
   likeCount: number;
   repostCount: number;
   initiallyLiked: boolean;
@@ -155,7 +153,7 @@ export function ArticleEngagementActions({
       <button type="button" className="story-engagement-action" disabled={busy !== null} aria-pressed={liked} onClick={() => void toggle("like")}>
         {liked ? "Liked" : "Like"} <span>{likes}</span>
       </button>
-      <Link className="story-engagement-action" href={`${detailHref}#comments`}>Comments <span>{commentCount}</span></Link>
+      <Link className="story-engagement-action" href={detailHref}>Read <span aria-hidden="true">↗</span></Link>
       <button type="button" className="story-engagement-action" disabled={busy !== null} aria-pressed={reposted} onClick={() => void toggle("repost")}>
         {reposted ? "Reposted" : "Repost"} <span>{reposts}</span>
       </button>

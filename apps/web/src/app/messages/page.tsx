@@ -31,6 +31,8 @@ export function MessagesPage() {
     if (authLoading) return;
     if (!user) { router.replace("/signin"); return; }
     const conversationId = searchParams.get("conversation");
+    const recipient = searchParams.get("recipient");
+    if (recipient) setRecipient(recipient);
     loadConversations()
       .then(() => { if (conversationId) void openConversation(conversationId); })
       .catch((problem) => setError(problem instanceof ApiError ? problem.message : "Messages could not be loaded."))
@@ -43,6 +45,7 @@ export function MessagesPage() {
     try {
       const result = await api<{ conversation: ConversationDetail }>(`/messages/conversations/${id}`);
       setConversation(result.conversation);
+      window.dispatchEvent(new Event("thanatos:inbox-updated"));
     } catch (problem) {
       setError(problem instanceof ApiError ? problem.message : "Conversation could not be loaded.");
     }
@@ -73,6 +76,7 @@ export function MessagesPage() {
         method: "POST",
         body: JSON.stringify({ body: body.trim() })
       });
+      window.dispatchEvent(new Event("thanatos:inbox-updated"));
       setBody("");
       await openConversation(activeId);
       await loadConversations();
@@ -87,7 +91,7 @@ export function MessagesPage() {
       <aside className="conversation-list">
         <header><span className="eyebrow">PRIVATE MESSAGES</span><h1>Conversations</h1></header>
         <form onSubmit={createConversation} className="conversation-create">
-          <label htmlFor="message-recipient">Username</label>
+          <label htmlFor="message-recipient">Start a private conversation</label>
           <div><input id="message-recipient" value={recipient} onChange={(event) => setRecipient(event.target.value)} placeholder="@username" required /><button type="submit" aria-label="Start conversation">Start</button></div>
         </form>
         {conversations.length === 0 ? <div className="empty-state"><h2>No conversations</h2><p>Start with a THANATOS username.</p></div> : conversations.map((item) => {

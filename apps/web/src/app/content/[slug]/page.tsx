@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { ReadingProgress } from "@/components/reading-progress";
-import { ArticleComments } from "@/components/article-comments";
 import { publicArticleBody, publicMediaUrl } from "@/lib/media";
 import { serverApiBase } from "@/lib/server-config";
 
@@ -59,7 +58,6 @@ export async function DirectContentPage({ params }: { params: Promise<{ slug: st
       {metadataEntries.length > 0 && <section className="document-metadata"><h2>Document information</h2><dl>{metadataEntries.map(([key, value]) => <div key={key}><dt>{key.replaceAll("_", " ")}</dt><dd>{Array.isArray(value) ? value.join(", ") : String(value)}</dd></div>)}</dl></section>}
       <div className="public-article-layout"><div className="article-body">{structuredBody ? <div dangerouslySetInnerHTML={{ __html: publicArticleBody(content.body) }} /> : paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div><aside className="article-aside"><span className="eyebrow">REFERENCES</span>{content.references.length ? <ol>{content.references.map((reference, index) => <li key={index}><span>{String(index + 1).padStart(2, "0")}</span><div>{reference.publicLabel || "Reference"}{reference.publicUrl && <a href={reference.publicUrl} target="_blank" rel="noreferrer">View reference ↗</a>}</div></li>)}</ol> : <p>No public references have been listed.</p>}</aside></div>
       {content.topics.length > 0 && <ul className="story-topics">{content.topics.map((topic) => <li key={topic.slug}><Link href={`/topics/${topic.slug}`}>{topic.name}</Link></li>)}</ul>}
-      <ArticleComments articleId={content.id} />
     </article>
   );
 }

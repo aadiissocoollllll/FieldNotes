@@ -171,6 +171,7 @@ platformRoutes.get("/public/sitemap", asyncHandler(async (request, response) => 
       take: input.pageSize,
       select: {
         slug: true,
+        contentType: true,
         publishedAt: true,
         publication: { select: { slug: true } }
       }
@@ -897,6 +898,97 @@ platformRoutes.get("/reader/feed", asyncHandler(async (request, response) => {
   ]);
   response.json({
     articles: articles.map(({ mediaAssets, ...article }) => ({ ...article, coverImageId: mediaAssets[0]?.id ?? null })),
+    pagination: { page: input.page, pageSize: input.pageSize, total, totalPages: Math.ceil(total / input.pageSize) }
+  });
+}));
+
+platformRoutes.get("/reader/recommendations", asyncHandler(async (request, response) => {
+  const input = z.object({
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(12)
+  }).parse(request.query);
+  const [topicFollows, authorFollows, publicationFollows] = await Promise.all([
+    database.topicFollow.findMany({
+      where: { userId: request.userId! },
+      select: { topic: { select: { id: true, name: true } } }
+    }),
+    database.authorFollow.findMany({ where: { followerId: request.userId! }, select: { authorId: true } }),
+    database.publicationFollow.findMany({ where: { userId: request.userId! }, select: { publicationId: true } })
+  ]);
+  const followedTopicIds = new Set(topicFollows.map(({ topic }) => topic.id));
+  const followedAuthorIds = new Set(authorFollows.map(({ authorId }) => authorId));
+  const followedPublicationIds = new Set(publicationFollows.map(({ publicationId }) => publicationId));
+  const candidates = await database.article.findMany({
+    where: {
+      status: ArticleStatus.PUBLISHED,
+      visibility: ContentVisibility.PUBLIC,
+      authorId: { not: request.userId! }
+    },
+    orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
+    take: 200,
+    select: {
+      id: true, authorId: true, publicationId: true, title: true, slug: true, subtitle: true, excerpt: true,
+      publishedAt: true, section: true, format: true, contentType: true, typeMetadata: true,
+      author: { select: { name: true, username: true, avatarUrl: true } },
+      publication: { select: { name: true, slug: true } },
+      topics: { select: { topic: { select: { id: true, name: true, slug: true } } } },
+      _count: { select: { likes: true, reposts: true } },
+      mediaAssets: {
+        where: { purpose: MediaPurpose.ARTICLE_IMAGE, isCover: true, scanState: FileScanState.CLEARED },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { id: true }
+      }
+    }
+  });
+  type Candidate = (typeof candidates)[number];
+  const publishedCandidates = candidates.filter(
+    (article): article is Candidate & { publishedAt: Date } => article.publishedAt !== null
+  );
+  const discoveryPool = publishedCandidates.filter((article) =>
+    !followedAuthorIds.has(article.authorId) &&
+    (!article.publicationId || !followedPublicationIds.has(article.publicationId))
+  );
+  const pool = discoveryPool.length ? discoveryPool : publishedCandidates;
+  const ranked = pool.map((article) => {
+    const matchingTopics = article.topics
+      .map(({ topic }) => topic)
+      .filter((topic) => followedTopicIds.has(topic.id));
+    const engagement = article._count.likes + article._count.reposts * 2;
+    const ageInDays = Math.max(0, (Date.now() - article.publishedAt.getTime()) / 86_400_000);
+    const score = matchingTopics.length * 5 + Math.log1p(engagement) * 2 + 2 / (1 + ageInDays / 7);
+    const recommendationReason = matchingTopics[0]
+      ? `Because you follow ${matchingTopics[0].name}`
+      : engagement > 0
+        ? "Popular with readers"
+        : "Recently published";
+    return { article, score, recommendationReason };
+  }).sort((left, right) =>
+    right.score - left.score ||
+    right.article.publishedAt.getTime() - left.article.publishedAt.getTime() ||
+    left.article.id.localeCompare(right.article.id)
+  );
+  const total = ranked.length;
+  const page = ranked.slice((input.page - 1) * input.pageSize, input.page * input.pageSize);
+  response.json({
+    articles: page.map(({ article, recommendationReason }) => ({
+      id: article.id,
+      title: article.title,
+      slug: article.slug,
+      subtitle: article.subtitle,
+      excerpt: article.excerpt,
+      publishedAt: article.publishedAt,
+      section: article.section,
+      format: article.format,
+      contentType: article.contentType,
+      typeMetadata: article.typeMetadata,
+      author: article.author,
+      publication: article.publication,
+      topics: article.topics.map(({ topic }) => ({ topic })),
+      _count: article._count,
+      coverImageId: article.mediaAssets[0]?.id ?? null,
+      recommendationReason
+    })),
     pagination: { page: input.page, pageSize: input.pageSize, total, totalPages: Math.ceil(total / input.pageSize) }
   });
 }));

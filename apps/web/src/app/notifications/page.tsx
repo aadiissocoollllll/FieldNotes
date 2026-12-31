@@ -32,6 +32,7 @@ export default function NotificationsPage() {
     await api("/notifications/read", { method: "POST", body: JSON.stringify({}) });
     setNotifications((items) => items.map((item) => ({ ...item, readAt: item.readAt || new Date().toISOString() })));
     setUnreadCount(0);
+    window.dispatchEvent(new Event("thanatos:inbox-updated"));
   }
 
   return (

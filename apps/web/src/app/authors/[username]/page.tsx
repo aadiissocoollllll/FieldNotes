@@ -7,6 +7,7 @@ import { ArticleList } from "@/components/article-list";
 import { ApiError, api } from "@/lib/api";
 import { publicMediaUrl } from "@/lib/media";
 import { FollowButton } from "@/components/reader-actions";
+import { useAuth } from "@/lib/auth";
 
 type Author = {
   name: string;
@@ -22,6 +23,7 @@ type AuthorUser = { name: string; username: string; avatarUrl: string | null };
 
 export function AuthorPage() {
   const { username } = useParams<{ username: string }>();
+  const { user } = useAuth();
   const [author, setAuthor] = useState<Author | null>(null);
   const [error, setError] = useState("");
   const [followers, setFollowers] = useState<AuthorUser[]>([]);
@@ -49,7 +51,10 @@ export function AuthorPage() {
           <button type="button" onClick={() => setListTab("following")}><b>{author.followingCount}</b><span>Following</span></button>
           <span><b>{author.publishedArticleCount}</b><span>Published works</span></span>
         </div>
-        <FollowButton kind="authors" value={author.username} label={author.name} />
+        {!author.accountDeleted && user?.username !== author.username && <div className="author-profile-actions">
+          {user && <Link className="button button-dark" href={`/messages?recipient=${encodeURIComponent(author.username)}`}>Message {author.name} <span aria-hidden="true">↗</span></Link>}
+          <FollowButton kind="authors" value={author.username} label={author.name} />
+        </div>}
       </section>
       {listTab && (
         <section className="author-network-list" aria-label={listTab}>

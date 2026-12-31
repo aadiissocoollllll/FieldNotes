@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { ShareArticle } from "@/components/share-article";
 import { ReadingProgress } from "@/components/reading-progress";
-import { ArticleComments } from "@/components/article-comments";
 import { BookmarkButton, FollowButton } from "@/components/reader-actions";
 import { editorialSections } from "@/config/editorial-sections";
 import { publicArticleBody, publicMediaUrl } from "@/lib/media";
@@ -102,7 +101,6 @@ export default async function PublicArticlePage({ params }: { params: Promise<Ro
         const url = citationUrl(reference);
         return <li key={`${reference.title}-${index}`}><span>{reference.authors || "Author unknown"}{reference.year ? ` (${reference.year})` : ""}. {reference.title}. {reference.publication}{reference.volume ? `, ${reference.volume}` : ""}{reference.issue ? `(${reference.issue})` : ""}{reference.pages ? `, ${reference.pages}` : ""}{reference.publisher ? `. ${reference.publisher}` : ""}.{citationKey ? ` [${citationKey}]` : ""} {url && <a href={url} target="_blank" rel="noreferrer">Source ↗</a>}</span></li>;
       })}</ol></section>}
-      <ArticleComments articleId={article.id} />
       <footer className="article-footer"><span>END OF STORY</span><Link href={`/publications/${article.publication.slug}`}>More from {article.publication.name} ↗</Link></footer>
     </article>
   );

@@ -9,26 +9,22 @@ export default function HomePage() {
       <section className="hero">
         <div className="hero-grain" aria-hidden="true" />
         <div className="hero-copy">
-          <div className="eyebrow"><span className="eyebrow-line" /> RESEARCH · EDITORIAL · PUBLICATION <span className="eyebrow-index">A KNOWLEDGE PLATFORM</span></div>
           <h1>Research deeply.<br />Publish <em>responsibly.</em></h1>
-          <p className="hero-intro">THANATOS brings the work of investigating, organizing, writing, reviewing and publishing into one connected environment built around clarity, context and intellectual responsibility.</p>
+          <p className="hero-intro">Investigate in a private workspace. Develop editorial work with clear provenance. Publish with sources and corrections visible.</p>
           <div className="hero-actions">
-            <Link href="/publications" className="button button-lime">Explore publications <span>↗</span></Link>
+            <Link href="/discover" className="button button-lime">Explore the record <span>↗</span></Link>
             <Link href="/signin?create=1" className="button button-ghost">Start publishing <span>→</span></Link>
           </div>
-          <div className="hero-proof"><span>PRIVATE RESEARCH <b>·</b> PUBLIC RECORD</span></div>
         </div>
         <div className="hero-art" aria-label="Abstract field notes illustration">
           <div className="map-grid" />
           <div className="map-ring map-ring-a" /><div className="map-ring map-ring-b" /><div className="map-ring map-ring-c" />
           <div className="map-line map-line-a" /><div className="map-line map-line-b" /><div className="map-line map-line-c" />
           <div className="map-point point-a"><span /></div><div className="map-point point-b"><span /></div><div className="map-point point-c"><span /></div>
-          <div className="map-note note-top"><span>FIELD NOTE 04</span><b>Follow the record.</b></div>
-          <div className="map-note note-bottom"><span>RESEARCH PRIVATELY</span><b>Publish transparently.</b></div>
-          <div className="map-stamp">TH<br /><span>RESEARCH<br />& PUBLICATION</span></div>
-          <span className="art-coordinates">SOURCE RECORD<br />PUBLIC REFERENCE</span>
+          <div className="map-note note-top"><b>Follow the record.</b></div>
+          <div className="map-note note-bottom"><b>Publish transparently.</b></div>
+          <div className="map-stamp" aria-hidden="true">TH</div>
         </div>
-        <div className="hero-bottom"><span>01 — THE WORKSPACE</span><span>02 — THE PUBLICATION</span><span>SCROLL TO EXPLORE <b>↓</b></span></div>
       </section>
       <section className="intro-strip">
         <span className="section-index">THANATOS / 001</span>
@@ -62,7 +58,7 @@ export default function HomePage() {
       </section>
       <section className="latest-section">
         <div className="latest-heading"><div><span className="eyebrow"><span className="eyebrow-line" /> THE PUBLIC RECORD</span><h2>Stories worth<br /><em>staying with.</em></h2></div><Link className="button button-outline" href="/discover">All reporting <span>↗</span></Link></div>
-        <ArticleList />
+        <ArticleList contentType="STORY" />
       </section>
       <section className="home-research-section">
         <div className="home-research-heading">

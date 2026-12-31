@@ -92,24 +92,38 @@ export function ContentDirectory({ contentType }: { contentType: keyof typeof co
   return (
     <div className={`public-page ${research ? "content-directory-research" : "content-directory-editorial"}`}>
       <header className="public-page-hero">
-        <div><span className="eyebrow"><span className="eyebrow-line" /> {item.eyebrow}</span><h1>{item.title}</h1><p>{item.description}</p></div>
+        <div><h1>{item.title}</h1><p>{item.description}</p></div>
       </header>
       <section className="public-feed">
-        <aside className="directory-guide" aria-label={`Guide for ${item.title}`}>
-          <span className="eyebrow">READING GUIDE</span>
+        {contentType === "WHITE_PAPER" && <section className="white-paper-path" aria-labelledby="white-paper-path-title">
+          <div className="white-paper-path-intro">
+            <h2 id="white-paper-path-title">From evidence to a publishable document</h2>
+            <p>Build a clear argument, make its evidence traceable, and move the draft through an authorized editorial workflow.</p>
+          </div>
+          <div className="white-paper-path-steps">
+            <article><span>01</span><h3>Define the question</h3><p>Set the problem, scope, audience and assumptions before drawing conclusions.</p></article>
+            <article><span>02</span><h3>Show the reasoning</h3><p>Explain methods, evidence, analysis, findings and material limitations.</p></article>
+            <article><span>03</span><h3>Verify the record</h3><p>Preview the rendered document, check citations and confirm the saved version.</p></article>
+            <article><span>04</span><h3>Submit for review</h3><p>Send the draft to an authorized publication and follow its editorial decision.</p></article>
+          </div>
+          <div className="white-paper-path-actions">
+            <Link className="button button-dark" href="/studio/white-papers">Open white-paper drafts <span aria-hidden="true">↗</span></Link>
+            <Link className="button button-outline" href="/documentation/white-papers">Read the writing and publishing guide <span aria-hidden="true">↗</span></Link>
+          </div>
+        </section>}
+        {contentType !== "WHITE_PAPER" && <aside className="directory-guide" aria-label={`Guide for ${item.title}`}>
           <p>{guide.description}</p>
           <Link href={guide.href}>{guide.label}<span aria-hidden="true">↗</span></Link>
-        </aside>
+        </aside>}
         <section className="directory-context-grid" aria-label={`${item.title} collection guidance`}>
-          {item.guidance.map((section, index) => (
+          {item.guidance.map((section) => (
             <article key={section.title}>
-              <span>{String(index + 1).padStart(2, "0")} / READING NOTE</span>
               <h2>{section.title}</h2>
               <p>{section.body}</p>
             </article>
           ))}
         </section>
-        <div className="feed-heading"><div><span className="eyebrow">PUBLISHED WORK</span><h2>{item.label}</h2></div><Link href="/search">Search THANATOS ↗</Link></div>
+        <div className="feed-heading"><h2>{item.label}</h2><Link href="/search">Search THANATOS ↗</Link></div>
         <ArticleList contentType={contentType} />
       </section>
     </div>
