@@ -1,19 +1,48 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CapabilityCard, EditorialHero, FeatureGrid, SectionBlock } from "@/components/public";
 
-export const metadata: Metadata = { title: "Contact", description: "Contact categories for THANATOS; no unverified inboxes are published." };
+export const metadata: Metadata = {
+  title: "Contact",
+  description: "Seven contact categories for THANATOS. Verified external inboxes will be published once operator details are confirmed."
+};
+
+const CATEGORIES = [
+  { index: "01", title: "Account & sign-in support", description: "Verification links, password recovery, OAuth linking, and session management inquiries.", href: "/support/new", cta: "Open ticket" },
+  { index: "02", title: "Technical & editor issues", description: "Bug reports, draft save errors, media upload problems, or rendering issues—include route and steps to reproduce.", href: "/support/new", cta: "Report issue" },
+  { index: "03", title: "Editorial & publications", description: "Editorial decisions, factual disputes, or corrections should be directed to the responsible author or publication masthead.", href: "/publications", cta: "Find publication" },
+  { index: "04", title: "Privacy & data rights", description: "Data exports, deletion requests, visibility controls, or privacy questions. Do not include sensitive source identities.", href: "/settings/privacy", cta: "Privacy settings" },
+  { index: "05", title: "Security disclosure", description: "Report vulnerabilities responsibly without accessing other users' data. Dedicated PGP key and inbox pending operator confirmation.", href: "/legal/security", cta: "Security notes" },
+  { index: "06", title: "Copyright & attribution", description: "Attribution concerns and future formal takedown requests once designated agent details are verified.", href: "/legal/copyright", cta: "Copyright policy" },
+  { index: "07", title: "Accessibility feedback", description: "Share the route, task attempted, input method, and assistive technology involved so barriers can be reproduced and fixed.", href: "/support/new", cta: "Submit feedback" }
+];
 
 export default function ContactPage() {
   return (
     <main className="public-page">
-      <header className="public-page-hero"><div><span className="eyebrow"><span className="eyebrow-line" /> CONTACT</span><h1>Use the right channel.</h1><p>Account holders can open a private support ticket and keep its reference, status and replies together. Email delivery depends on operator configuration; no response-time guarantee is implied.</p><div className="contact-actions"><Link className="button button-dark" href="/support/new">Open a support request <span aria-hidden="true">↗</span></Link><Link className="button button-outline" href="/help">Browse the Help Centre</Link></div></div></header>
-      <section className="public-feed"><div className="principle-grid">
-        <article><h3>Account and technical support</h3><p>Sign in to submit or track a support ticket. Choose the closest category and include the steps needed to reproduce the issue.</p></article>
-        <article><h3>Editorial and publication</h3><p>Contact the responsible publication for editorial decisions and publication policy.</p></article>
-        <article><h3>Privacy, security and copyright</h3><p>Choose the matching ticket category. Do not include passwords, recovery codes or confidential source identities. A formal legal notice process is not established until the operator verifies the relevant contact and policy.</p></article>
-        <article><h3>Accessibility</h3><p>Describe the affected route, the task you attempted, your input method and any assistive technology involved. You can open an Accessibility-related support request.</p></article>
-      </div></section>
-      <section className="contact-support-note"><span className="eyebrow"><span className="eyebrow-line" /> RESPONSE STATUS</span><p>Submitting a ticket records it in your account. The ticket page reports whether email notifications are pending, sent, blocked or failed. A saved ticket does not by itself confirm that an email was delivered or that an operator has replied.</p></section>
+      <EditorialHero
+        eyebrow="CONTACT"
+        title={<>Use the right <em>channel.</em></>}
+        lead="Signed-in users can record private support tickets with tracked references and status. Verified contact channels will be published once operator details are confirmed."
+        actions={
+          <>
+            <Link className="tn-btn tn-btn-primary" href="/support/new">Open a support request ↗</Link>
+            <Link className="tn-btn" href="/docs/troubleshooting">Troubleshooting matrix</Link>
+          </>
+        }
+      />
+
+      <SectionBlock eyebrow="SEVEN CATEGORIES" title="Routing inquiries accurately." tone="subtle">
+        <FeatureGrid columns={3}>
+          {CATEGORIES.map((cat) => (
+            <CapabilityCard key={cat.index} index={cat.index} title={cat.title} description={cat.description} href={cat.href} cta={cat.cta} />
+          ))}
+        </FeatureGrid>
+        <div className="tn-callout" style={{ marginTop: "2rem" }}>
+          <strong>Pending operator confirmation</strong>
+          <p>Verified contact channels will be published once operator details are confirmed. Submitting a ticket inside the application records it in your account; email delivery depends on operator SMTP configuration and carries no implied response-time SLA.</p>
+        </div>
+      </SectionBlock>
     </main>
   );
 }

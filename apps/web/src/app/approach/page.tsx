@@ -1,37 +1,47 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CapabilityCard, EditorialHero, FeatureGrid, SectionBlock } from "@/components/public";
 
-export const metadata: Metadata = { title: "Approach", description: "The principles guiding THANATOS product and editorial architecture." };
+export const metadata: Metadata = {
+  title: "Mission",
+  description: "Why THANATOS exists, what responsible publishing requires, and the platform's long-term ambition."
+};
 
-export default function ApproachPage() {
-  const principles = [
-    ["Evidence before assertion", "Claims should be attributable and uncertainty should remain visible."],
-    ["Context before simplification", "Published work should preserve the limits and evidence behind it."],
-    ["Clarity before decoration", "Interface and editorial design should serve understanding."],
-    ["Human accountability", "People remain responsible for content, decisions and consequences."],
-    ["Private by default", "Private investigation work does not become public accidentally."],
-    ["Respect for authorship", "Authors retain ownership and control of public publishing choices."],
-    ["Transparent revision", "Material corrections and retractions should remain visible."],
-    ["Intellectual humility", "Limitations and unresolved questions should be stated plainly."],
-    ["Accessibility", "Core workflows should work across devices, input methods and assistive technologies."],
-    ["Continuous improvement", "Capabilities should be documented and evolved without invented guarantees."]
-  ];
+export default function MissionPage() {
   return (
     <main className="public-page">
-      <header className="public-page-hero"><div><span className="eyebrow"><span className="eyebrow-line" /> OUR APPROACH</span><h1>Useful tools.<br /><em>Clear boundaries.</em></h1></div></header>
-      <section className="public-feed"><div className="principle-grid">{principles.map(([title, body], index) => <article key={title}><span className="principle-number">{String(index + 1).padStart(2, "0")}</span><h3>{title}</h3><p>{body}</p></article>)}</div></section>
-      <section className="approach-workflow">
-        <header><span className="eyebrow"><span className="eyebrow-line" /> FROM QUESTION TO PUBLIC RECORD</span><h2>Support the work.<br /><em>Keep the boundaries visible.</em></h2><p>The platform organizes a workflow; it does not certify the quality or status of a document. Each step should leave authors and editors in control of what is shared.</p></header>
-        <div className="approach-steps">
-          <article><b>01 / RESEARCH</b><h3>Record context before conclusions.</h3><p>Private investigations organize source records, working notes and timeline events for their authorized members. The source record is not automatically a public citation.</p></article>
-          <article><b>02 / WRITE</b><h3>Develop a document with structure.</h3><p>Studio collections distinguish editorial and research document types. Drafts are private to their owners; choosing a document type does not imply peer review or publication.</p></article>
-          <article><b>03 / REVIEW</b><h3>Use the publication's actual process.</h3><p>Where a publication workflow is supported, a submitted article can be reviewed by authorized publication members. This is a product workflow, not a claim of independent or external peer review.</p></article>
-          <article><b>04 / PUBLISH</b><h3>Make the public boundary explicit.</h3><p>Only work that reaches a published state and passes public visibility rules appears in discovery. Authorship and selected reference metadata accompany public work when available.</p></article>
-          <article><b>05 / REVISE</b><h3>Keep material changes legible.</h3><p>Article versions and correction records support a history of change. The publication remains responsible for deciding what counts as a correction, update or retraction.</p></article>
-          <article><b>06 / DISCOVER</b><h3>Help readers follow evidence.</h3><p>Public collections, author pages and topics make published work easier to find. Search and metadata are only as complete as the public records authors and publications provide.</p></article>
+      <EditorialHero
+        eyebrow="MISSION"
+        title={<>Make knowledge easier to <em>develop, examine, and share.</em></>}
+        lead="THANATOS exists for work that requires more than a blank publishing box on one side and a disconnected archive on the other."
+      />
+
+      <SectionBlock eyebrow="WHY THIS MATTERS" title="Credibility begins before publication.">
+        <div className="tn-prose-columns">
+          <p>Questions are refined, sources corroborated, methods recorded, and uncertainty weighed long before a reader sees a headline or abstract. When those records are disconnected from publication, readers are left to judge conclusions on appearance alone.</p>
+          <p>Preserving the relationship between inquiry, drafting, review, and public revision makes knowledge easier to audit, correct, and build upon across time.</p>
         </div>
-        <nav className="approach-links" aria-label="Related information"><Link href="/platform">Platform overview ↗</Link><Link href="/editorial-standards">Editorial standards ↗</Link><Link href="/research-integrity">Research integrity ↗</Link><Link href="/documentation">Documentation Centre ↗</Link></nav>
-      </section>
+      </SectionBlock>
+
+      <SectionBlock eyebrow="WHAT IT REQUIRES" title="Four institutional commitments." tone="subtle">
+        <FeatureGrid columns={2}>
+          <CapabilityCard index="01 / CONTEXT" title="Keep inquiry connected" description="Relate source records, notes, drafts, and citations cleanly without assuming every private record belongs in public." />
+          <CapabilityCard index="02 / BOUNDARIES" title="Protect the space to think" description="Enforce real server-side separation between private research and public discovery. Drafts never leak into public search." />
+          <CapabilityCard index="03 / RESPONSIBILITY" title="Make publication accountable" description="Treat attribution, stated limitations, version history, and dated corrections as permanent parts of the public record." />
+          <CapabilityCard index="04 / HUMILITY" title="State what is not known" description="Document actual encryption limits, draft legal status, and unimplemented features honestly without invented guarantees." />
+        </FeatureGrid>
+      </SectionBlock>
+
+      <SectionBlock eyebrow="LONG-TERM AMBITION" title="Durable infrastructure for serious inquiry.">
+        <div className="tn-prose-stack">
+          <p>The long-term goal is a publishing environment equally suited to an independent investigator preserving a single dataset, a small editorial team running a specialized journal, and a reader examining primary evidence years after initial release.</p>
+        </div>
+        <div className="tn-editorial-hero-actions">
+          <Link href="/approach" className="tn-btn tn-btn-primary">Our approach ↗</Link>
+          <Link href="/standards/editorial" className="tn-btn">Editorial standards</Link>
+          <Link href="/theory" className="tn-btn">Theory essays</Link>
+        </div>
+      </SectionBlock>
     </main>
   );
 }

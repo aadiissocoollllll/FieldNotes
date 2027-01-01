@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ApiError, api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { publicMediaUrl } from "@/lib/media";
-import { messageRecipientHref } from "@/lib/links";
 import { FollowButton } from "@/components/reader-actions";
 
 export type PublicProfileData = {
@@ -30,7 +32,11 @@ export function ProfileHeader({
   canMessage: boolean;
   onShowNetwork: (tab: "followers" | "following") => void;
 }) {
+  const router = useRouter();
+  const { user } = useAuth();
   const [copied, setCopied] = useState(false);
+  const [messagingBusy, setMessagingBusy] = useState(false);
+  const [messageError, setMessageError] = useState("");
 
   async function shareProfile() {
     try {
@@ -44,6 +50,26 @@ export function ProfileHeader({
       }
     } catch {
       // ignore cancelled share
+    }
+  }
+
+  async function startConversation() {
+    if (!user) {
+      router.push(`/signin?next=${encodeURIComponent(`/authors/${author.username}`)}`);
+      return;
+    }
+    setMessagingBusy(true);
+    setMessageError("");
+    try {
+      const res = await api<{ conversation: { id: string } }>("/conversations", {
+        method: "POST",
+        body: JSON.stringify({ username: author.username })
+      });
+      router.push(`/messages?conversation=${encodeURIComponent(res.conversation.id)}`);
+    } catch (problem) {
+      setMessageError(problem instanceof ApiError ? problem.message : "Could not open conversation.");
+    } finally {
+      setMessagingBusy(false);
     }
   }
 
@@ -79,22 +105,49 @@ export function ProfileHeader({
 
           <div className="masthead-actions">
             {isOwner ? (
-              <Link href="/settings" className="tn-btn tn-btn-primary">Edit profile</Link>
-            ) : !author.accountDeleted && (
+              <>
+                <Link href="/settings" className="tn-btn tn-btn-primary tn-btn-sm">Edit profile</Link>
+                <button
+                  type="button"
+                  className="tn-btn tn-btn-sm"
+                  disabled
+                  title="You cannot send a direct message to yourself"
+                  aria-label="Message unavailable for your own profile"
+                >
+                  Message
+                </button>
+              </>
+            ) : !author.accountDeleted ? (
               <>
                 <FollowButton kind="authors" value={author.username} label={author.name} />
-                {canMessage && (
-                  <Link href={messageRecipientHref(author.username)} className="tn-btn">
-                    Message
+                {canMessage ? (
+                  <button
+                    type="button"
+                    className="tn-btn tn-btn-sm"
+                    disabled={messagingBusy}
+                    onClick={() => void startConversation()}
+                  >
+                    {messagingBusy ? "Opening…" : "Message"}
+                  </button>
+                ) : (
+                  <Link
+                    href={`/signin?next=${encodeURIComponent(`/authors/${author.username}`)}`}
+                    className="tn-btn tn-btn-sm"
+                  >
+                    Sign in to message
                   </Link>
                 )}
               </>
-            )}
-            <button type="button" className="tn-btn tn-btn-ghost" onClick={() => void shareProfile()}>
+            ) : null}
+            <button type="button" className="tn-btn tn-btn-ghost tn-btn-sm" onClick={() => void shareProfile()}>
               {copied ? "Link copied" : "Share"}
             </button>
           </div>
         </div>
+
+        {messageError && (
+          <p role="alert" style={{ color: "var(--status-err)", fontSize: "0.8125rem", margin: 0 }}>{messageError}</p>
+        )}
 
         <div className="masthead-stats" aria-label="Author statistics">
           <button type="button" onClick={() => onShowNetwork("followers")}>

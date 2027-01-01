@@ -11,9 +11,6 @@ export type LinkableArticle = {
 
 export function articleHref(article: LinkableArticle): string {
   const pubSlug = article.publication?.slug;
-  if (article.contentType === "STORY") {
-    return pubSlug ? `/stories/${pubSlug}/${article.slug}` : `/stories/${article.slug}`;
-  }
   return pubSlug ? `/article/${pubSlug}/${article.slug}` : `/articles/${article.slug}`;
 }
 

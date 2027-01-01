@@ -8,6 +8,7 @@ import { articleFormats, editorialSections } from "@/config/editorial-sections";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { PreviewPane } from "@/components/studio";
 import { articleHref } from "@/lib/links";
+import { getTemplateByContentType } from "@/config/document-templates";
 import { countWords, estimateReadingMinutes } from "@/lib/reading-list";
 import { publicMediaUrl } from "@/lib/media";
 
@@ -399,7 +400,12 @@ export default function ArticleEditorPage() {
           )}
           <div className="editor-quick-bar">
             <span>{article.contentType.replaceAll("_", " ")} · {article.publication?.name || "Personal draft"}</span>
-            <span>{countWords(fields.body)} words · {estimateReadingMinutes(fields.body)} min read</span>
+            <span>
+              {countWords(fields.body)} words · {estimateReadingMinutes(fields.body)} min read ·{" "}
+              <Link href={`/docs/tutorials/publishing#${getTemplateByContentType(article.contentType)?.helpAnchor || "lifecycle"}`} style={{ color: "var(--accent-signal)", textDecoration: "underline" }}>
+                Format guide ↗
+              </Link>
+            </span>
           </div>
           {previewMode ? (
             <PreviewPane
@@ -442,6 +448,7 @@ export default function ArticleEditorPage() {
             </div>
             {["RESEARCH_PAPER", "WORKING_PAPER"].includes(article.contentType) && <section className="document-editor-fields" aria-labelledby="research-paper-fields">
               <span id="research-paper-fields" className="eyebrow">RESEARCH PAPER STRUCTURE</span>
+              <p className="editor-helper-note">Need guidance on what makes a strong abstract, methodology, or limitations statement? <Link href="/docs/tutorials/publishing#research-paper">Read the research paper workflow ↗</Link></p>
               <label className="editor-field-title" htmlFor="research-abstract">ABSTRACT</label>
               <textarea id="research-abstract" value={metadataValue("abstract")} onChange={(event) => updateTypeMetadata("abstract", event.target.value)} disabled={!editable} rows={5} />
               <label className="editor-field-title" htmlFor="research-question">RESEARCH QUESTION</label>
@@ -548,7 +555,21 @@ export default function ArticleEditorPage() {
                 ["conclusion", "CONCLUSION"]
               ].map(([key, label]) => <div key={key}><label className="editor-field-title" htmlFor={`article-review-${key}`}>{label}</label><textarea id={`article-review-${key}`} value={metadataValue(key)} onChange={(event) => updateTypeMetadata(key, event.target.value)} disabled={!editable} rows={4} /></div>)}
             </section>}
-            <div className="editor-separator"><span>THE STORY</span><i /></div>
+            {["ARTICLE", "STORY", "ESSAY", "ANALYSIS", "INTERVIEW", "EXPLAINER", "OPINION", "REVIEW", "INVESTIGATION"].includes(article.contentType) && <section className="document-editor-fields" aria-labelledby="editorial-fields">
+              <span id="editorial-fields" className="eyebrow">EDITORIAL STRUCTURE</span>
+              <p className="editor-helper-note">Review framing, attribution, and correction guidance in the <Link href={`/docs/tutorials/publishing#${article.contentType === "INVESTIGATION" ? "investigation" : "editorial-article"}`}>publishing guide ↗</Link>.</p>
+              {(getTemplateByContentType(article.contentType)?.fields || []).map((field) => (
+                <div key={field.key}>
+                  <label className="editor-field-title" htmlFor={`editorial-${field.key}`}>{field.label.toUpperCase()}</label>
+                  {field.kind === "text" ? (
+                    <input id={`editorial-${field.key}`} value={metadataValue(field.key)} onChange={(event) => updateTypeMetadata(field.key, event.target.value)} disabled={!editable} placeholder={field.placeholder} />
+                  ) : (
+                    <textarea id={`editorial-${field.key}`} value={metadataValue(field.key)} onChange={(event) => updateTypeMetadata(field.key, event.target.value)} disabled={!editable} rows={field.rows || 3} placeholder={field.placeholder} />
+                  )}
+                </div>
+              ))}
+            </section>}
+            <div className="editor-separator"><span>THE DOCUMENT</span><i /></div>
             <label className="sr-only" htmlFor="article-body">Article body</label>
             <div id="article-body"><RichTextEditor value={fields.body} onChange={(value) => update("body", value)} onImageUpload={uploadArticleImage} disabled={!editable} placeholder="Start with what you know. Build on what you can show. Separate fact from what remains uncertain." /></div>
             <div className="editor-word-count">{fields.body.trim() ? fields.body.trim().split(/\s+/).length : 0} WORDS <span>·</span> {fields.body.length.toLocaleString()} CHARACTERS</div>

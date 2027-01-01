@@ -21,8 +21,8 @@ import "@/styles/product.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(canonicalSiteUrl),
-  title: { default: "THANATOS — Research, Evidence & Knowledge Infrastructure", template: "%s — THANATOS" },
-  description: "THANATOS is research, evidence, and knowledge infrastructure for editorial and scholarly publishing.",
+  title: { default: "THANATOS — Research, Editorial & Scholarly Publishing", template: "%s — THANATOS" },
+  description: "Research the question. Preserve the record. Publish the knowledge.",
   applicationName: "THANATOS"
 };
 

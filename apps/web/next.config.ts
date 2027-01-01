@@ -9,7 +9,10 @@ const config: NextConfig = {
     return [
       { source: "/editorial-workflow", destination: "/publishing", permanent: true },
       { source: "/getting-started", destination: "/docs/getting-started", permanent: true },
-      { source: "/legal/security-disclosure", destination: "/legal/security", permanent: true }
+      { source: "/legal/security-disclosure", destination: "/legal/security", permanent: true },
+      { source: "/stories", destination: "/editorial", permanent: true },
+      { source: "/stories/:slug", destination: "/articles/:slug", permanent: true },
+      { source: "/stories/:slug/:storySlug", destination: "/article/:slug/:storySlug", permanent: true }
     ];
   },
   async rewrites() {

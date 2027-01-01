@@ -40,7 +40,7 @@ export default async function TheoryEssayPage({ params }: { params: Promise<{ sl
       meta={[
         { label: "Essay", value: `${essay.number} of ${totalEssays}` },
         { label: "Length", value: essay.readingTime },
-        { label: "Series", value: "Knowledge Infrastructure" }
+        { label: "Series", value: "Theory & Foundations" }
       ]}
       prev={prevEssay ? { label: prevEssay.title, href: `/theory/${prevEssay.slug}` } : { label: "All theory essays", href: "/theory" }}
       next={nextEssay ? { label: nextEssay.title, href: `/theory/${nextEssay.slug}` } : { label: "Editorial standards", href: "/editorial-standards" }}

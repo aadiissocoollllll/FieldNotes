@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArticleList } from "@/components/article-list";
 import { FigurePlate } from "@/components/figure-plate";
+import { LearnStrip } from "@/components/learn-strip";
 import { PublicationList } from "@/components/publication-list";
 import { TopicsDirectory } from "@/components/topics-directory";
 
@@ -8,7 +9,7 @@ const DOMAIN_INDEX = [
   { code: "01", title: "Platform", desc: "Private workspaces, editorial desks, and publishing workflows.", href: "/overview" },
   { code: "02", title: "Research", desc: "Papers, notes, white papers, technical reports, and datasets.", href: "/research" },
   { code: "03", title: "Publications", desc: "Independent editorial homes with mastheads, roles, and RSS.", href: "/publications" },
-  { code: "04", title: "Resources", desc: "Documentation, theory essays, standards, and draft legal corpus.", href: "/documentation" },
+  { code: "04", title: "Resources", desc: "Documentation, handbook tutorials, standards, and legal drafts.", href: "/docs" },
   { code: "05", title: "Workspace", desc: "Drafting studio, direct messaging, feeds, and alerts.", href: "/studio" }
 ];
 
@@ -18,9 +19,9 @@ export default function HomePage() {
       <section className="hero">
         <div className="hero-grain" aria-hidden="true" />
         <div className="hero-copy">
-          <span className="eyebrow eyebrow-light"><span className="eyebrow-line" /> RESEARCH, EVIDENCE &amp; KNOWLEDGE INFRASTRUCTURE</span>
+          <span className="eyebrow eyebrow-light"><span className="eyebrow-line" /> PLATFORM OVERVIEW</span>
           <h1>Research deeply.<br />Publish <em>responsibly.</em></h1>
-          <p className="hero-intro">Investigate in a private workspace. Develop editorial work with clear provenance. Publish with sources and corrections visible.</p>
+          <p className="hero-intro">Research the question. Preserve the record. Publish the knowledge. Gather sources privately, draft with structured templates, and publish with visible provenance.</p>
           <div className="hero-actions">
             <Link href="/discover" className="button button-lime">Explore the record <span>↗</span></Link>
             <Link href="/signin?create=1" className="button button-ghost">Start publishing <span>→</span></Link>
@@ -97,45 +98,53 @@ export default function HomePage() {
       <section className="principles-section">
         <div className="section-heading">
           <div>
-            <span className="eyebrow eyebrow-light"><span className="eyebrow-line" /> ONE HOME FOR THE WHOLE STORY</span>
+            <span className="eyebrow eyebrow-light"><span className="eyebrow-line" /> WORKFLOW ARCHITECTURE</span>
             <h2>From the first lead<br />to the <em>lasting record.</em></h2>
           </div>
           <p>Research tools and publishing, connected by design. Your confidential workspace stays yours. Your published work stands on its own.</p>
         </div>
         <div className="principle-grid">
           <article>
-            <span className="principle-number">01</span>
-            <span className="principle-icon">⌕</span>
-            <h3>Investigate<br />with intention.</h3>
+            <div className="tn-card-top">
+              <span className="principle-number">01</span>
+              <span className="principle-icon" aria-hidden="true">⌕</span>
+            </div>
+            <h3>Investigate with intention.</h3>
             <p>Gather sources, preserve notes, and connect the evidence without losing sight of where it came from.</p>
             <Link href="/signin?create=1">Open your studio <b>↗</b></Link>
           </article>
           <article>
-            <span className="principle-number">02</span>
-            <span className="principle-icon">⌁</span>
-            <h3>Build on<br />what you know.</h3>
-            <p>Draft alongside your research. Trace each claim to its source and carry your strongest work forward.</p>
+            <div className="tn-card-top">
+              <span className="principle-number">02</span>
+              <span className="principle-icon" aria-hidden="true">⌁</span>
+            </div>
+            <h3>Build on what you know.</h3>
+            <p>Draft alongside your research using structured templates. Trace each claim to its source and carry your strongest work forward.</p>
             <Link href="/signin?create=1">Write a document <b>↗</b></Link>
           </article>
           <article>
-            <span className="principle-number">03</span>
-            <span className="principle-icon">↗</span>
-            <h3>Publish with<br />transparency.</h3>
-            <p>Collaborate with editors, document corrections, and show readers how the record evolves.</p>
-            <Link href="/discover">Read the reporting <b>↗</b></Link>
+            <div className="tn-card-top">
+              <span className="principle-number">03</span>
+              <span className="principle-icon" aria-hidden="true">↗</span>
+            </div>
+            <h3>Publish with transparency.</h3>
+            <p>Collaborate with editors, document corrections, and show readers how the record evolves over time.</p>
+            <Link href="/discover">Read the public record <b>↗</b></Link>
           </article>
         </div>
       </section>
+
+      <LearnStrip />
 
       <section className="latest-section">
         <div className="latest-heading">
           <div>
             <span className="eyebrow"><span className="eyebrow-line" /> THE PUBLIC RECORD</span>
-            <h2>Stories worth<br /><em>staying with.</em></h2>
+            <h2>Reporting worth<br /><em>staying with.</em></h2>
           </div>
           <Link className="button button-outline" href="/discover">All reporting <span>↗</span></Link>
         </div>
-        <ArticleList contentType="STORY" />
+        <ArticleList contentType="ARTICLE" />
       </section>
 
       <section className="home-research-section">

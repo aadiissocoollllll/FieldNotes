@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { useAuth } from "@/lib/auth";
 
 type WorkspaceSidebarProps = {
@@ -80,52 +81,66 @@ const EDITORIAL_GROUPS: SidebarGroup[] = [
 export function WorkspaceSidebar({ active = "overview", editorial = false }: WorkspaceSidebarProps) {
   const pathname = usePathname();
   const { user } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
   const groups = editorial ? EDITORIAL_GROUPS : WORKSPACE_GROUPS;
 
   return (
     <aside className="workspace-sidebar" aria-label={editorial ? "Editorial navigation" : "Workspace navigation"}>
-      <Link href="/studio" className="workspace-logo" aria-label="THANATOS workspace home">
-        <span>T</span> THANATOS
-      </Link>
-
-      {groups.map((group) => (
-        <div key={group.title} className="workspace-nav-group">
-          <div className="workspace-nav-group-title">{group.title}</div>
-          <nav className="workspace-nav" aria-label={group.title}>
-            {group.links.map((link) => {
-              const isActive = active === link.id || pathname === link.href;
-              return (
-                <Link
-                  key={link.id}
-                  className={isActive ? "workspace-nav-active" : ""}
-                  href={link.href}
-                >
-                  <span aria-hidden="true">{link.icon}</span>
-                  <span>{link.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
-      ))}
-
-      <div className="sidebar-security" style={{ marginTop: "1.5rem" }}>
-        <span aria-hidden="true">◇</span>
-        <b>{editorial ? "Editorial boundary" : "Private by default"}</b>
-        <p>
-          {editorial
-            ? "Submissions share only the manuscript. Private investigations remain strictly with the author."
-            : "Investigations, notes, and sources stay private unless explicitly published or linked."}
-        </p>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem" }}>
+        <Link href="/studio" className="workspace-logo" aria-label="THANATOS workspace home">
+          <span>T</span> THANATOS
+        </Link>
+        <button
+          type="button"
+          className="tn-btn tn-btn-sm workspace-mobile-toggle"
+          aria-expanded={mobileOpen}
+          onClick={() => setMobileOpen((open) => !open)}
+        >
+          {mobileOpen ? "Hide menu" : "Menu"}
+        </button>
       </div>
 
-      <div className="sidebar-user">
-        <span className="avatar" aria-hidden="true">{user?.name.slice(0, 1).toUpperCase() || "T"}</span>
-        <span>
-          <b>{user?.name || "THANATOS user"}</b>
-          <small>{user?.username ? `@${user.username}` : "Private workspace"}</small>
-        </span>
-        <Link href="/settings" aria-label="Account settings" title="Settings">↗</Link>
+      <div className={mobileOpen ? "workspace-sidebar-collapsible is-open" : "workspace-sidebar-collapsible"}>
+        {groups.map((group) => (
+          <div key={group.title} className="workspace-nav-group">
+            <div className="workspace-nav-group-title">{group.title}</div>
+            <nav className="workspace-nav" aria-label={group.title}>
+              {group.links.map((link) => {
+                const isActive = active === link.id || pathname === link.href;
+                return (
+                  <Link
+                    key={link.id}
+                    className={isActive ? "workspace-nav-active" : ""}
+                    href={link.href}
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    <span aria-hidden="true">{link.icon}</span>
+                    <span>{link.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+        ))}
+
+        <div className="sidebar-security" style={{ marginTop: "1.5rem" }}>
+          <span aria-hidden="true">◇</span>
+          <b>{editorial ? "Editorial boundary" : "Private by default"}</b>
+          <p>
+            {editorial
+              ? "Submissions share only the manuscript. Private investigations remain strictly with the author."
+              : "Investigations, notes, and sources stay private unless explicitly published or linked."}
+          </p>
+        </div>
+
+        <div className="sidebar-user">
+          <span className="avatar" aria-hidden="true">{user?.name.slice(0, 1).toUpperCase() || "T"}</span>
+          <span>
+            <b>{user?.name || "THANATOS user"}</b>
+            <small>{user?.username ? `@${user.username}` : "Private workspace"}</small>
+          </span>
+          <Link href="/settings" aria-label="Account settings" title="Settings">↗</Link>
+        </div>
       </div>
     </aside>
   );

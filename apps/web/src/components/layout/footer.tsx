@@ -98,7 +98,7 @@ export function Footer() {
       </div>
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} THANATOS. All rights reserved.</span>
-        <span className="footer-bottom-motto">Research, Evidence &amp; Knowledge Infrastructure</span>
+        <span className="footer-bottom-motto">Research the question. Preserve the record. Publish the knowledge.</span>
         <nav aria-label="Legal">
           <Link href="/legal/privacy">Privacy</Link>
           <Link href="/legal/terms">Terms</Link>

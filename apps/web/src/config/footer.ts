@@ -37,11 +37,13 @@ export const footerGroups: FooterGroup[] = [
   {
     title: "Resources",
     links: [
-      { label: "Documentation", href: "/documentation", availability: "available" },
+      { label: "Documentation", href: "/docs", availability: "available" },
       { label: "Getting started", href: "/docs/getting-started", availability: "available" },
+      { label: "Tutorials handbook", href: "/docs/tutorials", availability: "available" },
+      { label: "Publishing guide", href: "/docs/tutorials/publishing", availability: "available" },
+      { label: "Account & security", href: "/docs/account", availability: "available" },
+      { label: "Troubleshooting", href: "/docs/troubleshooting", availability: "available" },
       { label: "Theory essays", href: "/theory", availability: "available" },
-      { label: "Guides", href: "/guides", availability: "available" },
-      { label: "Help centre", href: "/help", availability: "available" },
       { label: "Support requests", href: "/support", availability: "available" }
     ]
   },

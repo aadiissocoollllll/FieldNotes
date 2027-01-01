@@ -170,12 +170,12 @@ export function RichTextEditor({
         <label className="rich-text-color-control" aria-label="Highlight">
           <input type="color" defaultValue="#f4d9a8" onChange={(event) => activeEditor.chain().focus().setMark("highlight", { color: event.target.value }).run()} />
         </label>
-        <button type="button" onClick={() => editor.chain().focus().toggleCode().run()} aria-label="Inline code"><code>Code</code></button>
-        <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()} aria-label="Bulleted list">• List</button>
-        <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()} aria-label="Numbered list">1. List</button>
-        <button type="button" onClick={() => editor.chain().focus().toggleTaskList().run()} aria-label="Task list">☑ Tasks</button>
-        <button type="button" onClick={() => editor.chain().focus().toggleBlockquote().run()} aria-label="Block quote">Quote</button>
-        <button type="button" onClick={() => editor.chain().focus().toggleCodeBlock().run()} aria-label="Code block">Code</button>
+        <button type="button" onClick={() => editor.chain().focus().toggleCode().run()} aria-label="Inline code" title="Inline code"><code>`c`</code></button>
+        <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()} aria-label="Bulleted list" title="Bulleted list">• List</button>
+        <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()} aria-label="Numbered list" title="Numbered list">1. List</button>
+        <button type="button" onClick={() => editor.chain().focus().toggleTaskList().run()} aria-label="Task list" title="Task list">☑ Tasks</button>
+        <button type="button" onClick={() => editor.chain().focus().toggleBlockquote().run()} aria-label="Block quote" title="Block quote">Quote</button>
+        <button type="button" onClick={() => editor.chain().focus().toggleCodeBlock().run()} aria-label="Code block" title="Code block">{"</>"}</button>
         <button type="button" onClick={() => editor.chain().focus().setHorizontalRule().run()} aria-label="Horizontal divider">Divider</button>
         <button type="button" onClick={() => editor.chain().focus().setTextAlign("left").run()} aria-label="Align left">Left</button>
         <button type="button" onClick={() => editor.chain().focus().setTextAlign("center").run()} aria-label="Align center">Center</button>

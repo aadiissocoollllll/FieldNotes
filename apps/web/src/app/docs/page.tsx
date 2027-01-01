@@ -20,7 +20,7 @@ const referenceCards = [
   { index: "07", title: "Research environment", href: "/research", desc: "All research formats, 8 reader questions, 12 metadata fields, and honest status framing." },
   { index: "08", title: "Public editorial environment", href: "/editorial", desc: "Seven editorial forms, seven responsibilities, and publication independence." },
   { index: "09", title: "Editorial standards (13)", href: "/standards/editorial", desc: "Full institutional standards governing verification, attribution, uncertainty, corrections, and AI." },
-  { index: "10", title: "Theory & foundational essays", href: "/theory", desc: "Eight full-length essays examining knowledge infrastructure, provenance, integrity, and responsibility." },
+  { index: "10", title: "Theory & foundational essays", href: "/theory", desc: "Full-length essays examining provenance, editorial integrity, private research, and institutional responsibility." },
   { index: "11", title: "Developers & API reference", href: "/developers", desc: "Service architecture, /api/v1 resource groups, authentication, pagination, and error semantics." },
   { index: "12", title: "Trust & legal centre", href: "/trust", desc: "Transparency index linking all draft governance policies and operator confirmation notices." }
 ];

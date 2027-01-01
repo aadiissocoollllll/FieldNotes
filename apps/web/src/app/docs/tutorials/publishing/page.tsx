@@ -113,7 +113,8 @@ export default function PublishingTutorialsPage() {
       ]}
       toc={[
         { id: "lifecycle", label: "9-stage lifecycle" },
-        ...formatWorkflows.map((f) => ({ id: f.id, label: f.title }))
+        ...formatWorkflows.map((f) => ({ id: f.id, label: f.title })),
+        { id: "worked-examples", label: "Worked examples" }
       ]}
       meta={[
         { label: "Stages", value: "09" },
@@ -168,6 +169,30 @@ export default function PublishingTutorialsPage() {
           </section>
         ))}
       </div>
+
+      <section className="t-doc-section" id="worked-examples">
+        <span className="t-doc-section-index">08</span>
+        <div>
+          <h2>Worked examples</h2>
+          <p>The two abbreviated templates below show how structured fields and prose complement each other without duplicating text.</p>
+          <div className="t-callout">
+            <strong>Example A — Research Note (RESEARCH_NOTE)</strong>
+            <p><strong>Title:</strong> Observations on municipal budget CSV formatting (FY 2024–2026)</p>
+            <p><strong>Question / focus:</strong> Do quarterly PDF-to-CSV disclosures preserve consistent account codes across fiscal years?</p>
+            <p><strong>Observations:</strong> In 3 of 12 quarterly files, department sub-codes shifted from 4-digit to 5-digit strings without a published crosswalk table. Totals reconcile once mapped manually.</p>
+            <p><strong>Open questions:</strong> Whether the coding change reflects an accounting software migration or manual re-entry. Follow-up records request pending.</p>
+            <p><strong>References:</strong> Attach the three public municipal disclosure URLs explicitly via the public reference panel; keep correspondence logs private in the investigation workspace.</p>
+          </div>
+          <div className="t-callout">
+            <strong>Example B — Editorial Article (ARTICLE)</strong>
+            <p><strong>Kicker:</strong> Public Records</p>
+            <p><strong>Headline:</strong> How three agencies revised archive retention rules without public notice</p>
+            <p><strong>Subtitle:</strong> Internal policy memos obtained over four months document shifts in email deletion schedules.</p>
+            <p><strong>Body structure:</strong> Opening finding → Historical context → Documented policy timeline → Agency responses and right of reply → Unresolved questions.</p>
+            <p><strong>Correction plan:</strong> If an agency releases updated schedules after publication, add a dated <code>UPDATED_INFORMATION</code> notice preserving the prior snapshot in revision history.</p>
+          </div>
+        </div>
+      </section>
 
       <div className="t-crosslinks">
         <h3>Related guides</h3>

@@ -36,7 +36,7 @@ const NAV_DOMAINS: NavDomain[] = [
     menu: [
       { label: "Discover all work", href: "/discover" },
       { label: "Research hub", href: "/research" },
-      { label: "Stories", href: "/stories" },
+      { label: "Articles", href: "/articles" },
       { label: "White papers", href: "/white-papers" },
       { label: "Technical reports", href: "/technical-reports" },
       { label: "Datasets", href: "/datasets" },
@@ -57,16 +57,17 @@ const NAV_DOMAINS: NavDomain[] = [
   },
   {
     label: "Resources",
-    href: "/documentation",
+    href: "/docs",
     matchPrefixes: ["/documentation", "/docs", "/getting-started", "/guides", "/help", "/developers", "/theory", "/trust", "/legal", "/about", "/contact"],
     menu: [
-      { label: "Documentation", href: "/documentation" },
+      { label: "Documentation", href: "/docs" },
       { label: "Getting started", href: "/docs/getting-started" },
+      { label: "Tutorials handbook", href: "/docs/tutorials" },
+      { label: "Publishing guide", href: "/docs/tutorials/publishing" },
+      { label: "Account & security", href: "/docs/account" },
+      { label: "Troubleshooting", href: "/docs/troubleshooting" },
       { label: "Theory essays", href: "/theory" },
-      { label: "Trust & legal centre", href: "/trust" },
-      { label: "API & developers", href: "/developers" },
-      { label: "Help & support", href: "/help" },
-      { label: "About THANATOS", href: "/about" }
+      { label: "Trust & legal centre", href: "/trust" }
     ]
   }
 ];

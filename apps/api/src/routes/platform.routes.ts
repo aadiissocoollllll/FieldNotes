@@ -2402,6 +2402,9 @@ platformRoutes.get("/articles", asyncHandler(async (request, response) => {
 platformRoutes.post("/articles", asyncHandler(async (request, response) => {
   const input = z.object({
     title: z.string().trim().min(1).max(240).default("Untitled investigation"),
+    subtitle: z.string().max(300).optional(),
+    excerpt: z.string().max(500).optional(),
+    body: z.string().max(100_000).optional(),
     section: z.nativeEnum(EditorialSection).default(EditorialSection.NEWS_REPORTING),
     format: z.nativeEnum(ArticleFormat).default(ArticleFormat.ARTICLE),
     contentType: z.nativeEnum(ContentType).default(ContentType.ARTICLE),
@@ -2416,17 +2419,20 @@ platformRoutes.post("/articles", asyncHandler(async (request, response) => {
     await requirePublicationRole(request.userId!, input.publicationId, [MemberRole.OWNER, MemberRole.EDITOR, MemberRole.CONTRIBUTOR]);
   }
   if (input.projectId) {
-  const project = await database.researchProject.findFirst({ where: { id: input.projectId, ownerId: request.userId }, select: { id: true } });
-  if (!project) throw new HttpError(404, "Research project not found");
+    const project = await database.researchProject.findFirst({ where: { id: input.projectId, ownerId: request.userId }, select: { id: true } });
+    if (!project) throw new HttpError(404, "Research project not found");
   }
+  const { body: rawBody, ...rest } = input;
+  const sanitizedBody = rawBody ? sanitizeArticleBody(rawBody) : "";
   const article = await database.article.create({
     data: {
-      ...input,
+      ...rest,
+      bodyCipher: sanitizedBody ? encrypt(sanitizedBody) : "",
       slug: `${slugify(input.title)}-${crypto.randomUUID().slice(0, 8)}`,
       authorId: request.userId!
     }
   });
-  response.status(201).json({ article: { ...article, body: "" } });
+  response.status(201).json({ article: { ...article, body: sanitizedBody } });
 }));
 
 platformRoutes.get("/articles/:id", asyncHandler(async (request, response) => {
