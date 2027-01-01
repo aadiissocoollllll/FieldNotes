@@ -17,6 +17,7 @@ import { editorialSections } from "@/config/editorial-sections";
 import { articleHref, authorHref, publicationHref, sectionHref, topicHref, type LinkableArticle } from "@/lib/links";
 import { publicArticleBody, publicMediaUrl } from "@/lib/media";
 import { serverApiBase } from "@/lib/server-config";
+import { sanitizeArticleBody, sanitizeArticleMetadata } from "@/lib/content-sanitizer";
 
 type PublicArticle = {
   id: string;
@@ -48,7 +49,7 @@ type PublicArticle = {
 type RouteParams = { publicationSlug: string; articleSlug: string };
 
 function getMetadataEntries(metadata: Record<string, unknown>): [string, string][] {
-  return Object.entries(metadata).flatMap(([key, value]) => {
+  return Object.entries(sanitizeArticleMetadata(metadata)).flatMap(([key, value]) => {
     const label = key.replace(/([a-z])([A-Z])/g, "$1 $2").replaceAll("_", " ");
     if (typeof value === "string" && value.trim()) return [[label, value]];
     if (typeof value === "number" || typeof value === "boolean") return [[label, String(value)]];
@@ -104,10 +105,11 @@ export default async function PublicArticlePage({ params }: { params: Promise<Ro
   const article = await getArticle(publicationSlug, articleSlug);
   const section = editorialSections.find((item) => item.value === article.section);
   const sectionName = section?.title ?? "Reporting";
-  const paragraphs = article.body.split(/\n{2,}/).filter((paragraph) => paragraph.trim());
-  const structuredBody = /<[a-z][^>]*>/i.test(article.body);
+  const sanitizedBody = sanitizeArticleBody(article.body);
+  const paragraphs = sanitizedBody.split(/\n{2,}/).filter((paragraph) => paragraph.trim());
+  const structuredBody = /<[a-z][^>]*>/i.test(sanitizedBody);
   const metadataEntries = getMetadataEntries(article.typeMetadata);
-  const wordCount = article.body.replace(/<[^>]+>/g, " ").trim().split(/\s+/).filter(Boolean).length;
+  const wordCount = sanitizedBody.replace(/<[^>]+>/g, " ").trim().split(/\s+/).filter(Boolean).length;
   const readingMinutes = Math.max(1, Math.ceil(wordCount / 225));
   const canonicalHref = articleHref(article);
 
@@ -209,35 +211,34 @@ export default async function PublicArticlePage({ params }: { params: Promise<Ro
       <div className="public-article-layout">
         <div className="article-body">
           {structuredBody ? (
-            <div dangerouslySetInnerHTML={{ __html: publicArticleBody(article.body) }} />
+            <div dangerouslySetInnerHTML={{ __html: publicArticleBody(sanitizedBody) }} />
           ) : paragraphs.length ? (
             paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)
           ) : (
-            <p>{article.body}</p>
+            <p>{sanitizedBody}</p>
           )}
           <div className="article-endmark">TH<span>/</span>TS</div>
         </div>
         <aside className="article-aside">
           <ArticleTableOfContents />
-          <span className="eyebrow">TRANSPARENCY MATTERS</span>
-          <h2>What the story stands on.</h2>
-          <p>These sources were explicitly selected for public reference by the author. Private source details remain private unless listed below.</p>
           {article.references.length > 0 ? (
-            <ol>
-              {article.references.map((reference, index) => (
-                <li key={index}>
-                  <span>{String(index + 1).padStart(2, "0")}</span>
-                  <div>
-                    {reference.publicLabel || "Source reference"}
-                    {reference.publicNote && <small>{reference.publicNote}</small>}
-                    {reference.publicUrl && <a href={reference.publicUrl} target="_blank" rel="noreferrer">View source ↗</a>}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <div className="no-references">No public references have been selected for this document.</div>
-          )}
+            <>
+              <span className="eyebrow">TRANSPARENCY MATTERS</span>
+              <h2>What the story stands on.</h2>
+              <ol>
+                {article.references.map((reference, index) => (
+                  <li key={index}>
+                    <span>{String(index + 1).padStart(2, "0")}</span>
+                    <div>
+                      {reference.publicLabel || "Source reference"}
+                      {reference.publicNote && <small>{reference.publicNote}</small>}
+                      {reference.publicUrl && <a href={reference.publicUrl} target="_blank" rel="noreferrer">View source ↗</a>}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </>
+          ) : null}
         </aside>
       </div>
 

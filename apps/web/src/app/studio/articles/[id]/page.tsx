@@ -11,6 +11,7 @@ import { articleHref } from "@/lib/links";
 import { getTemplateByContentType } from "@/config/document-templates";
 import { countWords, estimateReadingMinutes } from "@/lib/reading-list";
 import { publicMediaUrl } from "@/lib/media";
+import { sanitizeArticleBody, sanitizeArticleMetadata } from "@/lib/content-sanitizer";
 
 type Article = {
   id: string; slug: string; title: string; subtitle: string; excerpt: string; body: string; status: string; updatedAt: string; coverImageId?: string | null;
@@ -55,12 +56,19 @@ export default function ArticleEditorPage() {
   const save = useCallback(async (data: typeof fields): Promise<boolean> => {
     setSaveState("saving");
     try {
+      let metadata: Record<string, unknown> = {};
+      try { metadata = JSON.parse(data.typeMetadata); } catch { metadata = {}; }
+      const sanitizedData = {
+        ...data,
+        body: sanitizeArticleBody(data.body),
+        typeMetadata: JSON.stringify(sanitizeArticleMetadata(metadata))
+      };
       const result = await api<{ article: Article }>(`/articles/${params.id}`, {
         method: "PATCH",
         body: JSON.stringify({
-          ...data,
-          topics: data.topics.split(",").map((topic) => topic.trim()).filter(Boolean),
-          typeMetadata: JSON.parse(data.typeMetadata),
+          ...sanitizedData,
+          topics: sanitizedData.topics.split(",").map((topic) => topic.trim()).filter(Boolean),
+          typeMetadata: JSON.parse(sanitizedData.typeMetadata),
           updatedAt: baseUpdatedAt
         })
       });
@@ -574,6 +582,22 @@ export default function ArticleEditorPage() {
             </section>}
             <div className="editor-separator"><span>THE DOCUMENT</span><i /></div>
             <label className="sr-only" htmlFor="article-body">Article body</label>
+            {getTemplateByContentType(article.contentType)?.guidance?.length ? (
+              <aside className="template-guidance-panel" aria-label="Template guidance">
+                <span className="eyebrow">TEMPLATE GUIDANCE</span>
+                <ul>
+                  {getTemplateByContentType(article.contentType)!.guidance!.map((item) => {
+                    const section = getTemplateByContentType(article.contentType)!.sections?.find((candidate) => candidate.id === item.sectionId);
+                    return (
+                      <li key={item.sectionId}>
+                        {section && <b>{section.title}</b>}
+                        <span>{item.text}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </aside>
+            ) : null}
             <div id="article-body"><RichTextEditor value={fields.body} onChange={(value) => update("body", value)} onImageUpload={uploadArticleImage} disabled={!editable} placeholder="Start with what you know. Build on what you can show. Separate fact from what remains uncertain." /></div>
             <div className="editor-word-count">{fields.body.trim() ? fields.body.trim().split(/\s+/).length : 0} WORDS <span>·</span> {fields.body.length.toLocaleString()} CHARACTERS</div>
           </section>

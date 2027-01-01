@@ -1,5 +1,25 @@
 export type TemplateGroup = "editorial" | "research";
 
+export type ContentType =
+  | "ARTICLE" | "OPINION" | "INVESTIGATION" | "ESSAY" | "ANALYSIS"
+  | "INTERVIEW" | "EXPLAINER" | "REVIEW" | "RESEARCH_PAPER"
+  | "RESEARCH_NOTE" | "WORKING_PAPER" | "WHITE_PAPER" | "TECHNICAL_REPORT"
+  | "RESEARCH_BRIEF" | "POLICY_BRIEF" | "CASE_STUDY" | "DATASET"
+  | "LITERATURE_REVIEW" | "REVIEW_ARTICLE";
+
+export type TemplateSection = {
+  id: string;
+  title: string;
+  guidance: string;
+  required: boolean;
+  level: 2 | 3;
+};
+
+export type TemplateGuidance = {
+  sectionId: string;
+  text: string;
+};
+
 export type TemplateFieldDef = {
   key: string;
   label: string;
@@ -11,7 +31,7 @@ export type TemplateFieldDef = {
 
 export type DocumentTemplate = {
   id: string;
-  contentType: string;
+  contentType: ContentType;
   group: TemplateGroup;
   label: string;
   badge: string;
@@ -23,6 +43,10 @@ export type DocumentTemplate = {
   directoryHref: string;
   helpAnchor: string;
   starterBody: string;
+  initialBody?: string;
+  sections?: TemplateSection[];
+  guidance?: TemplateGuidance[];
+  templateVersion?: number;
   metadata: Record<string, string | string[]>;
   fields: TemplateFieldDef[];
 };
@@ -33,7 +57,7 @@ const EDITORIAL_FIELDS: TemplateFieldDef[] = [
   { key: "referencesNote", label: "References note (optional)", placeholder: "Primary documents, records, or interviews cited", rows: 3, helpAnchor: "editorial-article" }
 ];
 
-export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
+const RAW_DOCUMENT_TEMPLATES: DocumentTemplate[] = [
   // ── EDITORIAL ────────────────────────────────────────────────────
   {
     id: "article",
@@ -461,6 +485,58 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
     ]
   }
 ];
+
+function normalizeTemplate(template: DocumentTemplate): DocumentTemplate {
+  const sections: TemplateSection[] = [];
+  const guidance: TemplateGuidance[] = [];
+  const headingMatches = [...template.starterBody.matchAll(/<h([23])[^>]*>([\s\S]*?)<\/h\1>/gi)];
+  const initialParts: string[] = [];
+  let currentSectionId = "";
+
+  headingMatches.forEach((match, index) => {
+    const level = Number(match[1]) as 2 | 3;
+    const title = match[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    if (!title) return;
+    const id = `${template.id}-section-${index + 1}`;
+    currentSectionId = id;
+    sections.push({ id, title, guidance: "", required: true, level });
+    initialParts.push(`<h${level}>${title}</h${level}>`);
+
+    const afterHeading = template.starterBody.slice(match.index! + match[0].length);
+    const nextHeading = afterHeading.match(/<h[23][^>]*>/i);
+    const segment = nextHeading ? afterHeading.slice(0, nextHeading.index) : afterHeading;
+    const paragraph = segment.match(/<p[^>]*>([\s\S]*?)<\/p>/i)?.[1]
+      ?.replace(/<[^>]+>/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (paragraph) {
+      guidance.push({ sectionId: id, text: paragraph });
+      const section = sections.find((item) => item.id === id);
+      if (section) section.guidance = paragraph;
+    }
+  });
+
+  const metadata: Record<string, string | string[]> = {};
+  for (const [key, value] of Object.entries(template.metadata)) {
+    if (typeof value === "string") {
+      metadata[key] = key === "version" ? "" : value.trim();
+    } else if (Array.isArray(value)) {
+      metadata[key] = [];
+    }
+  }
+
+  return {
+    ...template,
+    starterBody: initialParts.join(""),
+    initialBody: initialParts.join(""),
+    sections,
+    guidance,
+    templateVersion: 1,
+    metadata
+  };
+}
+
+export const DOCUMENT_TEMPLATES = RAW_DOCUMENT_TEMPLATES.map(normalizeTemplate);
 
 export const EDITORIAL_TEMPLATES = DOCUMENT_TEMPLATES.filter((t) => t.group === "editorial");
 export const RESEARCH_TEMPLATES = DOCUMENT_TEMPLATES.filter((t) => t.group === "research");

@@ -7,7 +7,7 @@ import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { WorkspaceSidebar } from "@/components/workspace-sidebar";
 import { DraftsList, TemplatesMenu, type StudioTemplate } from "@/components/studio";
-import { DOCUMENT_TEMPLATES, getTemplateById } from "@/config/document-templates";
+import { DOCUMENT_TEMPLATES, getTemplateById, type ContentType } from "@/config/document-templates";
 
 type Investigation = { id: string; title: string; description: string; status: string; updatedAt: string; _count?: { sourceLinks: number; notes: number; articles: number } };
 type Publication = { id: string; name: string; slug: string; members: { role: string }[]; _count: { articles: number } };
@@ -111,7 +111,7 @@ export default function StudioPage() {
     const requestedType = (query.get("contentType") || "ARTICLE").toUpperCase();
     const mappedType = requestedType === "STORY" ? "ARTICLE" : requestedType;
     const availableTypes = new Set(DOCUMENT_TEMPLATES.map((t) => t.contentType));
-    setNewContentType(availableTypes.has(mappedType) ? mappedType : "ARTICLE");
+    setNewContentType(availableTypes.has(mappedType as ContentType) ? mappedType : "ARTICLE");
     setPanel("article");
     window.history.replaceState(null, "", "/studio");
   }, [authLoading, user, createFromTemplate]);

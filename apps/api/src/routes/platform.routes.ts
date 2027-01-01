@@ -10,7 +10,7 @@ import { requireInvestigationAccess, requirePublicationRole } from "../services/
 import { buildPublicArticleWhere } from "../services/discovery";
 import { slugify } from "../services/slug";
 import { editorialSections } from "../services/taxonomy";
-import { sanitizeArticleBody } from "../services/sanitize";
+import { sanitizeArticleBody, sanitizeArticleMetadata } from "../services/sanitize";
 import { env } from "../config/env";
 import { sendEditorialEmail } from "../services/auth-email";
 import { documentSearchTokens, documentSearchWords } from "../services/document-search";
@@ -543,6 +543,7 @@ platformRoutes.get("/public/content/:slug", asyncHandler(async (request, respons
     article: {
       ...publicArticle,
       body: sanitizeArticleBody(decrypt(bodyCipher)),
+      typeMetadata: sanitizeArticleMetadata(publicArticle.typeMetadata),
       coverImageId: mediaAssets[0]?.id ?? null,
       contributors: contributors.map(({ role, user }) => ({ role, ...user })),
       references,
@@ -646,6 +647,7 @@ platformRoutes.get("/public/articles/:publicationSlug/:articleSlug", asyncHandle
     article: {
       ...publicArticle,
       body: sanitizeArticleBody(decrypt(bodyCipher)),
+      typeMetadata: sanitizeArticleMetadata(publicArticle.typeMetadata),
       coverImageId: mediaAssets[0]?.id ?? null,
       references,
       bibliography: referenceLinks,
@@ -2424,9 +2426,11 @@ platformRoutes.post("/articles", asyncHandler(async (request, response) => {
   }
   const { body: rawBody, ...rest } = input;
   const sanitizedBody = rawBody ? sanitizeArticleBody(rawBody) : "";
+  const sanitizedMetadata = sanitizeArticleMetadata(input.typeMetadata);
   const article = await database.article.create({
     data: {
       ...rest,
+      typeMetadata: sanitizedMetadata,
       bodyCipher: sanitizedBody ? encrypt(sanitizedBody) : "",
       slug: `${slugify(input.title)}-${crypto.randomUUID().slice(0, 8)}`,
       authorId: request.userId!
@@ -2533,6 +2537,9 @@ platformRoutes.patch("/articles/:id", asyncHandler(async (request, response) => 
     typeMetadata: z.record(z.string(), z.any()).optional(),
     updatedAt: z.coerce.date().optional()
   }).parse(request.body);
+  const sanitizedMetadata = input.typeMetadata === undefined
+    ? undefined
+    : sanitizeArticleMetadata(input.typeMetadata);
   if (input.updatedAt && input.updatedAt.getTime() !== article.updatedAt.getTime()) {
     throw new HttpError(409, "This draft changed elsewhere. Reload the latest version before saving.");
   }
@@ -2581,7 +2588,7 @@ platformRoutes.patch("/articles/:id", asyncHandler(async (request, response) => 
         section: input.section,
         format: input.format,
         visibility: input.visibility,
-        typeMetadata: input.typeMetadata,
+        typeMetadata: sanitizedMetadata,
         ...(input.body !== undefined ? { bodyCipher: encrypt(sanitizeArticleBody(input.body)) } : {})
       },
       include: {

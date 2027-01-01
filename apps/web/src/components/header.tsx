@@ -143,6 +143,21 @@ export function Header() {
     }
   }
 
+  const isAuthRoute = pathname === "/signin" || pathname === "/signup";
+  if (isAuthRoute) {
+    return (
+      <header className="site-header auth-minimal-header">
+        <div className="site-header-inner">
+          <Link className="brand" href="/" aria-label="THANATOS home">
+            <span className="brand-mark" aria-hidden="true">T</span>
+            <span>THANATOS</span>
+          </Link>
+          <Link className="text-button" href="/">Back to home</Link>
+        </div>
+      </header>
+    );
+  }
+
   return (
     <>
       <header className="site-header">
