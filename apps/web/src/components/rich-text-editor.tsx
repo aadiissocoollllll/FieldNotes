@@ -136,6 +136,7 @@ export function RichTextEditor({
         {[1, 2, 3, 4].map((level) => (
           <button key={level} type="button" onClick={() => editor.chain().focus().toggleHeading({ level: level as 1 | 2 | 3 | 4 }).run()} aria-label={`Heading ${level}`}>H{level}</button>
         ))}
+        <span className="toolbar-sep" aria-hidden="true" />
         <select aria-label="Font family" defaultValue="" onChange={(event) => {
           if (!event.target.value) return;
           activeEditor.chain().focus().setMark("textStyle", { fontFamily: event.target.value }).run();
@@ -171,12 +172,14 @@ export function RichTextEditor({
           <input type="color" defaultValue="#f4d9a8" onChange={(event) => activeEditor.chain().focus().setMark("highlight", { color: event.target.value }).run()} />
         </label>
         <button type="button" onClick={() => editor.chain().focus().toggleCode().run()} aria-label="Inline code" title="Inline code"><code>`c`</code></button>
+        <span className="toolbar-sep" aria-hidden="true" />
         <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()} aria-label="Bulleted list" title="Bulleted list">• List</button>
         <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()} aria-label="Numbered list" title="Numbered list">1. List</button>
         <button type="button" onClick={() => editor.chain().focus().toggleTaskList().run()} aria-label="Task list" title="Task list">☑ Tasks</button>
         <button type="button" onClick={() => editor.chain().focus().toggleBlockquote().run()} aria-label="Block quote" title="Block quote">Quote</button>
         <button type="button" onClick={() => editor.chain().focus().toggleCodeBlock().run()} aria-label="Code block" title="Code block">{"</>"}</button>
         <button type="button" onClick={() => editor.chain().focus().setHorizontalRule().run()} aria-label="Horizontal divider">Divider</button>
+        <span className="toolbar-sep" aria-hidden="true" />
         <button type="button" onClick={() => editor.chain().focus().setTextAlign("left").run()} aria-label="Align left">Left</button>
         <button type="button" onClick={() => editor.chain().focus().setTextAlign("center").run()} aria-label="Align center">Center</button>
         <button type="button" onClick={() => editor.chain().focus().setTextAlign("right").run()} aria-label="Align right">Right</button>
@@ -186,6 +189,7 @@ export function RichTextEditor({
           <input ref={imageInput} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadImage(event)} disabled={disabled || uploadingImage} />
         </>}
         <button type="button" onClick={() => activeEditor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} aria-label="Insert table">Table</button>
+        <span className="toolbar-sep" aria-hidden="true" />
         <button type="button" onClick={() => activeEditor.chain().focus().undo().run()} disabled={!activeEditor.can().undo()} aria-label="Undo">Undo</button>
         <button type="button" onClick={() => activeEditor.chain().focus().redo().run()} disabled={!activeEditor.can().redo()} aria-label="Redo">Redo</button>
       </div>

@@ -37,6 +37,25 @@
   --accent-signal: var(--accent-red);
   --accent-signal-soft: #f6ebe7;
   --accent-lime: #d8ea9c;
+  --accent-lime-hover: #e3f2b2;
+  --on-accent: #f4f5f0;
+  --on-accent-lime: #101915;
+  --on-signal: #ffffff;
+  --on-inverse: #f4f3ec;
+  --on-inverse-soft: #c8d3ca;
+  --on-inverse-muted: #a4b2a7;
+  --surface-hero-dark: #101b17;
+  --surface-pub-dark: #14221d;
+  --surface-ink-strong: #171717;
+  --white: #ffffff;
+  --border-accent: #cdd5cc;
+  --status-warn-soft: #fbf5ef;
+  --status-info-muted: #405a6c;
+  --surface-overlay: rgba(10, 16, 14, 0.56);
+  --surface-inverse-card: rgba(244, 243, 236, 0.04);
+  --surface-inverse-card-hover: rgba(244, 243, 236, 0.08);
+  --border-inverse-lime: rgba(216, 234, 156, 0.28);
+  --border-inverse-strong: rgba(244, 243, 236, 0.35);
 
   --border: var(--rule);
   --border-strong: var(--rule-strong);
@@ -101,8 +120,9 @@
   --section-y: clamp(56px, 8vw, 112px);
   --section-py: var(--section-y);
   --section-py-tight: clamp(32px, 4.5vw, 56px);
-  --grid-gap: clamp(16px, 2.2vw, 32px);
-  --row-py: clamp(14px, 1.4vw, 20px);
+  --grid-gap: clamp(16px, 2vw, 28px);
+  --card-pad: clamp(24px, 2.2vw, 28px);
+  --row-py: clamp(18px, 1.5vw, 20px);
   --header-height: 68px;
 
   /* Shadows */
@@ -157,6 +177,25 @@ html[data-theme="dark"] {
   --accent-signal: var(--accent-red);
   --accent-signal-soft: #31211c;
   --accent-lime: #d8ea9c;
+  --accent-lime-hover: #e3f2b2;
+  --on-accent: #f4f5f0;
+  --on-accent-lime: #101915;
+  --on-signal: #101915;
+  --on-inverse: #f4f3ec;
+  --on-inverse-soft: #c8d3ca;
+  --on-inverse-muted: #a4b2a7;
+  --surface-hero-dark: #101b17;
+  --surface-pub-dark: #14221d;
+  --surface-ink-strong: #edf0ec;
+  --white: #edf0ec;
+  --border-accent: #3d4b45;
+  --status-warn-soft: #2e2415;
+  --status-info-muted: #9bc7e3;
+  --surface-overlay: rgba(0, 0, 0, 0.65);
+  --surface-inverse-card: rgba(244, 243, 236, 0.04);
+  --surface-inverse-card-hover: rgba(244, 243, 236, 0.08);
+  --border-inverse-lime: rgba(216, 234, 156, 0.28);
+  --border-inverse-strong: rgba(244, 243, 236, 0.35);
 
   --border: var(--rule);
   --border-strong: var(--rule-strong);
@@ -312,9 +351,11 @@ select:-webkit-autofill:focus {
   border-radius: var(--radius);
   background: transparent;
   color: var(--ink);
-  font-family: var(--font-sans);
-  font-size: 0.875rem;
+  font-family: var(--font-mono);
+  font-size: 11px;
   font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
@@ -356,12 +397,22 @@ html[data-theme="dark"] .tn-btn-primary:hover:not(:disabled) {
 .button-lime {
   background: var(--accent-lime);
   border-color: var(--accent-lime);
-  color: #101915;
+  color: var(--on-accent-lime);
 }
 .button-lime:hover:not(:disabled) {
-  background: #e3f2b2;
-  border-color: #e3f2b2;
-  color: #101915;
+  background: var(--accent-lime-hover);
+  border-color: var(--accent-lime-hover);
+  color: var(--on-accent-lime);
+}
+html[data-theme="dark"] .button-lime {
+  background: var(--accent-lime);
+  border-color: var(--accent-lime);
+  color: var(--on-accent-lime);
+}
+html[data-theme="dark"] .button-lime:hover:not(:disabled) {
+  background: var(--accent-lime-hover);
+  border-color: var(--accent-lime-hover);
+  color: var(--on-accent-lime);
 }
 .button-ghost,
 .tn-btn-ghost {
@@ -401,8 +452,45 @@ html[data-theme="dark"] .tn-btn-primary:hover:not(:disabled) {
 .tn-btn-sm {
   min-height: 36px;
   padding: 0 0.85rem;
-  font-size: 0.8125rem;
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
   gap: 0.4rem;
+}
+
+/* ── Single Authoritative Empty State System ──────────────────────── */
+.empty-state,
+.tn-empty-state,
+.workspace-empty {
+  padding: clamp(28px, 4vw, 48px) var(--card-pad);
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  color: var(--ink-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+}
+.empty-state h3,
+.tn-empty-state h3,
+.workspace-empty b {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 400;
+  color: var(--ink);
+}
+.empty-state p,
+.tn-empty-state p,
+.workspace-empty p {
+  margin: 0;
+  max-width: 48ch;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
 }
 
 .text-button {

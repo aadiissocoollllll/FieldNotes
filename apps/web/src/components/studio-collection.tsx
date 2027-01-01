@@ -36,14 +36,14 @@ export function StudioCollection({ collection, config }: { collection: string; c
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
-      router.replace("/signin");
+      router.replace(`/signin?next=${encodeURIComponent(`/studio/${collection}`)}`);
       return;
     }
     api<{ articles: Article[] }>(`/articles?contentType=${encodeURIComponent(config.contentType)}`)
       .then(({ articles: results }) => setArticles(results))
       .catch((problem: unknown) => setError(problem instanceof ApiError ? problem.message : `${config.title} could not be loaded.`))
       .finally(() => setLoading(false));
-  }, [authLoading, config.contentType, config.title, router, user]);
+  }, [authLoading, collection, config.contentType, config.title, router, user]);
 
   const visible = useMemo(() => articles
     .filter((article) => (

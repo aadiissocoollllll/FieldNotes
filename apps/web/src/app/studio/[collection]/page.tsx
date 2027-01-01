@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { StudioCollection, type StudioCollectionConfig } from "@/components/studio-collection";
 
@@ -58,6 +59,12 @@ const collections: Record<string, StudioCollectionConfig> = {
     description: "Critical comparisons and evaluations of research in a field."
   }
 };
+
+export async function generateMetadata({ params }: { params: Promise<{ collection: string }> }): Promise<Metadata> {
+  const { collection } = await params;
+  const config = collections[collection];
+  return config ? { title: `${config.title} — Studio`, description: config.description } : {};
+}
 
 export default async function StudioCollectionPage({ params }: { params: Promise<{ collection: string }> }) {
   const { collection } = await params;

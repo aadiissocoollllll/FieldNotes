@@ -54,7 +54,7 @@ export default function StudioPage() {
       setResearchProjects(projectResult.projects);
       setError("");
     } catch (problem) {
-      if (problem instanceof ApiError && problem.status === 401) router.replace("/signin");
+      if (problem instanceof ApiError && problem.status === 401) router.replace("/signin?next=/studio");
       else setError(problem instanceof ApiError ? problem.message : "Your workspace could not be loaded.");
     } finally {
       setLoading(false);
@@ -63,7 +63,7 @@ export default function StudioPage() {
 
   useEffect(() => {
     if (!authLoading && user) void load();
-    if (!authLoading && !user) router.replace("/signin");
+    if (!authLoading && !user) router.replace("/signin?next=/studio");
   }, [authLoading, user, load, router]);
 
   const createFromTemplate = useCallback(async (template: StudioTemplate) => {

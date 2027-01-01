@@ -51,14 +51,11 @@ export function MessageList({
     );
   }
 
-  let previousDay = "";
-
   return (
     <div className="messages-thread-scroll" role="log" aria-live="polite">
-      {messages.map((message) => {
+      {messages.map((message, index) => {
         const day = dayLabel(message.createdAt);
-        const showDivider = day !== previousDay;
-        previousDay = day;
+        const showDivider = index === 0 || day !== dayLabel(messages[index - 1].createdAt);
         const own = message.sender.id === currentUserId;
         const isE2e = Boolean(message.e2eCiphertext);
         const bubbleClass = [
@@ -72,7 +69,7 @@ export function MessageList({
             {showDivider && <div className="message-day-divider">{day}</div>}
             <article className={bubbleClass}>
               {!own && (
-                <strong style={{ fontSize: "0.75rem", fontFamily: "var(--font-technical)" }}>
+                <strong style={{ fontSize: "0.75rem", fontFamily: "var(--font-mono)" }}>
                   {message.sender.name}
                 </strong>
               )}

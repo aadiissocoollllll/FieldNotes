@@ -44,6 +44,8 @@ export function messageRecipientHref(username: string): string {
 
 export function safeRelativeHref(href: string | undefined | null, fallback = "/discover"): string {
   if (!href) return fallback;
-  if (href.startsWith("/") && !href.startsWith("//")) return href;
-  return fallback;
+  const trimmed = href.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) return fallback;
+  if (/[\u0000-\u001f\u007f]/.test(trimmed)) return fallback;
+  return trimmed;
 }

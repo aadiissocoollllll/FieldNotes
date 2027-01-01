@@ -22,7 +22,7 @@ export default function GlobalError({
         We could not finish loading this view. You can try again safely, or return to the public record while the service recovers.
       </p>
       {error.digest && (
-        <code style={{ fontFamily: "var(--font-technical)", fontSize: "0.75rem", color: "var(--fg-muted)" }}>
+        <code style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "var(--ink-muted)" }}>
           Ref: {error.digest}
         </code>
       )}

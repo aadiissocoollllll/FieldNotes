@@ -39,8 +39,12 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
     pathname === "/studio" ||
     pathname.startsWith("/studio/") ||
     pathname === "/feed" ||
+    pathname === "/following" ||
+    pathname === "/bookmarks" ||
     pathname === "/library" ||
     pathname.startsWith("/library/") ||
+    pathname === "/reader" ||
+    pathname.startsWith("/reader/") ||
     pathname === "/write" ||
     pathname.startsWith("/write/") ||
     pathname === "/dashboard" ||
@@ -49,7 +53,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/profile/") ||
     pathname === "/messages" ||
     pathname.startsWith("/messages/") ||
-    pathname === "/editorial" ||
+    pathname === "/notifications" ||
     pathname.startsWith("/editorial/") ||
     pathname === "/editorial-desk" ||
     pathname === "/settings" ||

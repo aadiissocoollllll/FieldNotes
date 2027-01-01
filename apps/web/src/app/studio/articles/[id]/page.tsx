@@ -113,8 +113,11 @@ export default function ArticleEditorPage() {
       })
       .catch((error: unknown) => {
         if (active) {
-          if (error instanceof ApiError && error.status === 401) router.replace("/signin");
-          else setMessage(error instanceof ApiError ? error.message : "This draft is not available.");
+          if (error instanceof ApiError && error.status === 401) {
+            router.replace(`/signin?next=${encodeURIComponent(`/studio/articles/${params.id}`)}`);
+          } else {
+            setMessage(error instanceof ApiError ? error.message : "This draft is not available.");
+          }
         }
       })
       .finally(() => { if (active) setLoading(false); });
@@ -127,7 +130,7 @@ export default function ArticleEditorPage() {
       .then(({ versions: items }) => { if (active) setVersions(items); })
       .catch(() => undefined);
     return () => { active = false; };
-  }, [params.id, router]);
+  }, [backupKey, params.id, router]);
 
   useEffect(() => {
     if (!article || (article.status !== "DRAFT" && article.status !== "REVISION_REQUESTED") || saveState !== "unsaved") return;

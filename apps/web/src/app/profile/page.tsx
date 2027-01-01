@@ -9,8 +9,8 @@ export default function ProfilePage() {
   const { user, loading } = useAuth();
   useEffect(() => {
     if (loading) return;
-    if (!user) router.replace("/signin");
-    else if (user.profileVisibility === "PRIVATE") router.replace("/settings");
+    if (!user) router.replace("/signin?next=/profile");
+    else if (user.profileVisibility === "PRIVATE") router.replace("/settings/privacy");
     else router.replace(`/authors/${user.username}`);
   }, [loading, user, router]);
   return <div className="page-loading">Opening your profile…</div>;

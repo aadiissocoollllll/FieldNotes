@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArticleList } from "@/components/article-list";
 import { FigurePlate } from "@/components/figure-plate";
 import { LearnStrip } from "@/components/learn-strip";
 import { PublicationList } from "@/components/publication-list";
 import { TopicsDirectory } from "@/components/topics-directory";
+
+export const metadata: Metadata = {
+  title: { absolute: "THANATOS — Research, Editorial & Scholarly Publishing" },
+  description: "Research the question. Preserve the record. Publish the knowledge."
+};
 
 const DOMAIN_INDEX = [
   { code: "01", title: "Platform", desc: "Private workspaces, editorial desks, and publishing workflows.", href: "/overview" },

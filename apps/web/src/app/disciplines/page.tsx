@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { editorialSections } from "@/config/editorial-sections";
+
+export const metadata: Metadata = {
+  title: "Disciplines",
+  description: "Browse published reporting, analysis, and scholarly research across THANATOS editorial disciplines."
+};
 
 export default function DisciplinesPage() {
   return (

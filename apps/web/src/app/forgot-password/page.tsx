@@ -7,19 +7,22 @@ import { api, ApiError } from "@/lib/api";
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [isError, setIsError] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setMessage("");
+    setIsError(false);
     try {
       const result = await api<{ message: string }>("/auth/request-password-reset", {
         method: "POST",
-        body: JSON.stringify({ email })
+        body: JSON.stringify({ email: email.trim() })
       });
       setMessage(result.message);
     } catch (error) {
+      setIsError(true);
       setMessage(error instanceof ApiError ? error.message : "Could not submit the request. Please try again.");
     } finally {
       setBusy(false);
@@ -27,16 +30,18 @@ export default function ForgotPasswordPage() {
   }
 
   async function resend() {
-    if (!email) return;
+    if (!email.trim()) return;
     setBusy(true);
     setMessage("");
+    setIsError(false);
     try {
       const result = await api<{ message: string }>("/auth/resend-password-reset", {
         method: "POST",
-        body: JSON.stringify({ email })
+        body: JSON.stringify({ email: email.trim() })
       });
       setMessage(result.message);
     } catch (error) {
+      setIsError(true);
       setMessage(error instanceof ApiError ? error.message : "Could not resend the reset link.");
     } finally {
       setBusy(false);
@@ -44,19 +49,50 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <section className="auth-page auth-page-simple">
+    <section className="auth-page">
+      <div className="auth-aside">
+        <Link href="/" className="auth-wordmark">THANATOS<span> / ACCOUNT RECOVERY</span></Link>
+        <div className="auth-aside-copy">
+          <span className="eyebrow eyebrow-light"><span className="eyebrow-line" /> SECURITY &amp; ACCESS</span>
+          <h1>Recover your <em>account</em> safely.</h1>
+          <p>Password reset links are single-use and expire after 30 minutes. Existing private investigations remain protected during recovery.</p>
+        </div>
+        <span className="auth-aside-footer">RESEARCH THE QUESTION. PRESERVE THE RECORD. PUBLISH THE KNOWLEDGE.</span>
+      </div>
       <div className="auth-form-side">
         <div className="auth-form-wrap">
-          <span className="eyebrow"><span className="eyebrow-line" /> ACCOUNT RECOVERY</span>
-          <h2>Reset your<br />password.</h2>
-          <p className="auth-lede">Enter your account email and we’ll send a reset link if an account is eligible.</p>
+          <span className="tn-eyebrow">Account Recovery</span>
+          <h2>Reset your<br /><em>password.</em></h2>
+          <p className="auth-lede">Enter your account email and we will send a single-use reset link if an account is eligible.</p>
           <form className="auth-form" onSubmit={submit}>
-            <label>Email address<input autoComplete="email" name="email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>
-            {message && <div className="notice" role="status">{message}</div>}
-            <button className="button button-dark auth-submit" type="submit" disabled={busy}>{busy ? "Sending…" : "Send reset link"} <span>↗</span></button>
+            <div className="auth-field">
+              <label className="auth-field-label" htmlFor="forgot-email">Email address</label>
+              <input
+                id="forgot-email"
+                autoComplete="email"
+                name="email"
+                type="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="you@example.com"
+              />
+            </div>
+            {message && (
+              <div className={isError ? "notice notice-error" : "notice"} role={isError ? "alert" : "status"}>
+                {message}
+              </div>
+            )}
+            <button className="tn-btn tn-btn-primary auth-submit" type="submit" disabled={busy || !email.trim()}>
+              {busy ? "Sending…" : "Send reset link →"}
+            </button>
           </form>
-          {message && <button className="text-button" type="button" onClick={() => void resend()} disabled={busy}>Resend reset link</button>}
-          <p className="auth-toggle"><Link href="/signin">Return to sign in</Link></p>
+          {message && !isError && (
+            <button className="text-button" type="button" onClick={() => void resend()} disabled={busy || !email.trim()} style={{ alignSelf: "flex-start" }}>
+              Resend reset link
+            </button>
+          )}
+          <p className="auth-toggle"><Link href="/signin">← Return to sign in</Link></p>
         </div>
       </div>
     </section>
