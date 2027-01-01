@@ -16,7 +16,7 @@ export default function SignInPage() {
   const [nextPath, setNextPath] = useState("/studio");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [registrationSent, setRegistrationSent] = useState(false);
+  const [registrationRequestReceived, setRegistrationRequestReceived] = useState(false);
   const [providers, setProviders] = useState({ google: false, github: false, ieee: false });
 
   useEffect(() => {
@@ -34,7 +34,10 @@ export default function SignInPage() {
     if (oauthError && oauthErrors[oauthError]) setError(oauthErrors[oauthError]);
     void api<{ google: boolean; github: boolean; ieee: boolean }>("/auth/providers")
       .then(setProviders)
-      .catch(() => setProviders({ google: false, github: false, ieee: false }));
+      .catch(() => {
+        setProviders({ google: false, github: false, ieee: false });
+        setError((current) => current || "Could not load configured sign-in providers. Reload to retry, or use the email form.");
+      });
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -46,7 +49,7 @@ export default function SignInPage() {
     setTermsError("");
     setBusy(true);
     setError("");
-    setRegistrationSent(false);
+    setRegistrationRequestReceived(false);
     const form = new FormData(event.currentTarget);
     try {
       if (createAccount) {
@@ -61,7 +64,7 @@ export default function SignInPage() {
             password: form.get("password")
           })
         });
-        setRegistrationSent(true);
+        setRegistrationRequestReceived(true);
         return;
       } else {
         await api("/auth/login", {
@@ -219,9 +222,9 @@ export default function SignInPage() {
                 </p>
               )}
 
-              {registrationSent && (
+              {registrationRequestReceived && (
                 <div className="notice" role="status">
-                  If the address can be registered, a verification email will be sent. Check your inbox, then <Link href="/verify-email">verify your email</Link>.
+                  If this address is eligible and email delivery succeeds, follow the verification link sent to it. If no message arrives, try <Link href="/verify-email">resending verification</Link> or contact support.
                 </div>
               )}
               {error && <div className="notice notice-error" role="alert">{error}</div>}

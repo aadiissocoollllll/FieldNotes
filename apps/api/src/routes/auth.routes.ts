@@ -76,8 +76,8 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     currentPassword: z.string().min(1).max(128),
     newPassword: z.string().min(12).max(128)
   }).refine((value) => value.currentPassword !== value.newPassword, "Choose a different password");
-  const genericVerificationMessage = "If the address can be verified, a verification email will be sent.";
-  const genericResetMessage = "If an account exists for that address, password reset instructions will be sent.";
+  const genericVerificationMessage = "Request received. If this address is eligible and email delivery succeeds, follow the verification instructions sent to it. If no email arrives, contact support.";
+  const genericResetMessage = "Request received. If this address is eligible and email delivery succeeds, follow the password-reset instructions sent to it. If no email arrives, contact support.";
   type OAuthProvider = "google" | "github" | "ieee";
 
   function safeErrorCode(error: unknown): string {

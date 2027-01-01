@@ -63,7 +63,7 @@ export default function ForgotPasswordPage() {
         <div className="auth-form-wrap">
           <span className="tn-eyebrow">Account Recovery</span>
           <h2>Reset your<br /><em>password.</em></h2>
-          <p className="auth-lede">Enter your account email and we will send a single-use reset link if an account is eligible.</p>
+          <p className="auth-lede">Enter your account email. If it is eligible and email delivery succeeds, follow the single-use reset link sent to it.</p>
           <form className="auth-form" onSubmit={submit}>
             <div className="auth-field">
               <label className="auth-field-label" htmlFor="forgot-email">Email address</label>
