@@ -82,7 +82,7 @@ async function send(to: string, template: EmailTemplate): Promise<void> {
       },
       signal: AbortSignal.timeout(15_000),
       body: JSON.stringify({
-        from: env.SMTP_FROM ? `${env.EMAIL_FROM_NAME} <${env.SMTP_FROM}>` : `${env.EMAIL_FROM_NAME} <onboarding@resend.dev>`,
+        from: (env.SMTP_FROM.trim() && !/@(gmail|googlemail)\.com$/i.test(env.SMTP_FROM.trim())) ? `${env.EMAIL_FROM_NAME} <${env.SMTP_FROM.trim()}>` : `${env.EMAIL_FROM_NAME} <onboarding@resend.dev>`,
         to: [to],
         subject: template.subject,
         text: template.text,
@@ -174,7 +174,7 @@ export type SupportTicketEmailDetails = {
 };
 
 export function isEmailDeliveryConfigured(): boolean {
-  if (env.RESEND_API_KEY) return Boolean(env.SMTP_FROM);
+  if (env.RESEND_API_KEY) return true;
   return Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASSWORD && env.SMTP_FROM);
 }
 
