@@ -1163,6 +1163,15 @@ html[data-theme="dark"] .auth-terms-check input[type="checkbox"]:checked::after 
   }
 }
 
+@media (min-width: 1024px) and (max-height: 768px) {
+  .auth-form {
+    gap: 7px;
+  }
+  .auth-terms {
+    margin-top: 2px;
+  }
+}
+
 @media (min-width: 768px) and (max-width: 1023px) {
   .auth-page {
     grid-template-columns: 1fr;
