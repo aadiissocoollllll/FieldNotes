@@ -81,7 +81,7 @@ export default function PublicationsPage() {
       <section className="public-page-hero publications-hero">
         <div>
           <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Publications" }]} />
-          <span className="eyebrow"><span className="eyebrow-line" /> INDEPENDENT BY NATURE</span>
+          <span className="eyebrow eyebrow-light"><span className="eyebrow-line" /> INDEPENDENT BY NATURE</span>
           <h1>Many voices.<br /><em>One public record.</em></h1>
           <p>Independent publications bring reporting, research, and original editorial identity into the open. Each publication manages its own contributors, review desk, and RSS feed.</p>
           <div style={{ marginTop: "1.5rem", display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>

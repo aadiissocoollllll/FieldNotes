@@ -320,8 +320,8 @@ html[data-theme="dark"] .brand-mark {
   max-width: var(--max-width);
   margin-inline: auto;
   display: grid;
-  grid-template-columns: minmax(220px, 1.1fr) minmax(0, 2.2fr);
-  gap: clamp(2rem, 5vw, 4rem);
+  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 2.3fr);
+  gap: clamp(2rem, 4vw, 3.5rem);
 }
 .footer-intro h2 {
   font-family: var(--font-display);
@@ -415,12 +415,15 @@ html[data-theme="dark"] .brand-mark {
 }
 .footer-link-status {
   font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-size: 9px;
+  line-height: 1;
   text-transform: uppercase;
-  padding: 1px 4px;
+  padding: 2px 5px;
   border: 1px solid var(--rule-strong);
   color: var(--ink-muted);
   border-radius: var(--radius);
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 .footer-bottom {
   width: 100%;
@@ -649,11 +652,11 @@ html[data-theme="dark"] .brand-mark {
 }
 .auth-aside-copy h1 {
   margin: 1.1rem 0 1.25rem;
-  max-width: 14ch;
+  max-width: 18ch;
   font-family: var(--font-display);
-  font-size: clamp(32px, 3.4vw, 48px);
+  font-size: clamp(32px, 3.2vw, 44px);
   font-weight: 400;
-  line-height: 1.02;
+  line-height: 1.05;
   letter-spacing: -0.025em;
   color: var(--on-inverse);
   text-wrap: balance;

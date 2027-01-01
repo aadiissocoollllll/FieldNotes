@@ -57,7 +57,7 @@ export function FeedList({
   if (error) {
     return (
       <div className="empty-state" role="alert">
-        <h3>Feed unavailable</h3>
+        <h2>Feed unavailable</h2>
         <p>{error}</p>
         <button type="button" className="tn-btn tn-btn-primary" onClick={onRetry}>
           Try again
@@ -69,7 +69,7 @@ export function FeedList({
   if (articles.length === 0) {
     return <>{emptyContent || (
       <div className="empty-state">
-        <h3>No matching documents</h3>
+        <h2>No matching documents</h2>
         <p>Try widening your filters or exploring all published work in Discover.</p>
       </div>
     )}</>;

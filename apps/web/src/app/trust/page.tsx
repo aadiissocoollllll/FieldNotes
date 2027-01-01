@@ -34,15 +34,18 @@ export default function TrustPage() {
         <Link href="/settings" className="tn-btn">Account privacy settings</Link>
       </header>
 
-      <div className="trust-grid">
-        {PILLARS.map((item) => (
-          <Link key={item.href} href={item.href} className="trust-card">
-            <h3>{item.title}</h3>
-            <p>{item.desc}</p>
-            <span>{item.cta} ↗</span>
-          </Link>
-        ))}
-      </div>
+      <section aria-labelledby="trust-pillars-heading">
+        <h2 id="trust-pillars-heading" className="sr-only">Governance pillars</h2>
+        <div className="trust-grid">
+          {PILLARS.map((item) => (
+            <Link key={item.href} href={item.href} className="trust-card">
+              <h3>{item.title}</h3>
+              <p>{item.desc}</p>
+              <span>{item.cta} ↗</span>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       <section style={{ marginTop: "2.5rem", padding: "1.5rem", border: "1px solid var(--border)", background: "var(--bg-subtle)" }}>
         <span className="tn-eyebrow">Verification Honesty</span>

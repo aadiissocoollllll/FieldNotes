@@ -30,18 +30,21 @@ export default function LegalCentrePage() {
         <Link href="/trust" className="tn-btn">Trust hub</Link>
       </header>
 
-      <div className="trust-grid" aria-label="Legal documents">
-        {legalCorpusList.map((doc) => (
-          <Link key={doc.slug} href={`/legal/${doc.slug}`} className="trust-card">
-            <div style={{ fontFamily: "var(--font-technical)", fontSize: "0.62rem", letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--fg-muted)" }}>
-              {doc.category}
-            </div>
-            <h3>{doc.title}</h3>
-            <p>{doc.summary}</p>
-            <span>Draft v{doc.version} ↗</span>
-          </Link>
-        ))}
-      </div>
+      <section aria-labelledby="legal-corpus-heading">
+        <h2 id="legal-corpus-heading" className="sr-only">Draft policy documents</h2>
+        <div className="trust-grid" aria-label="Legal documents">
+          {legalCorpusList.map((doc) => (
+            <Link key={doc.slug} href={`/legal/${doc.slug}`} className="trust-card">
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: "0.62rem", letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--ink-muted)" }}>
+                {doc.category}
+              </div>
+              <h3>{doc.title}</h3>
+              <p>{doc.summary}</p>
+              <span>Draft v{doc.version} ↗</span>
+            </Link>
+          ))}
+        </div>
+      </section>
     </main>
   );
 }

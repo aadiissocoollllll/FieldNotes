@@ -6,7 +6,7 @@ export default function EngineeringPage() {
   return (
     <main className="public-page">
       <header className="public-page-hero"><div><span className="eyebrow"><span className="eyebrow-line" /> ENGINEERING</span><h1>Infrastructure for <em>considered knowledge.</em></h1><p>Clear system boundaries, server-side authorization and durable document persistence.</p></div></header>
-      <section className="public-feed"><div className="principle-grid">
+      <section className="public-feed"><h2 className="sr-only">Architecture layers</h2><div className="principle-grid">
         <article><span className="principle-number">01</span><h3>Next.js application</h3><p>Public discovery, reading, account and studio experiences use the Next.js web application.</p></article>
         <article><span className="principle-number">02</span><h3>Express API</h3><p>The API owns validation, access checks, publication state and private-resource authorization.</p></article>
         <article><span className="principle-number">03</span><h3>PostgreSQL and Prisma</h3><p>Users, publications, articles, versions, investigations and social records use relational persistence.</p></article>
