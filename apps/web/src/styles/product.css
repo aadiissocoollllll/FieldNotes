@@ -132,15 +132,19 @@ html[data-theme="dark"] .feed-pill.active {
 }
 
 .feed-card {
-  border: 1px solid var(--border);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-card);
   background: var(--bg);
+  box-shadow: var(--shadow-subtle);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  transition: border-color var(--motion-fast), background var(--motion-fast);
+  transition: border-color var(--motion-fast), background var(--motion-fast), box-shadow var(--motion-fast);
 }
 .feed-card:hover {
   border-color: var(--border-strong);
   background: var(--bg-elevated);
+  box-shadow: var(--shadow-card);
 }
 .feed-card-cover {
   aspect-ratio: 16 / 9;
@@ -710,9 +714,9 @@ html[data-theme="dark"] .message-bubble.own {
   width: min(640px, 92vw);
   max-height: 76vh;
   background: var(--paper);
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-dialog);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-palette);
+  box-shadow: var(--shadow-modal);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -740,8 +744,9 @@ html[data-theme="dark"] .cmd-dialog {
 .cmd-input-row input {
   flex: 1 1 auto;
   min-width: 0;
-  border: 0;
-  outline: 0;
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
   background: transparent;
   color: var(--ink);
   font-family: var(--font-sans);
@@ -832,9 +837,9 @@ html[data-theme="dark"] .cmd-dialog {
   text-transform: uppercase;
   color: var(--ink-muted);
   flex: 0 0 auto;
-  padding: 2px 6px;
+  padding: 3px 8px;
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
 }
 .cmd-footer {
   padding: 10px 16px;

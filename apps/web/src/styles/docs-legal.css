@@ -832,16 +832,18 @@ html[data-theme="dark"] .documentation-search input {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 1.4rem;
+  padding: var(--card-pad);
   border: 1px solid var(--border);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-card);
   background: var(--bg);
   color: var(--fg);
-  transition: border-color var(--motion-fast), background var(--motion-fast);
+  box-shadow: var(--shadow-subtle);
+  transition: border-color var(--motion-fast), background var(--motion-fast), box-shadow var(--motion-fast);
 }
 .t-doc-card:hover {
   border-color: var(--border-strong);
   background: var(--bg-elevated);
+  box-shadow: var(--shadow-card);
 }
 .t-doc-card > span {
   font-family: var(--font-mono);
@@ -928,8 +930,20 @@ html[data-theme="dark"] .documentation-search input {
 .t-doc-section li {
   max-width: var(--measure-reading);
 }
-.t-eyebrow-plain::before {
-  display: none;
+.legal-draft-banner,
+.t-doc-status-banner,
+.t-callout,
+.t-table-wrap,
+.legal-meta-grid,
+.t-doc-meta,
+.t-doc-pager a,
+.t-crosslinks-list a,
+.legal-crosslinks-grid a {
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.t-docs-search input {
+  border-radius: var(--radius-input);
 }
 
 @media (max-width: 1024px) {

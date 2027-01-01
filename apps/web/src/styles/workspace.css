@@ -713,20 +713,124 @@ html[data-theme="dark"] .status-rejected { background: var(--status-err-bg); col
 .settings-card,
 .metric-card,
 .source-card,
-.note-card {
+.note-card,
+.studio-template-card,
+.workspace-format-card,
+.desk-queue-list,
+.desk-detail-panel,
+.desk-article-preview,
+.studio-onboarding,
+.editor-recovery-banner,
+.editor-published-banner,
+.editor-quick-bar,
+.editor-preview-pane {
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--paper);
-  padding: var(--card-pad);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-subtle);
 }
 .modal-card {
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-modal);
   background: var(--paper);
-  box-shadow: var(--shadow-dialog);
+  box-shadow: var(--shadow-modal);
   padding: clamp(24px, 3vw, 36px);
   max-width: min(560px, 94vw);
   width: 100%;
+}
+.settings-form input,
+.settings-form select,
+.settings-form textarea,
+.modal-form input,
+.modal-form select,
+.modal-form textarea,
+.inline-create-form input,
+.inline-create-form select,
+.inline-create-form textarea,
+.workspace-filter-bar input,
+.workspace-filter-bar select {
+  border-radius: var(--radius-input);
+}
+.rich-text-editor {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--paper);
+  box-shadow: var(--shadow-subtle);
+}
+.rich-text-toolbar {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper-2);
+}
+.rich-text-toolbar button {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background var(--motion-fast), color var(--motion-fast), border-color var(--motion-fast);
+}
+.rich-text-toolbar button svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rich-text-toolbar button:hover:not(:disabled) {
+  background: var(--paper);
+  border-color: var(--rule);
+  color: var(--ink);
+}
+.rich-text-toolbar button.is-active {
+  background: var(--accent-soft);
+  border-color: var(--rule-strong);
+  color: var(--accent);
+}
+html[data-theme="dark"] .rich-text-toolbar button.is-active {
+  color: var(--accent-lime);
+}
+.rich-text-toolbar select {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-btn);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+.rich-text-canvas .ProseMirror,
+.rich-text-canvas .tiptap {
+  max-width: var(--reading);
+  margin-inline: auto;
+  min-height: 440px;
+  padding: 2rem clamp(18px, 3vw, 32px);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  line-height: 1.78;
+  color: var(--ink);
+  outline: 0;
+}
+.rich-text-canvas .ProseMirror p,
+.rich-text-canvas .tiptap p {
+  margin: 0 0 1.4em;
 }
 .toolbar-sep {
   width: 1px;

@@ -834,7 +834,49 @@
   }
 }
 
-.research-facets button { border-radius: var(--radius); font-family: var(--font-sans); }
+/* Comfortable rounded card system (12px radius + hairline + subtle shadow) */
+.tn-card,
+.principle-grid > article,
+.public-publication-card,
+.trust-card,
+.documentation-card,
+.developer-capability-list article,
+.tn-audience-card {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-subtle);
+  transition: border-color var(--motion-fast), background var(--motion-fast), box-shadow var(--motion-fast);
+}
+.tn-card:hover,
+.principle-grid > article:hover,
+.public-publication-card:hover,
+.trust-card:hover,
+.documentation-card:hover {
+  box-shadow: var(--shadow-card);
+}
+.home-domains-grid {
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  box-shadow: var(--shadow-subtle);
+}
+.figure-plate-frame {
+  border-radius: var(--radius-card);
+}
+.home-discovery-search input {
+  border-radius: var(--radius-input);
+  box-shadow: var(--shadow-subtle);
+}
+.developer-surface-summary,
+.developer-api-stamp,
+.tn-callout {
+  border-radius: var(--radius-card);
+}
+.article-body p,
+.theory-essay p {
+  font-size: 1.125rem;
+  line-height: 1.78;
+  margin-bottom: 1.4em;
+}
+.research-facets button { border-radius: var(--radius-btn); font-family: var(--font-sans); }
 .discipline-directory { width: 100%; padding-inline: 0; }
 @media (max-width: 900px) {
   .research-discovery-hero,
