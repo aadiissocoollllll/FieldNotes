@@ -66,6 +66,7 @@ export function SettingsPage() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [showAddedPassword, setShowAddedPassword] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -316,6 +317,35 @@ export function SettingsPage() {
       router.replace("/signin");
     } catch (problem) {
       setError(problem instanceof ApiError ? problem.message : "Password could not be changed.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function addPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const password = String(form.get("password") || "");
+    const confirmation = String(form.get("confirmation") || "");
+    if (password !== confirmation) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    setBusy("add-password");
+    setError("");
+    setNotice("");
+    try {
+      const result = await api<{ message: string }>("/auth/add-password", {
+        method: "POST",
+        body: JSON.stringify({ password, confirmation })
+      });
+      formElement.reset();
+      await refresh();
+      setNotice(result.message);
+    } catch (problem) {
+      setError(problem instanceof ApiError ? problem.message : "Password could not be added. Reload settings to check the account status.");
     } finally {
       setBusy("");
     }
@@ -588,6 +618,17 @@ export function SettingsPage() {
             <label>New password<input name="newPassword" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label>
             <label>Confirm new password<input name="confirmation" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label>
             <button className="button button-dark button-small" disabled={busy === "change-password"}>{busy === "change-password" ? "Changing…" : "Change password"}</button>
+          </form>
+        </section>}
+        {!user.linkedAccounts?.password && <section className="settings-card">
+          <div className="settings-card-heading"><div><span className="eyebrow">PASSWORD SECURITY</span><h2>Add password</h2></div></div>
+          <p className="settings-help">Add email-and-password sign-in to this account. For your security, this action is available for ten minutes after signing in; if that window has passed, sign in again with your connected provider.</p>
+          <form className="settings-form" onSubmit={addPassword}>
+            <label>New password<input name="password" type={showAddedPassword ? "text" : "password"} required minLength={12} maxLength={128} autoComplete="new-password" /></label>
+            <label>Confirm new password<input name="confirmation" type={showAddedPassword ? "text" : "password"} required minLength={12} maxLength={128} autoComplete="new-password" /></label>
+            <button className="text-button" type="button" onClick={() => setShowAddedPassword((visible) => !visible)} aria-pressed={showAddedPassword}>{showAddedPassword ? "Hide passwords" : "Show passwords"}</button>
+            <p className="settings-help">Use 12–128 characters. Your password is stored as a secure hash.</p>
+            <button className="button button-dark button-small" disabled={busy === "add-password"}>{busy === "add-password" ? "Adding…" : "Add password"}</button>
           </form>
         </section>}
 

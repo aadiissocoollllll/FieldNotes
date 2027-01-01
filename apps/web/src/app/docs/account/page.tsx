@@ -3,7 +3,7 @@ import { DocsShell } from "@/components/docs-shell";
 
 export const metadata: Metadata = {
   title: "Account & Security Operations",
-  description: "Ten account and security operations with requirements, flow, confirmation signals, and failure handling."
+  description: "Eleven account and security operations with requirements, flow, confirmation signals, and failure handling."
 };
 
 type AccountOp = {
@@ -22,9 +22,9 @@ const operations: AccountOp[] = [
     title: "Account registration",
     what: "Creates a new unverified user record without starting an authenticated session.",
     requirements: "Valid email, display name, password ≥ 12 characters, and acceptance of Terms of Service and Privacy Policy. Production requires ALLOW_PUBLIC_SIGNUP=true and ALLOW_PASSWORD_SIGNUP=true.",
-    flow: "Submit /signup → API calls POST /auth/register → hashes password with bcrypt → stores single-use verification token hash → dispatches email if SMTP is configured.",
-    confirmation: "UI reports that the registration request was received; a verification link is available only if email delivery succeeds.",
-    failure: "403/400 if signup is disabled or password is too short; 429 on rate limits; if no email arrives, contact support or check the operator's email delivery configuration."
+    flow: "Submit /signup → POST /auth/register normalizes the email, hashes the password, and transactionally creates the unverified user and single-use verification-token hash → sends the verification email.",
+    confirmation: "The UI reports that a registration request was received. The API returns a delivery error rather than a success response if it cannot send the verification email.",
+    failure: "403/400 if signup is disabled or input is invalid; 429 on rate limits; 503 if email delivery fails. The account remains unverified and can request a new link after delivery is restored."
   },
   {
     id: "op-verify",
@@ -52,6 +52,15 @@ const operations: AccountOp[] = [
     flow: "Navigate to /auth/{provider} (or /auth/{provider}/link when signed in) → provider callback validates OAuth state cookie → attaches identity without auto-merging matching emails.",
     confirmation: "Settings → Linked accounts displays the provider as connected.",
     failure: "If email conflicts with an existing account, sign in with the existing method first and link explicitly inside /settings. Disconnecting requires another active sign-in method."
+  },
+  {
+    id: "op-add-password",
+    title: "Add a password to an OAuth account",
+    what: "Adds email-and-password sign-in to the existing Google- or GitHub-linked account without creating a second account.",
+    requirements: "Authenticated session created within the previous ten minutes; a matching password and confirmation of 12–128 characters.",
+    flow: "Open Settings → Account → Security → Add password → submit POST /auth/add-password → API hashes and conditionally saves the password only when one is not already set.",
+    confirmation: "Settings refresh to show email-and-password sign-in as enabled. The same account remains connected to its OAuth provider.",
+    failure: "Unauthenticated or stale sessions must sign in again; mismatched or invalid passwords are rejected; an existing password is never overwritten."
   },
   {
     id: "op-reset",
@@ -113,7 +122,7 @@ export default function AccountOperationsPage() {
   return (
     <DocsShell
       eyebrow="ACCOUNT & SECURITY"
-      title="Ten account and security operations."
+      title="Eleven account and security operations."
       lede="Reference sheet detailing what each account operation does, its requirements, exact API flow, confirmation signals, and failure handling."
       breadcrumbs={[
         { label: "THANATOS", href: "/" },
@@ -122,7 +131,7 @@ export default function AccountOperationsPage() {
       ]}
       toc={operations.map((op, idx) => ({ id: op.id, label: `${String(idx + 1).padStart(2, "0")}. ${op.title}` }))}
       meta={[
-        { label: "Operations", value: "10" },
+        { label: "Operations", value: "11" },
         { label: "Session cookie", value: "fieldnotes_session (HttpOnly)" },
         { label: "Token TTL", value: "30 minutes (single-use)" }
       ]}

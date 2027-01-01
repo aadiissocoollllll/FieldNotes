@@ -63,16 +63,24 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     }
     return authenticateMiddleware(request, response, next);
   };
+  const normalizeEmail = (value: string) => value.trim().toLowerCase();
   const registration = z.object({
-    email: z.string().email().max(254).transform((value) => value.toLowerCase()),
+    email: z.string().trim().email().max(254).transform(normalizeEmail),
     name: z.string().trim().min(2).max(100),
     username: z.string().trim().min(3).max(30).regex(/^[a-zA-Z0-9_-]+$/).optional(),
     password: z.string().min(12).max(128),
     acceptedTerms: z.literal(true)
   });
-  const login = z.object({ email: z.string().email().transform((value) => value.toLowerCase()), password: z.string().min(1).max(128) });
-  const emailInput = z.object({ email: z.string().email().max(254).transform((value) => value.toLowerCase()) });
+  const login = z.object({ email: z.string().trim().email().max(254).transform(normalizeEmail), password: z.string().min(1).max(128) });
+  const emailInput = z.object({ email: z.string().trim().email().max(254).transform(normalizeEmail) });
   const resetInput = z.object({ token: z.string().min(32).max(128), password: z.string().min(12).max(128) });
+  const addPasswordInput = z.object({
+    password: z.string().min(12, "Password must be at least 12 characters").max(128, "Password must be no more than 128 characters"),
+    confirmation: z.string().min(12).max(128)
+  }).refine((value) => value.password === value.confirmation, {
+    message: "Passwords do not match",
+    path: ["confirmation"]
+  });
   const changePasswordInput = z.object({
     currentPassword: z.string().min(1).max(128),
     newPassword: z.string().min(12).max(128)
@@ -178,21 +186,39 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
         username = `${baseUsername.slice(0, 25 - String(suffix).length)}${suffix}`;
       }
 
-      const user = await db.user.create({
-        data: {
-          email: input.email,
-          name: input.name,
-          username,
-          passwordHash: await bcrypt.hash(input.password, 12),
-          emailVerified: false
-        },
-        select: { id: true, email: true, name: true }
-      });
-      const token = await createVerificationToken(user.id);
+      const verification = createAuthToken();
+      const passwordHash = await bcrypt.hash(input.password, 12);
+      let user: { id: string; email: string; name: string };
       try {
-        await sendVerification(user.email, user.name, token);
+        user = await db.$transaction(async (transaction) => {
+          const created = await transaction.user.create({
+            data: {
+              email: input.email,
+              name: input.name,
+              username,
+              passwordHash,
+              emailVerified: false
+            },
+            select: { id: true, email: true, name: true }
+          });
+          await transaction.verificationToken.create({
+            data: { userId: created.id, tokenHash: verification.tokenHash, expiresAt: verification.expiresAt }
+          });
+          return created;
+        });
+      } catch (error) {
+        const duplicate = await db.user.findUnique({ where: { email: input.email }, select: { id: true } });
+        if (duplicate) {
+          response.status(202).json({ message: genericVerificationMessage });
+          return;
+        }
+        throw error;
+      }
+      try {
+        await sendVerification(user.email, user.name, verification.token);
       } catch (error) {
         request.log.error({ errorCode: safeErrorCode(error) }, "Verification email could not be sent");
+        throw new HttpError(503, "Your account was created, but the verification email could not be sent. Try resending it or contact support.");
       }
       response.status(202).json({ message: genericVerificationMessage });
     })
@@ -403,6 +429,37 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     })
   );
 
+  routes.post(
+    "/add-password",
+    rateLimit("add-password", 5, 15 * 60, ["ip"]),
+    authenticateMiddleware,
+    asyncHandler(async (request, response) => {
+      const input = addPasswordInput.parse(request.body);
+      const now = new Date();
+      const recentSession = request.sessionId
+        ? await db.userSession.findFirst({
+          where: {
+            id: request.sessionId,
+            userId: request.userId,
+            revokedAt: null,
+            expiresAt: { gt: now },
+            createdAt: { gt: new Date(now.getTime() - 10 * 60 * 1000) }
+          },
+          select: { id: true }
+        })
+        : null;
+      if (!recentSession) throw new HttpError(401, "Sign in again before adding a password.");
+
+      const passwordHash = await bcrypt.hash(input.password, 12);
+      const updated = await db.user.updateMany({
+        where: { id: request.userId, passwordHash: null },
+        data: { passwordHash }
+      });
+      if (updated.count !== 1) throw new HttpError(409, "A password is already set for this account. Use Change password instead.");
+      response.json({ message: "Password added. You can now sign in with your email and password." });
+    })
+  );
+
   routes.post("/logout", asyncHandler(async (request, response) => {
     await revokeCurrentSession(request, response, db);
     response.status(204).end();
@@ -566,7 +623,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
   }));
 
   routes.post("/email-change", authenticateMiddleware, asyncHandler(async (request, response) => {
-    const input = z.object({ email: z.string().email().max(254).transform((value) => value.toLowerCase()), password: z.string().min(1).max(128) }).parse(request.body);
+    const input = z.object({ email: z.string().trim().email().max(254).transform(normalizeEmail), password: z.string().min(1).max(128) }).parse(request.body);
     const user = await db.user.findUnique({ where: { id: request.userId }, select: { passwordHash: true, email: true } });
     if (!user?.passwordHash || !(await bcrypt.compare(input.password, user.passwordHash))) throw new HttpError(401, "Reauthentication failed");
     if (input.email === user.email) throw new HttpError(409, "Choose a different email address");
@@ -1232,14 +1289,24 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
       const emailResponse = await fetch("https://api.github.com/user/emails", { headers });
       if (!emailResponse.ok) throw new HttpError(401, "GitHub did not authorize access to your email addresses");
       const emails = await emailResponse.json() as GitHubEmail[];
-      const email = verifiedPrimaryGitHubEmail(emails);
-      if (!email) throw new HttpError(401, "A verified primary GitHub email is required");
+      const githubEmail = verifiedPrimaryGitHubEmail(emails);
+      if (!githubEmail) throw new HttpError(401, "A verified primary GitHub email is required");
+      const email = normalizeEmail(githubEmail);
       const subject = String(profile.id);
       if (isLinking) {
         if (!request.userId) throw new HttpError(401, "Authentication required");
+        const current = await db.user.findUnique({ where: { id: request.userId }, select: { githubSubject: true } });
+        if (!current) throw new HttpError(404, "Account not found");
+        if (current.githubSubject && current.githubSubject !== subject) {
+          throw new HttpError(409, "Disconnect the existing GitHub account before connecting another one");
+        }
         const inUse = await db.user.findFirst({ where: { githubSubject: subject, id: { not: request.userId } }, select: { id: true } });
         if (inUse) throw new HttpError(409, "This GitHub account is already linked to another THANATOS account");
-        await db.user.update({ where: { id: request.userId }, data: { githubSubject: subject } });
+        const linked = await db.user.updateMany({
+          where: { id: request.userId, OR: [{ githubSubject: null }, { githubSubject: subject }] },
+          data: { githubSubject: subject }
+        });
+        if (linked.count !== 1) throw new HttpError(409, "This GitHub account could not be linked. Refresh account settings and try again.");
         response.redirect(new URL("/settings", env.WEB_ORIGIN).toString());
         return;
       }
@@ -1343,6 +1410,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     const profile = await profileResponse.json() as { sub?: string; id?: string; email?: string; name?: string; preferred_username?: string; picture?: string; email_verified?: boolean };
     const subject = profile.sub || profile.id;
     if (!subject || !profile.email || profile.email_verified === false) throw new HttpError(401, "A verified IEEE email is required");
+    const email = normalizeEmail(profile.email);
     if (isLinking) {
       if (!request.userId) throw new HttpError(401, "Authentication required");
       const inUse = await db.user.findFirst({ where: { ieeeSubject: subject, id: { not: request.userId } }, select: { id: true } });
@@ -1353,7 +1421,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     }
     let user = await db.user.findUnique({ where: { ieeeSubject: subject } });
     if (!user) {
-      const accountByEmail = await db.user.findUnique({ where: { email: profile.email.toLowerCase() } });
+      const accountByEmail = await db.user.findUnique({ where: { email } });
       if (accountByEmail) {
         throw new HttpError(409, "An account already uses this email. Sign in and link IEEE from account settings.");
       } else {
@@ -1365,7 +1433,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
         }
         user = await db.user.create({
           data: {
-            email: profile.email.toLowerCase(),
+            email,
             name: profile.name || profile.preferred_username || profile.email.split("@")[0],
             username,
             ieeeSubject: subject,
@@ -1403,11 +1471,21 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     if (!profileResponse.ok) throw new HttpError(401, "Google profile could not be retrieved");
     const profile = await profileResponse.json() as { sub?: string; email?: string; name?: string; picture?: string; email_verified?: boolean };
     if (!profile.sub || !profile.email || !profile.email_verified) throw new HttpError(401, "A verified Google email is required");
+    const email = normalizeEmail(profile.email);
     if (isLinking) {
       if (!request.userId) throw new HttpError(401, "Authentication required");
+      const current = await db.user.findUnique({ where: { id: request.userId }, select: { googleSubject: true } });
+      if (!current) throw new HttpError(404, "Account not found");
+      if (current.googleSubject && current.googleSubject !== profile.sub) {
+        throw new HttpError(409, "Disconnect the existing Google account before connecting another one");
+      }
       const inUse = await db.user.findFirst({ where: { googleSubject: profile.sub, id: { not: request.userId } }, select: { id: true } });
       if (inUse) throw new HttpError(409, "This Google account is already linked to another THANATOS account");
-      await db.user.update({ where: { id: request.userId }, data: { googleSubject: profile.sub } });
+      const linked = await db.user.updateMany({
+        where: { id: request.userId, OR: [{ googleSubject: null }, { googleSubject: profile.sub }] },
+        data: { googleSubject: profile.sub }
+      });
+      if (linked.count !== 1) throw new HttpError(409, "This Google account could not be linked. Refresh account settings and try again.");
       response.redirect(new URL("/settings", env.WEB_ORIGIN).toString());
       return;
     }
@@ -1415,21 +1493,21 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     const accountBySubject = await db.user.findUnique({ where: { googleSubject: profile.sub } });
     const accountByEmail = accountBySubject
       ? null
-      : await db.user.findUnique({ where: { email: profile.email.toLowerCase() } });
+      : await db.user.findUnique({ where: { email } });
     let user = resolveGoogleAccount(accountBySubject, accountByEmail);
     if (!user) {
       if (!isPublicSignupAllowed(env.NODE_ENV, env.ALLOW_PUBLIC_SIGNUP)) {
         throw new HttpError(403, "New account registration is disabled");
       }
-      const base = slugify(profile.email.split("@")[0]).replace(/-/g, "_").slice(0, 25) || "journalist";
+      const base = slugify(email.split("@")[0]).replace(/-/g, "_").slice(0, 25) || "journalist";
       let username = base;
       for (let suffix = 1; await db.user.findUnique({ where: { username }, select: { id: true } }); suffix += 1) {
         username = `${base.slice(0, 25 - String(suffix).length)}${suffix}`;
       }
       user = await db.user.create({
         data: {
-          email: profile.email.toLowerCase(),
-          name: profile.name || profile.email.split("@")[0],
+          email,
+          name: profile.name || email.split("@")[0],
           username,
           googleSubject: profile.sub,
           avatarUrl: profile.picture,

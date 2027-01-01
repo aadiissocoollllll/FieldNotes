@@ -27,7 +27,7 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _request, resp
     return;
   }
   if (error instanceof ZodError) {
-    response.status(400).json({ error: "Invalid request", details: error.flatten() });
+    response.status(400).json({ error: error.issues[0]?.message || "Invalid request", details: error.flatten() });
     return;
   }
   if (error instanceof HttpError) {

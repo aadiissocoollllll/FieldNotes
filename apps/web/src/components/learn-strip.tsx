@@ -26,7 +26,7 @@ const HANDBOOK_CARDS = [
   {
     index: "04 / SECURITY",
     title: "Account & security",
-    description: "Ten account operations including verification, OAuth linking, session revocation, privacy settings, and deletion requests.",
+    description: "Eleven account operations including verification, OAuth linking, password setup, session revocation, privacy settings, and deletion requests.",
     href: "/docs/account",
     cta: "Review operations"
   },

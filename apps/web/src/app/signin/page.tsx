@@ -16,6 +16,7 @@ export default function SignInPage() {
   const [nextPath, setNextPath] = useState("/studio");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [registrationRequestReceived, setRegistrationRequestReceived] = useState(false);
   const [providers, setProviders] = useState({ google: false, github: false, ieee: false });
 
@@ -46,15 +47,17 @@ export default function SignInPage() {
       setTermsError("You must agree to the Terms of Service and Privacy Policy before continuing.");
       return;
     }
+    const form = new FormData(event.currentTarget);
+    if (createAccount && form.get("password") !== form.get("confirmation")) {
+      setError("Passwords do not match.");
+      return;
+    }
     setTermsError("");
     setBusy(true);
     setError("");
     setRegistrationRequestReceived(false);
-    const form = new FormData(event.currentTarget);
     try {
       if (createAccount) {
-        // Note: backend /auth/register schema currently accepts email, name, username, password;
-        // Terms acknowledgement is enforced client-side prior to submission.
         await api("/auth/register", {
           method: "POST",
           body: JSON.stringify({
@@ -173,7 +176,7 @@ export default function SignInPage() {
               )}
               <div className="auth-field">
                 <label className="auth-field-label" htmlFor="auth-email">Email address</label>
-                <input id="auth-email" autoComplete="email" name="email" type="email" required placeholder="you@example.com" />
+                <input id="auth-email" autoComplete="email" autoCapitalize="none" autoCorrect="off" name="email" type="email" required maxLength={254} placeholder="you@example.com" />
               </div>
               {createAccount && (
                 <div className="auth-field">
@@ -190,16 +193,32 @@ export default function SignInPage() {
                   id="auth-password"
                   autoComplete={createAccount ? "new-password" : "current-password"}
                   name="password"
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   required
                   minLength={createAccount ? 12 : 1}
                   maxLength={128}
                   placeholder={createAccount ? "At least 12 characters" : "Your password"}
                 />
+                <button className="text-button" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-pressed={showPassword}>
+                  {showPassword ? "Hide password" : "Show password"}
+                </button>
               </div>
 
               {createAccount && (
                 <>
+                  <div className="auth-field">
+                    <label className="auth-field-label" htmlFor="auth-confirm-password">Confirm password</label>
+                    <input
+                      id="auth-confirm-password"
+                      autoComplete="new-password"
+                      name="confirmation"
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={12}
+                      maxLength={128}
+                      placeholder="Re-enter your password"
+                    />
+                  </div>
                   <label className="auth-terms-check" htmlFor="auth-agree-terms">
                     <input
                       id="auth-agree-terms"
@@ -218,11 +237,7 @@ export default function SignInPage() {
                       <Link href="/legal/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</Link>.
                     </span>
                   </label>
-                  {!agreedTerms && (
-                    <p id="auth-terms-error" className="editor-helper-note" role="alert" style={{ color: "var(--status-err)", margin: 0 }}>
-                      {termsError || "Please confirm the Terms of Service and Privacy Policy to continue."}
-                    </p>
-                  )}
+                  {termsError && <p id="auth-terms-error" className="editor-helper-note" role="alert" style={{ color: "var(--status-err)", margin: 0 }}>{termsError}</p>}
                 </>
               )}
 
