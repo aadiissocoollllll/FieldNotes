@@ -1,0 +1,285 @@
+/* THANATOS Design System — Tokens (Light & Dark)
+   Architectural editorial surfaces · 2px max radius · hairline rules */
+
+:root {
+  /* Color Palette — Light */
+  --bg: #ffffff;
+  --bg-subtle: #f7f7f4;
+  --bg-elevated: #fcfcf9;
+  --bg-sunk: #efefea;
+  --bg-inverse: #14221d;
+  --fg: #141716;
+  --fg-soft: #4e5652;
+  --fg-muted: #68726d;
+  --fg-inverse: #f4f3ec;
+  --fg-inverse-muted: #b7c2b8;
+
+  --accent: #1d352c;
+  --accent-deep: #14261f;
+  --accent-soft: #e6ece6;
+  --accent-signal: #a54e38;
+  --accent-signal-soft: #f6ebe7;
+  --accent-lime: #d8ea9c;
+
+  --border: #e1e3dc;
+  --border-strong: #c2c8be;
+  --border-inverse: rgba(244, 243, 236, 0.16);
+
+  --status-ok: #25593c;
+  --status-ok-bg: #e4efe6;
+  --status-warn: #7e521e;
+  --status-warn-bg: #f4ecde;
+  --status-err: #822e23;
+  --status-err-bg: #f8e9e6;
+  --status-info: #23465e;
+  --status-info-bg: #e7eff4;
+
+  /* Typography */
+  --font-editorial-display: "Source Serif 4", "Iowan Old Style", Georgia, serif;
+  --font-editorial-body: "Source Serif 4", "Iowan Old Style", Georgia, serif;
+  --font-interface: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-technical: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+
+  /* Legacy aliases for full compatibility with existing styles.css */
+  --ink: var(--fg);
+  --ink-soft: var(--fg-soft);
+  --ink-muted: var(--fg-muted);
+  --paper: var(--bg);
+  --paper-secondary: var(--bg-subtle);
+  --paper-deep: var(--bg-sunk);
+  --green: var(--accent);
+  --green-deep: var(--accent-deep);
+  --lime: var(--accent-lime);
+  --orange: var(--accent-signal);
+  --rule: var(--border);
+  --serif: var(--font-editorial-display);
+  --sans: var(--font-interface);
+  --mono: var(--font-technical);
+
+  /* Fluid Spacing & Layout Tokens */
+  --gutter: clamp(1rem, 4.5vw, 4rem);
+  --section-py: clamp(3rem, 7vw, 6.5rem);
+  --section-py-tight: clamp(2rem, 4vw, 3.5rem);
+  --grid-gap: clamp(1rem, 2.2vw, 2rem);
+  --row-py: clamp(0.85rem, 1.4vw, 1.25rem);
+  --container-max: 1240px;
+  --measure-reading: 68ch;
+  --measure-research: 76ch;
+  --header-height: 68px;
+
+  /* Radii (strict max 2px architectural discipline) */
+  --radius-none: 0px;
+  --radius-xs: 1px;
+  --radius-sm: 2px;
+  --radius-control: 2px;
+  --radius-pill: 999px;
+
+  /* Layers */
+  --z-base: 1;
+  --z-sticky: 25;
+  --z-header: 40;
+  --z-drawer: 60;
+  --z-modal: 90;
+  --z-palette: 110;
+
+  /* Motion */
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-fast: 140ms var(--ease-ui);
+  --motion-standard: 220ms var(--ease-ui);
+
+  /* Focus */
+  --focus-ring: 2px solid var(--accent-signal);
+  --focus-offset: 2px;
+}
+
+html[data-theme="dark"] {
+  --bg: #0f1312;
+  --bg-subtle: #151b19;
+  --bg-elevated: #1a221f;
+  --bg-sunk: #0b0e0d;
+  --bg-inverse: #0a100e;
+  --fg: #edf0ec;
+  --fg-soft: #bcc6bf;
+  --fg-muted: #93a098;
+  --fg-inverse: #f4f3ec;
+  --fg-inverse-muted: #b0bbb2;
+
+  --accent: #3a6453;
+  --accent-deep: #29493c;
+  --accent-soft: #1f3029;
+  --accent-signal: #df8e75;
+  --accent-signal-soft: #31211c;
+  --accent-lime: #d8ea9c;
+
+  --border: #28322e;
+  --border-strong: #3d4b45;
+  --border-inverse: rgba(237, 240, 236, 0.14);
+
+  --status-ok: #9ad1ab;
+  --status-ok-bg: #182b20;
+  --status-warn: #e8c284;
+  --status-warn-bg: #2e2415;
+  --status-err: #f0a196;
+  --status-err-bg: #321d1b;
+  --status-info: #9bc7e3;
+  --status-info-bg: #172731;
+
+  --ink: var(--fg);
+  --ink-soft: var(--fg-soft);
+  --ink-muted: var(--fg-muted);
+  --paper: var(--bg);
+  --paper-secondary: var(--bg-subtle);
+  --paper-deep: var(--bg-sunk);
+  --green: #d8ea9c;
+  --green-deep: #14261f;
+  --orange: var(--accent-signal);
+  --rule: var(--border);
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Global focus discipline */
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 200;
+  padding: 0.65rem 1rem;
+  background: var(--bg-inverse);
+  color: var(--fg-inverse);
+  font-family: var(--font-technical);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: var(--radius-control);
+  transition: top var(--motion-fast);
+}
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+.tn-container {
+  width: min(100%, var(--container-max));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.tn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.35rem;
+  padding: 0 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast);
+}
+.tn-btn:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  border-color: var(--fg);
+}
+.tn-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.tn-btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #f4f5f0;
+}
+.tn-btn-primary:hover:not(:disabled) {
+  background: var(--accent-deep);
+  border-color: var(--accent-deep);
+  color: #ffffff;
+}
+html[data-theme="dark"] .tn-btn-primary {
+  background: var(--accent-lime);
+  border-color: var(--accent-lime);
+  color: #101915;
+}
+html[data-theme="dark"] .tn-btn-primary:hover:not(:disabled) {
+  background: #e3f2b2;
+}
+.tn-btn-danger {
+  background: var(--status-err-bg);
+  border-color: var(--status-err);
+  color: var(--status-err);
+}
+.tn-btn-ghost {
+  border-color: transparent;
+}
+.tn-btn-sm {
+  min-height: 1.9rem;
+  padding: 0 0.7rem;
+  font-size: 0.75rem;
+}
+
+.tn-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: var(--font-technical);
+  font-size: 0.6875rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.tn-eyebrow::before {
+  content: "";
+  width: 1rem;
+  height: 1px;
+  background: var(--accent-signal);
+  display: inline-block;
+}
+
+.tn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-subtle);
+  color: var(--fg-soft);
+  font-family: var(--font-technical);
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.tn-badge-ok { background: var(--status-ok-bg); color: var(--status-ok); border-color: transparent; }
+.tn-badge-warn { background: var(--status-warn-bg); color: var(--status-warn); border-color: transparent; }
+.tn-badge-err { background: var(--status-err-bg); color: var(--status-err); border-color: transparent; }
+.tn-badge-info { background: var(--status-info-bg); color: var(--status-info); border-color: transparent; }
+
+.tn-skeleton {
+  background: linear-gradient(90deg, var(--bg-subtle) 25%, var(--bg-sunk) 50%, var(--bg-subtle) 75%);
+  background-size: 200% 100%;
+  animation: tn-shimmer 1.4s ease infinite;
+  border-radius: var(--radius-control);
+}
+@keyframes tn-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}

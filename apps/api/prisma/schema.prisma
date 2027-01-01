@@ -752,6 +752,9 @@ model Message {
   conversationId String       @db.Uuid
   senderId       String       @db.Uuid
   bodyCipher     String       @db.Text
+  e2eCiphertext  String       @default("") @db.Text
+  e2eNonce       String       @default("")
+  e2eAlgorithm   String       @default("")
   createdAt      DateTime     @default(now())
   deletedAt      DateTime?
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)

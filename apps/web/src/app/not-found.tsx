@@ -1,12 +1,18 @@
 import Link from "next/link";
 
-export default function NotFoundPage() {
+export default function NotFound() {
   return (
-    <main className="not-found-page">
-      <span className="eyebrow">THANATOS / 404</span>
-      <h1>This page could not be found.</h1>
-      <p>The route may have changed, or the publication may be private or no longer available.</p>
-      <nav><Link className="button button-dark" href="/discover">Explore published work</Link><Link className="button button-outline" href="/">Return home</Link></nav>
+    <main className="tn-status-page">
+      <span className="tn-eyebrow">404 / Not Found</span>
+      <h1>This record could not be found.</h1>
+      <p>
+        The page may have moved, been archived, or belong to a private workspace that requires sign-in.
+      </p>
+      <div className="tn-status-actions">
+        <Link href="/discover" className="tn-btn tn-btn-primary">Explore Discover</Link>
+        <Link href="/search" className="tn-btn">Search THANATOS</Link>
+        <Link href="/" className="tn-btn tn-btn-ghost">Return home</Link>
+      </div>
     </main>
   );
 }

@@ -9,67 +9,123 @@ type WorkspaceSidebarProps = {
   editorial?: boolean;
 };
 
+type SidebarGroup = {
+  title: string;
+  links: { id: string; label: string; href: string; icon: string }[];
+};
+
+const WORKSPACE_GROUPS: SidebarGroup[] = [
+  {
+    title: "Workspace",
+    links: [
+      { id: "overview", label: "Studio overview", href: "/studio", icon: "◫" },
+      { id: "following", label: "Your feed", href: "/following", icon: "◈" },
+      { id: "messages", label: "Messages", href: "/messages", icon: "✉" },
+      { id: "notifications", label: "Notifications", href: "/notifications", icon: "◎" },
+      { id: "bookmarks", label: "Saved list", href: "/bookmarks", icon: "□" }
+    ]
+  },
+  {
+    title: "Private Research",
+    links: [
+      { id: "search", label: "Private search", href: "/studio/search", icon: "⌕" },
+      { id: "investigations", label: "Investigations", href: "/studio/investigations", icon: "◇" },
+      { id: "projects", label: "Research projects", href: "/studio/projects", icon: "◫" },
+      { id: "sources", label: "Sources", href: "/studio/sources", icon: "⌁" },
+      { id: "references", label: "References", href: "/studio/references", icon: "§" },
+      { id: "notes", label: "Notes", href: "/studio/notes", icon: "▧" },
+      { id: "timeline", label: "Timeline", href: "/studio/timeline", icon: "◷" }
+    ]
+  },
+  {
+    title: "Publishing",
+    links: [
+      { id: "documents", label: "All documents", href: "/studio/documents", icon: "▤" },
+      { id: "articles", label: "Articles", href: "/studio/articles", icon: "▤" },
+      { id: "research-papers", label: "Research papers", href: "/studio/research-papers", icon: "▤" },
+      { id: "white-papers", label: "White papers", href: "/studio/white-papers", icon: "▤" },
+      { id: "technical-reports", label: "Technical reports", href: "/studio/technical-reports", icon: "▤" },
+      { id: "datasets", label: "Datasets", href: "/studio/datasets", icon: "▤" }
+    ]
+  },
+  {
+    title: "Editorial",
+    links: [
+      { id: "submissions", label: "My submissions", href: "/studio/submissions", icon: "☷" },
+      { id: "editorial", label: "Editorial desk", href: "/editorial-desk", icon: "⊞" },
+      { id: "publications", label: "Publications", href: "/publications", icon: "⌂" }
+    ]
+  }
+];
+
+const EDITORIAL_GROUPS: SidebarGroup[] = [
+  {
+    title: "Editorial",
+    links: [
+      { id: "editorial", label: "Review queue", href: "/editorial-desk", icon: "⊞" },
+      { id: "submissions", label: "My submissions", href: "/studio/submissions", icon: "☷" },
+      { id: "publications", label: "Publications", href: "/publications", icon: "⌂" }
+    ]
+  },
+  {
+    title: "Workspace",
+    links: [
+      { id: "overview", label: "Research studio", href: "/studio", icon: "◫" },
+      { id: "messages", label: "Messages", href: "/messages", icon: "✉" },
+      { id: "settings", label: "Settings", href: "/settings", icon: "⚙" }
+    ]
+  }
+];
+
 export function WorkspaceSidebar({ active = "overview", editorial = false }: WorkspaceSidebarProps) {
   const pathname = usePathname();
   const { user } = useAuth();
-
-  const links = editorial
-    ? [
-        { id: "overview", label: "Research studio", href: "/studio", icon: "◫" },
-        { id: "editorial", label: "Submissions", href: "/editorial", icon: "☷" }
-      ]
-    : [
-        { id: "overview", label: "Overview", href: "/studio", icon: "◫" },
-        { id: "search", label: "Private search", href: "/studio/search", icon: "⌕" },
-        { id: "investigations", label: "Investigations", href: "/studio/investigations", icon: "⌕" },
-        { id: "projects", label: "Research projects", href: "/studio/projects", icon: "◫" },
-        { id: "sources", label: "Sources", href: "/studio/sources", icon: "⌁" },
-        { id: "documents", label: "Documents", href: "/studio/documents", icon: "▤" },
-        { id: "references", label: "References", href: "/studio/references", icon: "⌁" },
-        { id: "notes", label: "Research notes", href: "/studio/notes", icon: "▧" },
-        { id: "timeline", label: "Timeline", href: "/studio/timeline", icon: "◷" },
-        { id: "articles", label: "Articles", href: "/studio/articles", icon: "▤" },
-        { id: "white-papers", label: "White papers", href: "/studio/white-papers", icon: "▤" },
-        { id: "research-papers", label: "Research papers", href: "/studio/research-papers", icon: "▤" },
-        { id: "research-notes", label: "Research notes", href: "/studio/research-notes", icon: "▧" },
-        { id: "working-papers", label: "Working papers", href: "/studio/working-papers", icon: "▤" },
-        { id: "technical-reports", label: "Technical reports", href: "/studio/technical-reports", icon: "▤" },
-        { id: "research-briefs", label: "Research briefs", href: "/studio/research-briefs", icon: "▤" },
-        { id: "policy-briefs", label: "Policy briefs", href: "/studio/policy-briefs", icon: "▤" },
-        { id: "case-studies", label: "Case studies", href: "/studio/case-studies", icon: "▤" },
-        { id: "datasets", label: "Datasets", href: "/studio/datasets", icon: "▤" },
-        { id: "literature-reviews", label: "Literature reviews", href: "/studio/literature-reviews", icon: "▤" },
-        { id: "review-articles", label: "Review articles", href: "/studio/review-articles", icon: "▤" },
-        { id: "submissions", label: "Submissions", href: "/studio/submissions", icon: "☷" },
-        { id: "editorial", label: "Editorial desk", href: "/editorial/submissions", icon: "☷" }
-      ];
+  const groups = editorial ? EDITORIAL_GROUPS : WORKSPACE_GROUPS;
 
   return (
     <aside className="workspace-sidebar" aria-label={editorial ? "Editorial navigation" : "Workspace navigation"}>
-      <Link href="/studio" className="workspace-logo" aria-label="Thanatos workspace home">
+      <Link href="/studio" className="workspace-logo" aria-label="THANATOS workspace home">
         <span>T</span> THANATOS
       </Link>
-      <div className="workspace-label">{editorial ? "EDITORIAL" : "WORKSPACE"}</div>
-      <nav className="workspace-nav">
-        {links.map((link) => (
-          <Link
-            key={link.id}
-            className={active === link.id || (link.href === pathname) ? "workspace-nav-active" : ""}
-            href={link.href}
-          >
-            <span aria-hidden="true">{link.icon}</span> {link.label}
-          </Link>
-        ))}
-      </nav>
-      <div className="sidebar-security">
+
+      {groups.map((group) => (
+        <div key={group.title} className="workspace-nav-group">
+          <div className="workspace-nav-group-title">{group.title}</div>
+          <nav className="workspace-nav" aria-label={group.title}>
+            {group.links.map((link) => {
+              const isActive = active === link.id || pathname === link.href;
+              return (
+                <Link
+                  key={link.id}
+                  className={isActive ? "workspace-nav-active" : ""}
+                  href={link.href}
+                >
+                  <span aria-hidden="true">{link.icon}</span>
+                  <span>{link.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+      ))}
+
+      <div className="sidebar-security" style={{ marginTop: "1.5rem" }}>
         <span aria-hidden="true">◇</span>
-        <b>{editorial ? "Editorial boundaries" : "Private by default"}</b>
-        <p>{editorial ? "Submissions share only the article. Private investigations stay with the journalist." : "Investigations and notes are visible only to you and authorized collaborators."}</p>
+        <b>{editorial ? "Editorial boundary" : "Private by default"}</b>
+        <p>
+          {editorial
+            ? "Submissions share only the manuscript. Private investigations remain strictly with the author."
+            : "Investigations, notes, and sources stay private unless explicitly published or linked."}
+        </p>
       </div>
+
       <div className="sidebar-user">
         <span className="avatar" aria-hidden="true">{user?.name.slice(0, 1).toUpperCase() || "T"}</span>
-        <span><b>{user?.name || "Thanatos user"}</b><small>{user?.username ? `@${user.username}` : "Private workspace"}</small></span>
-        <Link href="/settings" aria-label="Account settings">↗</Link>
+        <span>
+          <b>{user?.name || "THANATOS user"}</b>
+          <small>{user?.username ? `@${user.username}` : "Private workspace"}</small>
+        </span>
+        <Link href="/settings" aria-label="Account settings" title="Settings">↗</Link>
       </div>
     </aside>
   );

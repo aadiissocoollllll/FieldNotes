@@ -1044,7 +1044,7 @@ html[data-theme="dark"] .no-references, html[data-theme="dark"] .correction-noti
 html[data-theme="dark"] .submission-preview > div, html[data-theme="dark"] .editor-private,
 html[data-theme="dark"] .editor-editorial-help, html[data-theme="dark"] .rail-tip { background: #262a26; color: #d5d5cf; border-color: #363a36; }
 
-/* FIELDNOTES editorial design system refinements */
+/* THANATOS editorial design system refinements */
 :root {
   --ink: #1c201d;
   --ink-soft: #5f6962;

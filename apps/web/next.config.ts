@@ -5,6 +5,13 @@ const config: NextConfig = {
   reactStrictMode: true,
   output: "standalone",
   allowedDevOrigins: ["127.0.0.1", "localhost"],
+  async redirects() {
+    return [
+      { source: "/editorial-workflow", destination: "/publishing", permanent: true },
+      { source: "/getting-started", destination: "/docs/getting-started", permanent: true },
+      { source: "/legal/security-disclosure", destination: "/legal/security", permanent: true }
+    ];
+  },
   async rewrites() {
     const apiBase = process.env.NEXT_PUBLIC_API_URL?.startsWith("http")
       ? process.env.NEXT_PUBLIC_API_URL

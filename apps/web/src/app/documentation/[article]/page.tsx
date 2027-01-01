@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { informationPages } from "@/config/information-pages";
 import { InformationSections } from "@/components/information-sections";
+import { DocsShell } from "@/components/docs/docs-shell";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 
 export function generateStaticParams() {
   return Object.keys(informationPages)
@@ -29,16 +31,15 @@ export default async function DocumentationArticlePage({ params }: { params: Pro
   const nextPath = articleIndex >= 0 ? articlePaths[articleIndex + 1] : undefined;
   const previous = previousPath ? informationPages[previousPath] : undefined;
   const next = nextPath ? informationPages[nextPath] : undefined;
+
   return (
-    <main className="documentation-article">
-      <nav className="information-breadcrumb" aria-label="Breadcrumb">
-        <Link href="/documentation">Documentation</Link><span>/</span><span>{page.title}</span>
-      </nav>
-      <aside className="documentation-article-toc" aria-label="Table of contents">
-        <h2>On this page</h2>
-        {page.sections.map((section, index) => <a key={section.title} href={`#section-${index + 1}`}>{section.title}</a>)}
-      </aside>
+    <DocsShell>
       <article>
+        <Breadcrumbs items={[
+          { label: "Home", href: "/" },
+          { label: "Documentation", href: "/documentation" },
+          { label: page.title }
+        ]} />
         <header className="information-header">
           <span className="eyebrow"><span className="eyebrow-line" /> {page.eyebrow}</span>
           <h1>{page.title}</h1>
@@ -55,6 +56,6 @@ export default async function DocumentationArticlePage({ params }: { params: Pro
           <div>{next && nextPath && <Link href={nextPath}><span>Next guide →</span>{next.title}</Link>}</div>
         </nav>
       </article>
-    </main>
+    </DocsShell>
   );
 }

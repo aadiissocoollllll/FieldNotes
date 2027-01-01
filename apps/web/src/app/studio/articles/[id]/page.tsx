@@ -6,6 +6,9 @@ import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react"
 import { ApiError, api } from "@/lib/api";
 import { articleFormats, editorialSections } from "@/config/editorial-sections";
 import { RichTextEditor } from "@/components/rich-text-editor";
+import { PreviewPane } from "@/components/studio";
+import { articleHref } from "@/lib/links";
+import { countWords, estimateReadingMinutes } from "@/lib/reading-list";
 import { publicMediaUrl } from "@/lib/media";
 
 type Article = {
@@ -43,6 +46,10 @@ export default function ArticleEditorPage() {
   const [sourceUrl, setSourceUrl] = useState("");
   const [baseUpdatedAt, setBaseUpdatedAt] = useState<string | null>(null);
   const [coverUploadBusy, setCoverUploadBusy] = useState(false);
+  const [previewMode, setPreviewMode] = useState(false);
+  const [recoveryFields, setRecoveryFields] = useState<typeof fields | null>(null);
+  const [publishedUrl, setPublishedUrl] = useState("");
+  const backupKey = `thanatos:draft-backup:${params.id}`;
 
   const save = useCallback(async (data: typeof fields): Promise<boolean> => {
     setSaveState("saving");
@@ -61,13 +68,15 @@ export default function ArticleEditorPage() {
       setSavedAt(result.article.updatedAt);
       setBaseUpdatedAt(result.article.updatedAt);
       setMessage("");
+      try { localStorage.removeItem(backupKey); } catch { /* ignore */ }
       return true;
     } catch (error) {
+      try { localStorage.setItem(backupKey, JSON.stringify({ fields: data, savedAt: new Date().toISOString() })); } catch { /* ignore */ }
       setSaveState("error");
-      setMessage(error instanceof ApiError ? error.message : "Draft couldn’t be saved. Your text is still here; try saving again.");
+      setMessage(error instanceof ApiError ? error.message : "Draft couldn’t be saved. A local recovery copy was stored in your browser.");
       return false;
     }
-  }, [params.id, baseUpdatedAt]);
+  }, [params.id, baseUpdatedAt, backupKey]);
 
   useEffect(() => {
     let active = true;
@@ -89,6 +98,17 @@ export default function ArticleEditorPage() {
         setRevisedBody(item.body);
         setSavedAt(item.updatedAt);
         setBaseUpdatedAt(item.updatedAt);
+        try {
+          const rawBackup = localStorage.getItem(backupKey);
+          if (rawBackup) {
+            const parsed = JSON.parse(rawBackup) as { fields?: typeof fields };
+            if (parsed.fields && (parsed.fields.body !== next.body || parsed.fields.title !== next.title)) {
+              setRecoveryFields(parsed.fields);
+            }
+          }
+        } catch {
+          // ignore malformed local backup
+        }
       })
       .catch((error: unknown) => {
         if (active) {
@@ -219,10 +239,15 @@ export default function ArticleEditorPage() {
   async function publishIndependent() {
     if (!(await save(fields))) return;
     try {
-      const result = await api<{ article: { slug: string; publishedAt: string } }>(`/articles/${params.id}/publish`, { method: "POST" });
-      setArticle((current) => current ? { ...current, status: "PUBLISHED" } : current);
-      setMessage("Published successfully.");
-      if (result.article.slug) router.push(`/articles/${result.article.slug}`);
+      const result = await api<{ article: { slug: string; contentType?: string; publication?: { slug: string } | null; publishedAt: string } }>(`/articles/${params.id}/publish`, { method: "POST" });
+      const liveHref = articleHref({
+        slug: result.article.slug,
+        contentType: result.article.contentType || article?.contentType,
+        publication: result.article.publication ?? article?.publication ?? null
+      });
+      setArticle((current) => current ? { ...current, status: "PUBLISHED", slug: result.article.slug } : current);
+      setPublishedUrl(liveHref);
+      setMessage("Published successfully. Your document is now live in the public record.");
     } catch (error) {
       setMessage(error instanceof ApiError ? error.message : "Could not publish this work.");
     }
@@ -339,8 +364,11 @@ export default function ArticleEditorPage() {
         <Link href="/studio" className="editor-back">← <span>Studio</span></Link>
         <div className="editor-context"><span className={`status-pill status-${article.status.toLowerCase()}`}>{article.status.replaceAll("_", " ")}</span><span>{article.publication?.name || "Independent draft"}</span></div>
         <div className="editor-actions">
-          <span className={`save-indicator save-${saveState}`}><i /> {saveState === "saving" ? "Saving" : saveState === "unsaved" ? "Unsaved changes" : saveState === "error" ? "Save failed" : savedAt ? `Saved ${new Date(savedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Not saved yet"}</span>
-          <Link className="button button-outline button-small" href={`/studio/articles/${params.id}/preview`}>Preview</Link>
+          <span className={`save-indicator save-${saveState}`}><i /> {saveState === "saving" ? "Saving" : saveState === "unsaved" ? "Unsaved changes" : saveState === "error" ? "Save failed (backup stored)" : savedAt ? `Saved ${new Date(savedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Not saved yet"}</span>
+          <button type="button" className="button button-outline button-small" onClick={() => setPreviewMode((v) => !v)} aria-pressed={previewMode}>
+            {previewMode ? "Back to editor" : "Live preview"}
+          </button>
+          <Link className="button button-outline button-small" href={`/studio/articles/${params.id}/preview`}>Full preview</Link>
           {editable && <>
             <button className="button button-outline button-small" onClick={() => void saveNow()} disabled={saveState === "saving"}>Save now</button>
             {article.publication
@@ -354,6 +382,36 @@ export default function ArticleEditorPage() {
       <div className="editor-layout">
         <aside className="editor-outline"><span className="eyebrow">IN THIS STORY</span><a href="#headline">Headline</a><a href="#dek">The summary</a><a href="#body">Story body</a><a href="#editorial-help">Editorial process</a><div className="editor-private"><span>◇</span><b>Drafts are private</b><p>Editors only see your story after you submit it for review.</p></div></aside>
         <main className="editor-canvas">
+          {publishedUrl && (
+            <div className="editor-published-banner" role="status">
+              <span><strong>Published!</strong> Your document is now live and indexed in Discover.</span>
+              <Link href={publishedUrl}>View published article ↗</Link>
+            </div>
+          )}
+          {recoveryFields && (
+            <div className="editor-recovery-banner" role="alert">
+              <span>An unsaved local backup was recovered from your browser after a previous failed save.</span>
+              <div style={{ display: "flex", gap: "0.45rem" }}>
+                <button type="button" className="tn-btn tn-btn-primary tn-btn-sm" onClick={() => { setFields(recoveryFields); setSaveState("unsaved"); setRecoveryFields(null); }}>Restore backup</button>
+                <button type="button" className="tn-btn tn-btn-sm" onClick={() => { try { localStorage.removeItem(backupKey); } catch { /* ignore */ } setRecoveryFields(null); }}>Discard</button>
+              </div>
+            </div>
+          )}
+          <div className="editor-quick-bar">
+            <span>{article.contentType.replaceAll("_", " ")} · {article.publication?.name || "Personal draft"}</span>
+            <span>{countWords(fields.body)} words · {estimateReadingMinutes(fields.body)} min read</span>
+          </div>
+          {previewMode ? (
+            <PreviewPane
+              title={fields.title}
+              subtitle={fields.subtitle}
+              excerpt={fields.excerpt}
+              body={fields.body}
+              contentType={article.contentType}
+              publicationName={article.publication?.name}
+              topics={fields.topics}
+            />
+          ) : <>
           <div className="editor-meta"><span>THANATOS / {article.contentType.replaceAll("_", " ")} EDITOR</span><span>{published ? "PUBLISHED WORK" : "WORKING DRAFT"} <i /></span></div>
           <section className="article-writing">
             <section className="cover-image-picker" aria-labelledby="cover-image-title">
@@ -505,6 +563,7 @@ export default function ArticleEditorPage() {
           {published && article.publication && <Link className="button button-outline" href={`/article/${article.publication.slug}/${article.slug}`}>View published story ↗</Link>}
           {!published && article.status !== "ARCHIVED" && <section id="editorial-help" className="editor-editorial-help"><span className="eyebrow">BEFORE YOU SUBMIT</span><p>Submitting shares this article with the publication’s editors. Your investigation, private notes, and unselected sources remain private.</p></section>}
           {article.status === "ARCHIVED" && <section className="editor-editorial-help"><span className="eyebrow">ARCHIVED STORY</span><p>This story is not available in public discovery. Its research and references remain under their existing access rules.</p></section>}
+          </>}
         </main>
         <aside className="editor-right-rail"><div className="rail-card"><span className="eyebrow">YOUR DRAFT</span><div className="rail-row"><span>Word count</span><b>{fields.body.trim() ? fields.body.trim().split(/\s+/).length : 0}</b></div><div className="rail-row"><span>Status</span><b>{article.status.toLowerCase().replaceAll("_", " ")}</b></div><div className="rail-row"><span>Last saved</span><b>{savedAt ? new Date(savedAt).toLocaleString() : "Not saved yet"}</b></div></div><div className="rail-card rail-tip"><span>✳</span><b>Follow the evidence.</b><p>Link sources to specific claims before sharing your work with editors.</p><Link href="/studio">Back to your sources ↗</Link></div><div className="rail-confidential"><span>◇</span> {published ? "PUBLIC STORY · VERSIONS PRESERVED" : article.status === "ARCHIVED" ? "ARCHIVED · NOT PUBLIC" : "CONFIDENTIAL UNTIL SUBMITTED"}</div></aside>
       </div>

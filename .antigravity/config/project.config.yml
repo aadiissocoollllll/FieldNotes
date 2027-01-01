@@ -1,0 +1,16 @@
+name: THANATOS
+type: monorepo
+framework: nextjs
+app_router: true
+typescript: true
+package_manager: npm
+frontend_root: apps/web
+commands:
+  build: "npm run build"
+  typecheck: "npx tsc --noEmit"
+  dev: "npm run dev"
+  lint: "npm run lint"
+css_entry: apps/web/src/app/styles.css
+hosting:
+  web: vercel
+  api: vercel

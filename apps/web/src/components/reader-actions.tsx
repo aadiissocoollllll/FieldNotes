@@ -14,13 +14,21 @@ export function BookmarkButton({ articleId }: { articleId: string }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setActive(false);
+      return;
+    }
+    let mounted = true;
     api<{ bookmarks: { id: string }[] }>("/reader/bookmarks")
       .then(({ bookmarks }) => {
+        if (!mounted) return;
         setActive(bookmarks.some((bookmark) => bookmark.id === articleId));
         setError("");
       })
-      .catch((problem: unknown) => setError(problem instanceof ApiError ? problem.message : "Saved articles are unavailable."));
+      .catch((problem: unknown) => {
+        if (mounted) setError(problem instanceof ApiError ? problem.message : "Saved state unavailable.");
+      });
+    return () => { mounted = false; };
   }, [user, articleId]);
 
   async function toggle() {
@@ -28,30 +36,48 @@ export function BookmarkButton({ articleId }: { articleId: string }) {
       router.push("/signin");
       return;
     }
+    const previous = active;
+    setActive(!previous); // optimistic
     setBusy(true);
     setError("");
     try {
-      if (active) await api(`/articles/${articleId}/bookmark`, { method: "DELETE" });
+      if (previous) await api(`/articles/${articleId}/bookmark`, { method: "DELETE" });
       else await api(`/articles/${articleId}/bookmark`, { method: "POST" });
-      setActive((current) => !current);
     } catch (problem) {
-      setError(problem instanceof ApiError ? problem.message : "This article could not be saved.");
+      setActive(previous); // rollback
+      setError(problem instanceof ApiError ? problem.message : "Could not update bookmark.");
     } finally {
       setBusy(false);
     }
   }
 
-  return <span className="reader-action"><button type="button" className="reader-action-button" disabled={busy} onClick={() => void toggle()} aria-pressed={active}>{active ? "Saved" : "Save article"} <span aria-hidden="true">{active ? "✓" : "+"}</span></button>{error && <span className="reader-action-error" role="status">{error}</span>}</span>;
+  return (
+    <span className="reader-action">
+      <button
+        type="button"
+        className="reader-action-button"
+        disabled={busy}
+        onClick={() => void toggle()}
+        aria-pressed={active}
+        aria-label={active ? "Remove bookmark" : "Save bookmark"}
+      >
+        {active ? "Saved" : "Save"} <span aria-hidden="true">{active ? "✓" : "+"}</span>
+      </button>
+      {error && <span className="reader-action-error" role="status">{error}</span>}
+    </span>
+  );
 }
 
 export function FollowButton({
   kind,
   value,
-  label
+  label,
+  onChange
 }: {
   kind: "publications" | "authors" | "topics";
   value: string;
   label: string;
+  onChange?: (following: boolean) => void;
 }) {
   const { user } = useAuth();
   const router = useRouter();
@@ -60,39 +86,72 @@ export function FollowButton({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!user) return;
-    api<{ authors: { username: string }[]; publications: { id: string; slug: string }[]; topics: { slug: string }[] }>("/reader/follows")
-      .then((result) => {
-        if (kind === "authors") setActive(result.authors.some((item) => item.username === value));
-        if (kind === "publications") setActive(result.publications.some((item) => item.slug === value));
-        if (kind === "topics") setActive(result.topics.some((item) => item.slug === value));
-      })
-      .catch((problem: unknown) => setError(problem instanceof ApiError ? problem.message : `Could not check whether you follow ${label}.`));
-  }, [user, kind, value, label]);
+    if (!user) {
+      setActive(false);
+      return;
+    }
+    let mounted = true;
+    const sync = () => {
+      api<{ authors: { username: string }[]; publications: { id: string; slug: string }[]; topics: { slug: string }[] }>("/users/following")
+        .then((result) => {
+          if (!mounted) return;
+          if (kind === "authors") setActive(result.authors.some((item) => item.username === value));
+          if (kind === "publications") setActive(result.publications.some((item) => item.slug === value || item.id === value));
+          if (kind === "topics") setActive(result.topics.some((item) => item.slug === value));
+        })
+        .catch(() => {
+          // Silently ignore follow status hydration error
+        });
+    };
+    sync();
+    window.addEventListener("thanatos:follows-updated", sync);
+    return () => {
+      mounted = false;
+      window.removeEventListener("thanatos:follows-updated", sync);
+    };
+  }, [user, kind, value]);
 
   async function toggle() {
     if (!user) {
       router.push("/signin");
       return;
     }
+    const previous = active;
+    const next = !previous;
+    const apiKind = kind === "authors" ? "author" : kind === "publications" ? "publication" : "topic";
+    setActive(next); // optimistic
+    onChange?.(next);
     setBusy(true);
     setError("");
     try {
-      const path = kind === "publications"
-        ? `/publications/${value}/follow`
-        : kind === "authors"
-          ? `/authors/${value}/follow`
-          : `/topics/${value}/follow`;
-      await api(path, { method: active ? "DELETE" : "POST" });
-      setActive((current) => !current);
+      await api("/users/follow", {
+        method: previous ? "DELETE" : "POST",
+        body: JSON.stringify({ kind: apiKind, value })
+      });
+      window.dispatchEvent(new Event("thanatos:follows-updated"));
     } catch (problem) {
-      setError(problem instanceof ApiError ? problem.message : `${label} could not be followed.`);
+      setActive(previous); // rollback
+      onChange?.(previous);
+      setError(problem instanceof ApiError ? problem.message : `Could not update follow for ${label}.`);
     } finally {
       setBusy(false);
     }
   }
 
-  return <span className="reader-action"><button type="button" className="reader-action-button" disabled={busy} onClick={() => void toggle()} aria-pressed={active}>{active ? `Following ${label}` : `Follow ${label}`} <span aria-hidden="true">{active ? "✓" : "+"}</span></button>{error && <span className="reader-action-error" role="status">{error}</span>}</span>;
+  return (
+    <span className="reader-action">
+      <button
+        type="button"
+        className={active ? "tn-btn tn-btn-sm" : "tn-btn tn-btn-primary tn-btn-sm"}
+        disabled={busy}
+        onClick={() => void toggle()}
+        aria-pressed={active}
+      >
+        {active ? `Following` : `Follow`} <span aria-hidden="true">{active ? "✓" : "+"}</span>
+      </button>
+      {error && <span className="reader-action-error" role="status">{error}</span>}
+    </span>
+  );
 }
 
 export function ArticleEngagementActions({
@@ -100,6 +159,7 @@ export function ArticleEngagementActions({
   detailHref,
   likeCount,
   repostCount,
+  commentCount,
   initiallyLiked,
   initiallyReposted
 }: {
@@ -107,6 +167,7 @@ export function ArticleEngagementActions({
   detailHref: string;
   likeCount: number;
   repostCount: number;
+  commentCount?: number;
   initiallyLiked: boolean;
   initiallyReposted: boolean;
 }) {
@@ -117,6 +178,7 @@ export function ArticleEngagementActions({
   const [likes, setLikes] = useState(likeCount);
   const [reposts, setReposts] = useState(repostCount);
   const [busy, setBusy] = useState<"like" | "repost" | null>(null);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => setLiked(initiallyLiked), [initiallyLiked]);
@@ -129,22 +191,47 @@ export function ArticleEngagementActions({
       router.push("/signin");
       return;
     }
-    const active = kind === "like" ? liked : reposted;
+    const previousActive = kind === "like" ? liked : reposted;
+    const previousCount = kind === "like" ? likes : reposts;
+    const nextActive = !previousActive;
+    const nextCount = Math.max(0, previousCount + (nextActive ? 1 : -1));
+    if (kind === "like") {
+      setLiked(nextActive);
+      setLikes(nextCount);
+    } else {
+      setReposted(nextActive);
+      setReposts(nextCount);
+    }
     setBusy(kind);
     setError("");
     try {
-      await api(`/articles/${articleId}/${kind}`, { method: active ? "DELETE" : "POST" });
-      if (kind === "like") {
-        setLiked(!active);
-        setLikes((count) => Math.max(0, count + (active ? -1 : 1)));
-      } else {
-        setReposted(!active);
-        setReposts((count) => Math.max(0, count + (active ? -1 : 1)));
-      }
+      await api(`/articles/${articleId}/${kind}`, { method: previousActive ? "DELETE" : "POST" });
     } catch (problem) {
-      setError(problem instanceof ApiError ? problem.message : `This article could not be ${kind === "like" ? "liked" : "reposted"}.`);
+      if (kind === "like") {
+        setLiked(previousActive);
+        setLikes(previousCount);
+      } else {
+        setReposted(previousActive);
+        setReposts(previousCount);
+      }
+      setError(problem instanceof ApiError ? problem.message : `Could not update ${kind}.`);
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function share() {
+    const fullUrl = typeof window !== "undefined" ? new URL(detailHref, window.location.origin).toString() : detailHref;
+    try {
+      if (navigator.share) {
+        await navigator.share({ url: fullUrl });
+      } else {
+        await navigator.clipboard.writeText(fullUrl);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1600);
+      }
+    } catch {
+      // ignore cancelled share
     }
   }
 
@@ -153,9 +240,16 @@ export function ArticleEngagementActions({
       <button type="button" className="story-engagement-action" disabled={busy !== null} aria-pressed={liked} onClick={() => void toggle("like")}>
         {liked ? "Liked" : "Like"} <span>{likes}</span>
       </button>
-      <Link className="story-engagement-action" href={detailHref}>Read <span aria-hidden="true">↗</span></Link>
       <button type="button" className="story-engagement-action" disabled={busy !== null} aria-pressed={reposted} onClick={() => void toggle("repost")}>
         {reposted ? "Reposted" : "Repost"} <span>{reposts}</span>
+      </button>
+      {typeof commentCount === "number" && (
+        <Link className="story-engagement-action" href={`${detailHref}#comments`}>
+          Comments <span>{commentCount}</span>
+        </Link>
+      )}
+      <button type="button" className="story-engagement-action" onClick={() => void share()}>
+        {copied ? "Copied" : "Share"}
       </button>
       {error && <span className="reader-action-error" role="status">{error}</span>}
     </div>

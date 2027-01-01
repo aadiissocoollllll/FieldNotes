@@ -18,6 +18,74 @@ import { authRateLimit } from "../config/auth-rate-limit";
 
 export const platformRoutes = Router();
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isUuid(value: string): boolean {
+  return UUID_RE.test(value);
+}
+function parseUuidParam(value: string, label = "Identifier"): string {
+  if (!isUuid(value)) throw new HttpError(400, `${label} must be a valid UUID`);
+  return value;
+}
+const messageCreateSchema = z.union([
+  z.object({
+    e2eCiphertext: z.string().min(1).max(32_000),
+    e2eNonce: z.string().min(1).max(512),
+    e2eAlgorithm: z.literal("AES-GCM").default("AES-GCM")
+  }),
+  z.object({
+    body: z.string().trim().min(1).max(5000)
+  })
+]);
+function serializeMessageRecord<T extends { bodyCipher: string; e2eCiphertext?: string; e2eNonce?: string; e2eAlgorithm?: string }>(record: T) {
+  const { bodyCipher, e2eCiphertext = "", e2eNonce = "", e2eAlgorithm = "", ...rest } = record;
+  return {
+    ...rest,
+    body: e2eCiphertext ? "" : decrypt(bodyCipher),
+    e2eCiphertext,
+    e2eNonce,
+    e2eAlgorithm
+  };
+}
+function xmlEscape(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\"", "&quot;")
+    .replaceAll("'", "&apos;");
+}
+function formatBibtex(article: { id: string; title: string; publishedAt: Date | null; slug: string; author: { name: string }; publication: { name: string; slug: string } | null }): string {
+  const year = article.publishedAt ? article.publishedAt.getUTCFullYear() : new Date().getUTCFullYear();
+  const key = `${slugify(article.author.name).split("-")[0] || "thanatos"}${year}${slugify(article.title).split("-")[0] || "doc"}`;
+  const url = article.publication
+    ? `${env.WEB_ORIGIN}/article/${article.publication.slug}/${article.slug}`
+    : `${env.WEB_ORIGIN}/articles/${article.slug}`;
+  return [
+    `@article{${key},`,
+    `  author = {${article.author.name}},`,
+    `  title = {${article.title}},`,
+    article.publication ? `  journal = {${article.publication.name}},` : `  journal = {THANATOS},`,
+    `  year = {${year}},`,
+    `  url = {${url}}`,
+    `}`
+  ].join("\n");
+}
+function formatRis(article: { title: string; publishedAt: Date | null; slug: string; author: { name: string }; publication: { name: string; slug: string } | null }): string {
+  const year = article.publishedAt ? article.publishedAt.getUTCFullYear() : new Date().getUTCFullYear();
+  const url = article.publication
+    ? `${env.WEB_ORIGIN}/article/${article.publication.slug}/${article.slug}`
+    : `${env.WEB_ORIGIN}/articles/${article.slug}`;
+  return [
+    "TY  - ELEC",
+    `TI  - ${article.title}`,
+    `AU  - ${article.author.name}`,
+    `JO  - ${article.publication?.name || "THANATOS"}`,
+    `PY  - ${year}`,
+    `UR  - ${url}`,
+    "ER  - "
+  ].join("\n");
+}
+
 platformRoutes.post("/internal/scheduled/:id/publish", asyncHandler(async (request, response) => {
   const secret = request.get("x-thanatos-job-secret");
   if (!secret || secret !== env.JWT_SECRET) throw new HttpError(403, "Invalid job secret");
@@ -325,8 +393,14 @@ platformRoutes.get("/public/publications", asyncHandler(async (request, response
       skip: (input.page - 1) * input.pageSize,
       take: input.pageSize,
       select: {
-        id: true, name: true, slug: true, description: true,
-        _count: { select: { articles: { where: { status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC } } } }
+        id: true, name: true, slug: true, description: true, kind: true,
+        _count: {
+          select: {
+            articles: { where: { status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC } },
+            follows: true,
+            members: true
+          }
+        }
       }
     }),
     database.publication.count()
@@ -339,12 +413,28 @@ platformRoutes.get("/public/publications/:slug", asyncHandler(async (request, re
     where: { slug: request.params.slug },
     select: {
       id: true, name: true, slug: true, description: true, editorialPolicy: true, kind: true,
+      _count: {
+        select: {
+          follows: true,
+          articles: { where: { status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC } },
+          members: true
+        }
+      },
+      members: {
+        orderBy: [{ role: "asc" }, { createdAt: "asc" }],
+        select: {
+          role: true,
+          user: { select: { name: true, username: true, avatarUrl: true, bio: true, profileVisibility: true, deletedAt: true } }
+        }
+      },
       articles: {
         where: { status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC },
         orderBy: { publishedAt: "desc" },
         select: {
           id: true, title: true, slug: true, subtitle: true, excerpt: true, publishedAt: true,
           contentType: true, section: true, format: true,
+          topics: { select: { topic: { select: { name: true, slug: true } } } },
+          _count: { select: { likes: true, reposts: true, comments: { where: { deletedAt: null } } } },
           mediaAssets: {
             where: { purpose: MediaPurpose.ARTICLE_IMAGE, isCover: true, scanState: FileScanState.CLEARED },
             orderBy: { createdAt: "desc" },
@@ -357,15 +447,71 @@ platformRoutes.get("/public/publications/:slug", asyncHandler(async (request, re
     }
   });
   if (!publication) throw new HttpError(404, "Publication not found");
+  const { members, _count, ...rest } = publication;
   response.json({
     publication: {
-      ...publication,
-      articles: publication.articles.map(({ mediaAssets, ...article }) => ({
+      ...rest,
+      followerCount: _count.follows,
+      articleCount: _count.articles,
+      memberCount: _count.members,
+      contributors: members
+        .filter((member) => !member.user.deletedAt && member.user.profileVisibility !== "PRIVATE")
+        .map((member) => ({
+          role: member.role,
+          name: member.user.name,
+          username: member.user.username,
+          avatarUrl: member.user.avatarUrl,
+          bio: member.user.bio
+        })),
+      articles: rest.articles.map(({ mediaAssets, ...article }) => ({
         ...article,
         coverImageId: mediaAssets[0]?.id ?? null
       }))
     }
   });
+}));
+
+platformRoutes.get("/public/publications/:slug/feed.xml", asyncHandler(async (request, response) => {
+  const publication = await database.publication.findUnique({
+    where: { slug: request.params.slug },
+    select: {
+      name: true,
+      slug: true,
+      description: true,
+      articles: {
+        where: { status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC },
+        orderBy: { publishedAt: "desc" },
+        take: 30,
+        select: { title: true, slug: true, excerpt: true, publishedAt: true, contentType: true, author: { select: { name: true } } }
+      }
+    }
+  });
+  if (!publication) throw new HttpError(404, "Publication not found");
+  const siteUrl = env.WEB_ORIGIN.replace(/\/+$/, "");
+  const items = publication.articles.map((item) => {
+    const href = `${siteUrl}/article/${publication.slug}/${item.slug}`;
+    return `<item><title>${xmlEscape(item.title)}</title><link>${xmlEscape(href)}</link><guid>${xmlEscape(href)}</guid><description>${xmlEscape(item.excerpt || "")}</description>${item.publishedAt ? `<pubDate>${item.publishedAt.toUTCString()}</pubDate>` : ""}<author>${xmlEscape(item.author.name)}</author></item>`;
+  }).join("\n");
+  const rss = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${xmlEscape(publication.name)} — THANATOS</title><link>${xmlEscape(`${siteUrl}/publications/${publication.slug}`)}</link><description>${xmlEscape(publication.description || `Published work from ${publication.name}`)}</description>${items}</channel></rss>`;
+  response.setHeader("content-type", "application/rss+xml; charset=utf-8");
+  response.send(rss);
+}));
+
+platformRoutes.get("/public/articles/:id/citation", asyncHandler(async (request, response) => {
+  const input = z.object({ format: z.enum(["bibtex", "ris"]).default("bibtex") }).parse(request.query);
+  const articleId = z.string().uuid().parse(request.params.id);
+  const article = await database.article.findFirst({
+    where: { id: articleId, status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC },
+    select: {
+      id: true, title: true, slug: true, publishedAt: true,
+      author: { select: { name: true } },
+      publication: { select: { name: true, slug: true } }
+    }
+  });
+  if (!article) throw new HttpError(404, "Article not found");
+  const content = input.format === "ris" ? formatRis(article) : formatBibtex(article);
+  response.setHeader("content-type", "text/plain; charset=utf-8");
+  response.send(content);
 }));
 
 platformRoutes.get("/public/content/:slug", asyncHandler(async (request, response) => {
@@ -453,6 +599,49 @@ platformRoutes.get("/public/articles/:publicationSlug/:articleSlug", asyncHandle
   });
   if (!article) throw new HttpError(404, "Article not found");
   const { bodyCipher, references, referenceLinks, topics, mediaAssets, ...publicArticle } = article;
+  const topicIds = topics.map(({ topic }) => topic.slug);
+  const [prevArticle, nextArticle, relatedArticles] = await Promise.all([
+    article.publishedAt ? database.article.findFirst({
+      where: {
+        status: ArticleStatus.PUBLISHED,
+        visibility: ContentVisibility.PUBLIC,
+        publication: { slug: request.params.publicationSlug },
+        publishedAt: { lt: article.publishedAt },
+        id: { not: article.id }
+      },
+      orderBy: { publishedAt: "desc" },
+      select: { title: true, slug: true, contentType: true, publication: { select: { slug: true } } }
+    }) : null,
+    article.publishedAt ? database.article.findFirst({
+      where: {
+        status: ArticleStatus.PUBLISHED,
+        visibility: ContentVisibility.PUBLIC,
+        publication: { slug: request.params.publicationSlug },
+        publishedAt: { gt: article.publishedAt },
+        id: { not: article.id }
+      },
+      orderBy: { publishedAt: "asc" },
+      select: { title: true, slug: true, contentType: true, publication: { select: { slug: true } } }
+    }) : null,
+    database.article.findMany({
+      where: {
+        status: ArticleStatus.PUBLISHED,
+        visibility: ContentVisibility.PUBLIC,
+        id: { not: article.id },
+        OR: [
+          ...(topicIds.length ? [{ topics: { some: { topic: { slug: { in: topicIds } } } } }] : []),
+          { section: article.section }
+        ]
+      },
+      orderBy: { publishedAt: "desc" },
+      take: 3,
+      select: {
+        id: true, title: true, slug: true, contentType: true, publishedAt: true,
+        author: { select: { name: true, username: true } },
+        publication: { select: { name: true, slug: true } }
+      }
+    })
+  ]);
   response.json({
     article: {
       ...publicArticle,
@@ -460,7 +649,10 @@ platformRoutes.get("/public/articles/:publicationSlug/:articleSlug", asyncHandle
       coverImageId: mediaAssets[0]?.id ?? null,
       references,
       bibliography: referenceLinks,
-      topics: topics.map(({ topic }) => topic)
+      topics: topics.map(({ topic }) => topic),
+      prevArticle,
+      nextArticle,
+      relatedArticles
     }
   });
 }));
@@ -495,6 +687,46 @@ platformRoutes.get("/public/authors/:username", asyncHandler(async (request, res
       followingCount: _count.authorFollows,
       accountDeleted: deletedAt !== null
     }
+  });
+}));
+
+platformRoutes.get("/public/authors/:username/followers", asyncHandler(async (request, response) => {
+  const author = await database.user.findFirst({
+    where: { username: request.params.username, deletedAt: null, profileVisibility: { not: "PRIVATE" } },
+    select: { id: true }
+  });
+  if (!author) throw new HttpError(404, "Author not found");
+  const followers = await database.authorFollow.findMany({
+    where: { authorId: author.id },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    include: { follower: { select: { name: true, username: true, avatarUrl: true, profileVisibility: true } } }
+  });
+  response.json({
+    users: followers
+      .map(({ follower }) => follower)
+      .filter((follower) => follower.profileVisibility !== "PRIVATE")
+      .map(({ profileVisibility, ...follower }) => follower)
+  });
+}));
+
+platformRoutes.get("/public/authors/:username/following", asyncHandler(async (request, response) => {
+  const author = await database.user.findFirst({
+    where: { username: request.params.username, deletedAt: null, profileVisibility: { not: "PRIVATE" } },
+    select: { id: true }
+  });
+  if (!author) throw new HttpError(404, "Author not found");
+  const following = await database.authorFollow.findMany({
+    where: { followerId: author.id },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    include: { author: { select: { name: true, username: true, avatarUrl: true, profileVisibility: true } } }
+  });
+  response.json({
+    users: following
+      .map(({ author: followed }) => followed)
+      .filter((followed) => followed.profileVisibility !== "PRIVATE")
+      .map(({ profileVisibility, ...followed }) => followed)
   });
 }));
 
@@ -1216,8 +1448,9 @@ platformRoutes.delete("/articles/:id/bookmark", asyncHandler(async (request, res
 }));
 
 platformRoutes.post("/publications/:id/follow", asyncHandler(async (request, response) => {
+  const identifier = request.params.id;
   const publication = await database.publication.findFirst({
-    where: { OR: [{ id: request.params.id }, { slug: request.params.id }] },
+    where: isUuid(identifier) ? { OR: [{ id: identifier }, { slug: identifier }] } : { slug: identifier },
     select: { id: true, name: true, slug: true, createdById: true }
   });
   if (!publication) throw new HttpError(404, "Publication not found");
@@ -1241,12 +1474,15 @@ platformRoutes.post("/publications/:id/follow", asyncHandler(async (request, res
       }
     });
   }
-  response.status(201).json({ following: true });
+  const followerCount = await database.publicationFollow.count({ where: { publicationId: publication.id } });
+  request.log.info({ action: "publication.follow", publicationId: publication.id }, "Publication followed");
+  response.status(201).json({ following: true, followerCount });
 }));
 
 platformRoutes.delete("/publications/:id/follow", asyncHandler(async (request, response) => {
+  const identifier = request.params.id;
   const publication = await database.publication.findFirst({
-    where: { OR: [{ id: request.params.id }, { slug: request.params.id }] },
+    where: isUuid(identifier) ? { OR: [{ id: identifier }, { slug: identifier }] } : { slug: identifier },
     select: { id: true }
   });
   if (publication) await database.publicationFollow.deleteMany({ where: { userId: request.userId, publicationId: publication.id } });
@@ -1328,6 +1564,250 @@ platformRoutes.get("/reader/follows", asyncHandler(async (request, response) => 
   });
 }));
 
+// Unified follow endpoints (Part 2 contracts)
+platformRoutes.get("/users/following", asyncHandler(async (request, response) => {
+  const [authors, publications, topics] = await Promise.all([
+    database.authorFollow.findMany({
+      where: { followerId: request.userId },
+      include: { author: { select: { name: true, username: true, avatarUrl: true, bio: true } } },
+      orderBy: { createdAt: "desc" }
+    }),
+    database.publicationFollow.findMany({
+      where: { userId: request.userId },
+      include: { publication: { select: { id: true, name: true, slug: true, description: true, kind: true } } },
+      orderBy: { createdAt: "desc" }
+    }),
+    database.topicFollow.findMany({
+      where: { userId: request.userId },
+      include: { topic: { select: { id: true, name: true, slug: true } } },
+      orderBy: { createdAt: "desc" }
+    })
+  ]);
+  response.json({
+    authors: authors.map(({ author }) => author),
+    publications: publications.map(({ publication }) => publication),
+    topics: topics.map(({ topic }) => topic),
+    counts: { authors: authors.length, publications: publications.length, topics: topics.length }
+  });
+}));
+
+platformRoutes.post("/users/follow", asyncHandler(async (request, response) => {
+  const input = z.object({
+    kind: z.enum(["author", "publication", "topic"]),
+    value: z.string().trim().min(1).max(120)
+  }).parse(request.body);
+  if (input.kind === "author") {
+    const author = await database.user.findFirst({ where: { username: input.value, deletedAt: null }, select: { id: true, name: true, username: true } });
+    if (!author) throw new HttpError(404, "Author not found");
+    if (author.id === request.userId) throw new HttpError(400, "You cannot follow yourself");
+    await database.authorFollow.upsert({
+      where: { followerId_authorId: { followerId: request.userId!, authorId: author.id } },
+      update: {},
+      create: { followerId: request.userId!, authorId: author.id }
+    });
+    const followerCount = await database.authorFollow.count({ where: { authorId: author.id } });
+    response.status(201).json({ following: true, followerCount });
+    return;
+  }
+  if (input.kind === "publication") {
+    const pub = await database.publication.findFirst({
+      where: isUuid(input.value) ? { OR: [{ id: input.value }, { slug: input.value }] } : { slug: input.value },
+      select: { id: true }
+    });
+    if (!pub) throw new HttpError(404, "Publication not found");
+    await database.publicationFollow.upsert({
+      where: { userId_publicationId: { userId: request.userId!, publicationId: pub.id } },
+      update: {},
+      create: { userId: request.userId!, publicationId: pub.id }
+    });
+    const followerCount = await database.publicationFollow.count({ where: { publicationId: pub.id } });
+    response.status(201).json({ following: true, followerCount });
+    return;
+  }
+  const topic = await database.topic.findUnique({ where: { slug: input.value }, select: { id: true } });
+  if (!topic) throw new HttpError(404, "Topic not found");
+  await database.topicFollow.upsert({
+    where: { userId_topicId: { userId: request.userId!, topicId: topic.id } },
+    update: {},
+    create: { userId: request.userId!, topicId: topic.id }
+  });
+  const followerCount = await database.topicFollow.count({ where: { topicId: topic.id } });
+  response.status(201).json({ following: true, followerCount });
+}));
+
+platformRoutes.delete("/users/follow", asyncHandler(async (request, response) => {
+  const input = z.object({
+    kind: z.enum(["author", "publication", "topic"]),
+    value: z.string().trim().min(1).max(120)
+  }).parse(request.body && Object.keys(request.body).length ? request.body : request.query);
+  if (input.kind === "author") {
+    const author = await database.user.findUnique({ where: { username: input.value }, select: { id: true } });
+    if (author) await database.authorFollow.deleteMany({ where: { followerId: request.userId, authorId: author.id } });
+  } else if (input.kind === "publication") {
+    const pub = await database.publication.findFirst({
+      where: isUuid(input.value) ? { OR: [{ id: input.value }, { slug: input.value }] } : { slug: input.value },
+      select: { id: true }
+    });
+    if (pub) await database.publicationFollow.deleteMany({ where: { userId: request.userId, publicationId: pub.id } });
+  } else {
+    const topic = await database.topic.findUnique({ where: { slug: input.value }, select: { id: true } });
+    if (topic) await database.topicFollow.deleteMany({ where: { userId: request.userId, topicId: topic.id } });
+  }
+  response.status(204).end();
+}));
+
+platformRoutes.get("/users/suggestions", asyncHandler(async (request, response) => {
+  const [authors, publications, topics] = await Promise.all([
+    database.user.findMany({
+      where: {
+        id: { not: request.userId },
+        deletedAt: null,
+        profileVisibility: "PUBLIC",
+        articles: { some: { status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC } }
+      },
+      take: 6,
+      orderBy: { followedAuthors: { _count: "desc" } },
+      select: {
+        name: true, username: true, avatarUrl: true, bio: true,
+        _count: { select: { followedAuthors: true, articles: { where: { status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC } } } }
+      }
+    }),
+    database.publication.findMany({
+      where: { articles: { some: { status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC } } },
+      take: 6,
+      orderBy: { follows: { _count: "desc" } },
+      select: {
+        id: true, name: true, slug: true, description: true, kind: true,
+        _count: { select: { follows: true, articles: { where: { status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC } } } }
+      }
+    }),
+    database.topic.findMany({
+      where: { articles: { some: { article: { status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC } } } },
+      take: 10,
+      orderBy: { name: "asc" },
+      select: {
+        id: true, name: true, slug: true,
+        _count: { select: { articles: true, follows: true } }
+      }
+    })
+  ]);
+  response.json({ authors, publications, topics });
+}));
+
+platformRoutes.get("/feed", asyncHandler(async (request, response) => {
+  const input = z.object({
+    tab: z.enum(["for-you", "following", "latest", "research", "editorial"]).default("for-you"),
+    topic: z.string().trim().min(1).max(80).optional(),
+    publication: z.string().trim().min(1).max(100).optional(),
+    section: z.nativeEnum(EditorialSection).optional(),
+    author: z.string().trim().min(1).max(30).optional(),
+    since: z.enum(["7d", "30d", "365d"]).optional(),
+    q: z.string().trim().max(100).optional(),
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(12)
+  }).parse(request.query);
+
+  const researchTypes: ContentType[] = [
+    ContentType.RESEARCH_PAPER, ContentType.RESEARCH_NOTE, ContentType.WHITE_PAPER,
+    ContentType.TECHNICAL_REPORT, ContentType.RESEARCH_BRIEF, ContentType.POLICY_BRIEF,
+    ContentType.WORKING_PAPER, ContentType.CASE_STUDY, ContentType.DATASET,
+    ContentType.LITERATURE_REVIEW, ContentType.REVIEW_ARTICLE
+  ];
+  const editorialTypes: ContentType[] = [
+    ContentType.STORY, ContentType.ARTICLE, ContentType.INVESTIGATION,
+    ContentType.INTERVIEW, ContentType.ESSAY, ContentType.ANALYSIS,
+    ContentType.OPINION, ContentType.REVIEW, ContentType.EXPLAINER
+  ];
+
+  const [authorFollows, pubFollows, topicFollows] = await Promise.all([
+    database.authorFollow.findMany({ where: { followerId: request.userId }, select: { authorId: true } }),
+    database.publicationFollow.findMany({ where: { userId: request.userId }, select: { publicationId: true } }),
+    database.topicFollow.findMany({ where: { userId: request.userId }, select: { topicId: true, topic: { select: { name: true } } } })
+  ]);
+  const followedAuthorIds = authorFollows.map((f) => f.authorId);
+  const followedPubIds = pubFollows.map((f) => f.publicationId);
+  const followedTopicIds = topicFollows.map((f) => f.topicId);
+  const followedTopicNames = new Map(topicFollows.map((f) => [f.topicId, f.topic.name]));
+
+  const baseWhere = buildPublicArticleWhere({
+    q: input.q,
+    section: input.section,
+    topic: input.topic,
+    publication: input.publication,
+    author: input.author,
+    since: input.since
+  });
+
+  let where: Record<string, unknown> = { ...baseWhere };
+  if (input.tab === "research") {
+    where = { ...baseWhere, contentType: { in: researchTypes } };
+  } else if (input.tab === "editorial") {
+    where = { ...baseWhere, contentType: { in: editorialTypes } };
+  } else if (input.tab === "following") {
+    const orFilters = [
+      ...(followedAuthorIds.length ? [{ authorId: { in: followedAuthorIds } }] : []),
+      ...(followedPubIds.length ? [{ publicationId: { in: followedPubIds } }] : []),
+      ...(followedTopicIds.length ? [{ topics: { some: { topicId: { in: followedTopicIds } } } }] : [])
+    ];
+    if (!orFilters.length) {
+      response.json({
+        articles: [],
+        tab: input.tab,
+        activeSignals: { authors: 0, publications: 0, topics: 0 },
+        pagination: { page: input.page, pageSize: input.pageSize, total: 0, totalPages: 0 }
+      });
+      return;
+    }
+    where = { AND: [baseWhere, { OR: orFilters }] };
+  }
+
+  const [articles, total] = await Promise.all([
+    database.article.findMany({
+      where: where as never,
+      orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
+      skip: (input.page - 1) * input.pageSize,
+      take: input.pageSize,
+      select: {
+        id: true, authorId: true, publicationId: true, title: true, slug: true, subtitle: true, excerpt: true,
+        publishedAt: true, section: true, format: true, contentType: true, typeMetadata: true,
+        author: { select: { name: true, username: true, avatarUrl: true } },
+        publication: { select: { name: true, slug: true } },
+        topics: { select: { topic: { select: { id: true, name: true, slug: true } } } },
+        _count: { select: { likes: true, reposts: true, comments: { where: { deletedAt: null } } } },
+        mediaAssets: {
+          where: { purpose: MediaPurpose.ARTICLE_IMAGE, isCover: true, scanState: FileScanState.CLEARED },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { id: true }
+        }
+      }
+    }),
+    database.article.count({ where: where as never })
+  ]);
+
+  const enriched = articles.map(({ mediaAssets, authorId, publicationId, ...article }) => {
+    const matchedTopic = article.topics.find(({ topic }) => followedTopicIds.includes(topic.id))?.topic;
+    let why = "Recently published on THANATOS";
+    if (followedAuthorIds.includes(authorId)) why = `You follow ${article.author.name}`;
+    else if (publicationId && followedPubIds.includes(publicationId) && article.publication) why = `You follow ${article.publication.name}`;
+    else if (matchedTopic) why = `Tagged ${followedTopicNames.get(matchedTopic.id) || matchedTopic.name}`;
+    else if (input.tab === "research") why = "Research & scholarly document";
+    else if (input.tab === "editorial") why = "Editorial reporting & analysis";
+    return {
+      ...article,
+      coverImageId: mediaAssets[0]?.id ?? null,
+      recommendationReason: why
+    };
+  });
+
+  response.json({
+    articles: enriched,
+    tab: input.tab,
+    activeSignals: { authors: followedAuthorIds.length, publications: followedPubIds.length, topics: followedTopicIds.length },
+    pagination: { page: input.page, pageSize: input.pageSize, total, totalPages: Math.ceil(total / input.pageSize) }
+  });
+}));
+
 platformRoutes.get("/notifications", asyncHandler(async (request, response) => {
   const notificationsList = await database.notification.findMany({
     where: { userId: request.userId },
@@ -1351,6 +1831,23 @@ platformRoutes.post("/notifications/read", asyncHandler(async (request, response
   response.status(204).end();
 }));
 
+platformRoutes.post("/notifications/read-all", asyncHandler(async (request, response) => {
+  await database.notification.updateMany({
+    where: { userId: request.userId, readAt: null },
+    data: { readAt: new Date() }
+  });
+  response.status(204).end();
+}));
+
+platformRoutes.post("/notifications/:id/read", asyncHandler(async (request, response) => {
+  const id = z.string().uuid().parse(request.params.id);
+  await database.notification.updateMany({
+    where: { id, userId: request.userId, readAt: null },
+    data: { readAt: new Date() }
+  });
+  response.status(204).end();
+}));
+
 platformRoutes.get("/messages/conversations", asyncHandler(async (request, response) => {
   const participants = await database.conversationParticipant.findMany({
     where: { userId: request.userId!, hiddenAt: null },
@@ -1358,7 +1855,7 @@ platformRoutes.get("/messages/conversations", asyncHandler(async (request, respo
       conversation: {
         include: {
           participants: { where: { hiddenAt: null }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } } },
-          messages: { where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, bodyCipher: true, senderId: true, createdAt: true } }
+          messages: { where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, bodyCipher: true, e2eCiphertext: true, e2eNonce: true, e2eAlgorithm: true, senderId: true, createdAt: true } }
         }
       }
     },
@@ -1375,12 +1872,15 @@ platformRoutes.get("/messages/conversations", asyncHandler(async (request, respo
         (!lastReadAt || message.createdAt > lastReadAt)
       ).length,
       participants: conversation.participants.map(({ user }) => user),
-      lastMessage: conversation.messages[0] ? {
+      lastMessage: conversation.messages[0] ? serializeMessageRecord({
         id: conversation.messages[0].id,
         senderId: conversation.messages[0].senderId,
-        body: decrypt(conversation.messages[0].bodyCipher),
+        bodyCipher: conversation.messages[0].bodyCipher,
+        e2eCiphertext: conversation.messages[0].e2eCiphertext,
+        e2eNonce: conversation.messages[0].e2eNonce,
+        e2eAlgorithm: conversation.messages[0].e2eAlgorithm,
         createdAt: conversation.messages[0].createdAt
-      } : null
+      }) : null
     }))
   });
 }));
@@ -1426,7 +1926,7 @@ platformRoutes.post("/messages/conversations", authRateLimit("message-create", 3
 }));
 
 platformRoutes.get("/messages/conversations/:id", asyncHandler(async (request, response) => {
-  const conversationId = z.string().uuid().parse(request.params.id);
+  const conversationId = parseUuidParam(request.params.id, "Conversation ID");
   const membership = await database.conversationParticipant.findUnique({
     where: { conversationId_userId: { conversationId, userId: request.userId! } },
     include: {
@@ -1447,20 +1947,34 @@ platformRoutes.get("/messages/conversations/:id", asyncHandler(async (request, r
     conversation: {
       id: membership.conversation.id,
       participants: membership.conversation.participants.map(({ user }) => user),
-      messages: membership.conversation.messages.map(({ bodyCipher, ...message }) => ({ ...message, body: decrypt(bodyCipher) }))
+      messages: membership.conversation.messages.map((message) => serializeMessageRecord(message))
     }
   });
 }));
 
 platformRoutes.post("/messages/conversations/:id/messages", authRateLimit("message-send", 60, 60), asyncHandler(async (request, response) => {
-  const conversationId = z.string().uuid().parse(request.params.id);
-  const input = z.object({ body: z.string().trim().min(1).max(5000) }).parse(request.body);
+  const conversationId = parseUuidParam(request.params.id, "Conversation ID");
+  const input = messageCreateSchema.parse(request.body);
   const membership = await database.conversationParticipant.findUnique({
     where: { conversationId_userId: { conversationId, userId: request.userId! } }
   });
   if (!membership || membership.hiddenAt) throw new HttpError(404, "Conversation not found");
+  const isE2e = "e2eCiphertext" in input;
   const message = await database.message.create({
-    data: { conversationId, senderId: request.userId!, bodyCipher: encrypt(input.body) },
+    data: isE2e
+      ? {
+          conversationId,
+          senderId: request.userId!,
+          bodyCipher: "",
+          e2eCiphertext: input.e2eCiphertext,
+          e2eNonce: input.e2eNonce,
+          e2eAlgorithm: input.e2eAlgorithm
+        }
+      : {
+          conversationId,
+          senderId: request.userId!,
+          bodyCipher: encrypt(input.body)
+        },
     include: { sender: { select: { id: true, name: true, username: true, avatarUrl: true } } }
   });
   await database.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
@@ -1473,13 +1987,23 @@ platformRoutes.post("/messages/conversations/:id/messages", authRateLimit("messa
       data: {
         userId: recipient.userId,
         type: "NEW_MESSAGE",
-        title: "New private message",
+        title: isE2e ? "New encrypted message" : "New private message",
         body: message.sender.name,
-        href: `/messages/${conversationId}`
+        href: `/messages?conversation=${conversationId}`
       }
     });
   }
-  response.status(201).json({ message: { id: message.id, sender: message.sender, body: input.body, createdAt: message.createdAt } });
+  response.status(201).json({
+    message: {
+      id: message.id,
+      sender: message.sender,
+      body: isE2e ? "" : input.body,
+      e2eCiphertext: isE2e ? input.e2eCiphertext : "",
+      e2eNonce: isE2e ? input.e2eNonce : "",
+      e2eAlgorithm: isE2e ? input.e2eAlgorithm : "",
+      createdAt: message.createdAt
+    }
+  });
 }));
 
 platformRoutes.delete("/messages/conversations/:id", asyncHandler(async (request, response) => {
@@ -1491,6 +2015,182 @@ platformRoutes.delete("/messages/conversations/:id", asyncHandler(async (request
   await database.conversationParticipant.update({
     where: { conversationId_userId: { conversationId, userId: request.userId! } },
     data: { hiddenAt: new Date() }
+  });
+  response.status(204).end();
+}));
+
+platformRoutes.post("/messages/conversations/:id/read", asyncHandler(async (request, response) => {
+  const conversationId = z.string().uuid().parse(request.params.id);
+  const membership = await database.conversationParticipant.findUnique({
+    where: { conversationId_userId: { conversationId, userId: request.userId! } }
+  });
+  if (!membership || membership.hiddenAt) throw new HttpError(404, "Conversation not found");
+  await database.conversationParticipant.update({
+    where: { conversationId_userId: { conversationId, userId: request.userId! } },
+    data: { lastReadAt: new Date() }
+  });
+  response.status(204).end();
+}));
+
+// Canonical /conversations aliases (Part 2 contracts)
+platformRoutes.get("/conversations", asyncHandler(async (request, response) => {
+  const participants = await database.conversationParticipant.findMany({
+    where: { userId: request.userId!, hiddenAt: null },
+    include: {
+      conversation: {
+        include: {
+          participants: { where: { hiddenAt: null }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } } },
+          messages: { where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, bodyCipher: true, e2eCiphertext: true, e2eNonce: true, e2eAlgorithm: true, senderId: true, createdAt: true } }
+        }
+      }
+    },
+    orderBy: { conversation: { updatedAt: "desc" } },
+    take: 50
+  });
+  response.json({
+    conversations: participants.map(({ conversation, lastReadAt }) => ({
+      id: conversation.id,
+      updatedAt: conversation.updatedAt,
+      lastReadAt,
+      unreadCount: conversation.messages.filter((message) =>
+        message.senderId !== request.userId && (!lastReadAt || message.createdAt > lastReadAt)
+      ).length,
+      participants: conversation.participants.map(({ user }) => user),
+      lastMessage: conversation.messages[0] ? serializeMessageRecord({
+        id: conversation.messages[0].id,
+        senderId: conversation.messages[0].senderId,
+        bodyCipher: conversation.messages[0].bodyCipher,
+        e2eCiphertext: conversation.messages[0].e2eCiphertext,
+        e2eNonce: conversation.messages[0].e2eNonce,
+        e2eAlgorithm: conversation.messages[0].e2eAlgorithm,
+        createdAt: conversation.messages[0].createdAt
+      }) : null
+    }))
+  });
+}));
+
+platformRoutes.post("/conversations", authRateLimit("message-create", 30, 60), asyncHandler(async (request, response) => {
+  const input = z.object({ username: z.string().trim().toLowerCase().min(3).max(30).regex(/^[a-z0-9_-]+$/) }).parse(request.body);
+  const currentUser = await database.user.findUnique({ where: { id: request.userId! }, select: { username: true } });
+  if (input.username === currentUser?.username) throw new HttpError(400, "A direct conversation requires another account");
+  const recipient = await database.user.findFirst({
+    where: { username: input.username, deletedAt: null },
+    select: { id: true, name: true, username: true, avatarUrl: true }
+  });
+  if (!recipient) throw new HttpError(404, "User not found");
+  const existing = await database.conversationParticipant.findMany({
+    where: { userId: request.userId!, conversation: { participants: { some: { userId: recipient.id } } } },
+    include: { conversation: { include: { participants: true } } }
+  });
+  const found = existing.find(({ conversation }) =>
+    conversation.participants.length === 2 &&
+    conversation.participants.some((p) => p.userId === recipient.id)
+  )?.conversation;
+  if (found) {
+    await database.conversationParticipant.updateMany({
+      where: { conversationId: found.id, userId: { in: [request.userId!, recipient.id] } },
+      data: { hiddenAt: null }
+    });
+    response.json({ conversation: { id: found.id, participant: recipient } });
+    return;
+  }
+  const created = await database.conversation.create({
+    data: { participants: { create: [{ userId: request.userId! }, { userId: recipient.id }] } }
+  });
+  request.log.info({ action: "conversation.create", conversationId: created.id }, "Conversation created");
+  response.status(201).json({ conversation: { id: created.id, participant: recipient } });
+}));
+
+platformRoutes.get("/conversations/:id/messages", asyncHandler(async (request, response) => {
+  const conversationId = parseUuidParam(request.params.id, "Conversation ID");
+  const input = z.object({
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(50)
+  }).parse(request.query);
+  const membership = await database.conversationParticipant.findUnique({
+    where: { conversationId_userId: { conversationId, userId: request.userId! } }
+  });
+  if (!membership || membership.hiddenAt) throw new HttpError(404, "Conversation not found");
+  const [messages, total] = await Promise.all([
+    database.message.findMany({
+      where: { conversationId, deletedAt: null },
+      orderBy: { createdAt: "asc" },
+      skip: (input.page - 1) * input.pageSize,
+      take: input.pageSize,
+      include: { sender: { select: { id: true, name: true, username: true, avatarUrl: true } } }
+    }),
+    database.message.count({ where: { conversationId, deletedAt: null } })
+  ]);
+  response.json({
+    messages: messages.map((message) => serializeMessageRecord(message)),
+    pagination: { page: input.page, pageSize: input.pageSize, total, totalPages: Math.ceil(total / input.pageSize) }
+  });
+}));
+
+platformRoutes.post("/conversations/:id/messages", authRateLimit("message-send", 60, 60), asyncHandler(async (request, response) => {
+  const conversationId = parseUuidParam(request.params.id, "Conversation ID");
+  const input = messageCreateSchema.parse(request.body);
+  const membership = await database.conversationParticipant.findUnique({
+    where: { conversationId_userId: { conversationId, userId: request.userId! } }
+  });
+  if (!membership || membership.hiddenAt) throw new HttpError(404, "Conversation not found");
+  const isE2e = "e2eCiphertext" in input;
+  const message = await database.message.create({
+    data: isE2e
+      ? {
+          conversationId,
+          senderId: request.userId!,
+          bodyCipher: "",
+          e2eCiphertext: input.e2eCiphertext,
+          e2eNonce: input.e2eNonce,
+          e2eAlgorithm: input.e2eAlgorithm
+        }
+      : {
+          conversationId,
+          senderId: request.userId!,
+          bodyCipher: encrypt(input.body)
+        },
+    include: { sender: { select: { id: true, name: true, username: true, avatarUrl: true } } }
+  });
+  await database.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
+  const recipient = await database.conversationParticipant.findFirst({
+    where: { conversationId, userId: { not: request.userId! }, hiddenAt: null },
+    include: { user: { select: { id: true, inAppNotifications: true } } }
+  });
+  if (recipient?.user.inAppNotifications) {
+    await database.notification.create({
+      data: {
+        userId: recipient.userId,
+        type: "NEW_MESSAGE",
+        title: isE2e ? "New encrypted message" : "New private message",
+        body: message.sender.name,
+        href: `/messages?conversation=${conversationId}`
+      }
+    });
+  }
+  request.log.info({ action: "message.send", conversationId, e2e: isE2e }, "Message sent");
+  response.status(201).json({
+    message: {
+      id: message.id,
+      sender: message.sender,
+      body: isE2e ? "" : input.body,
+      e2eCiphertext: isE2e ? input.e2eCiphertext : "",
+      e2eNonce: isE2e ? input.e2eNonce : "",
+      e2eAlgorithm: isE2e ? input.e2eAlgorithm : "",
+      createdAt: message.createdAt
+    }
+  });
+}));
+
+platformRoutes.post("/conversations/:id/read", asyncHandler(async (request, response) => {
+  const conversationId = parseUuidParam(request.params.id, "Conversation ID");
+  const membership = await database.conversationParticipant.findUnique({
+    where: { conversationId_userId: { conversationId, userId: request.userId! } }
+  });
+  if (!membership || membership.hiddenAt) throw new HttpError(404, "Conversation not found");
+  await database.conversationParticipant.update({
+    where: { conversationId_userId: { conversationId, userId: request.userId! } },
+    data: { lastReadAt: new Date() }
   });
   response.status(204).end();
 }));
@@ -1890,45 +2590,6 @@ platformRoutes.patch("/articles/:id", asyncHandler(async (request, response) => 
     });
   });
 
-  platformRoutes.get("/public/authors/:username/followers", asyncHandler(async (request, response) => {
-    const author = await database.user.findFirst({
-      where: { username: request.params.username, deletedAt: null, profileVisibility: { not: "PRIVATE" } },
-      select: { id: true }
-    });
-    if (!author) throw new HttpError(404, "Author not found");
-    const followers = await database.authorFollow.findMany({
-      where: { authorId: author.id },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      include: { follower: { select: { name: true, username: true, avatarUrl: true, profileVisibility: true } } }
-    });
-    response.json({
-      users: followers
-        .map(({ follower }) => follower)
-        .filter((follower) => follower.profileVisibility !== "PRIVATE")
-        .map(({ profileVisibility, ...follower }) => follower)
-    });
-  }));
-
-  platformRoutes.get("/public/authors/:username/following", asyncHandler(async (request, response) => {
-    const author = await database.user.findFirst({
-      where: { username: request.params.username, deletedAt: null, profileVisibility: { not: "PRIVATE" } },
-      select: { id: true }
-    });
-    if (!author) throw new HttpError(404, "Author not found");
-    const following = await database.authorFollow.findMany({
-      where: { followerId: author.id },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      include: { author: { select: { name: true, username: true, avatarUrl: true, profileVisibility: true } } }
-    });
-    response.json({
-      users: following
-        .map(({ author: followed }) => followed)
-        .filter((followed) => followed.profileVisibility !== "PRIVATE")
-        .map(({ profileVisibility, ...followed }) => followed)
-    });
-  }));
   const { mediaAssets, topics: updatedTopics, ...updatedArticle } = updated;
   response.json({
     article: {
@@ -1938,6 +2599,43 @@ platformRoutes.patch("/articles/:id", asyncHandler(async (request, response) => 
       topics: updatedTopics.map(({ topic }) => topic)
     }
   });
+}));
+
+platformRoutes.post("/articles/:id/duplicate", asyncHandler(async (request, response) => {
+  const source = await database.article.findUnique({ where: { id: request.params.id } });
+  if (!source || source.authorId !== request.userId) throw new HttpError(404, "Article not found");
+  const copy = await database.article.create({
+    data: {
+      title: `${source.title} (Copy)`.slice(0, 240),
+      subtitle: source.subtitle,
+      excerpt: source.excerpt,
+      bodyCipher: source.bodyCipher,
+      contentType: source.contentType,
+      visibility: source.visibility,
+      typeMetadata: source.typeMetadata as never,
+      section: source.section,
+      format: source.format,
+      publicationId: source.publicationId,
+      projectId: source.projectId,
+      investigationId: source.investigationId,
+      slug: `${slugify(source.title)}-${crypto.randomUUID().slice(0, 8)}`,
+      authorId: request.userId!,
+      status: ArticleStatus.DRAFT
+    }
+  });
+  request.log.info({ action: "article.duplicate", sourceId: source.id, copyId: copy.id }, "Article duplicated");
+  response.status(201).json({ article: { ...copy, body: sanitizeArticleBody(decrypt(copy.bodyCipher)) } });
+}));
+
+platformRoutes.post("/articles/:id/archive", asyncHandler(async (request, response) => {
+  const article = await database.article.findUnique({ where: { id: request.params.id } });
+  if (!article || article.authorId !== request.userId) throw new HttpError(404, "Article not found");
+  const updated = await database.article.update({
+    where: { id: article.id },
+    data: { status: ArticleStatus.ARCHIVED }
+  });
+  request.log.info({ action: "article.archive", articleId: article.id }, "Article archived");
+  response.json({ article: { id: updated.id, status: updated.status } });
 }));
 
 platformRoutes.delete("/articles/:id", asyncHandler(async (request, response) => {
@@ -2095,22 +2793,51 @@ platformRoutes.get("/submissions", asyncHandler(async (request, response) => {
 }));
 
 platformRoutes.get("/editorial/submissions", asyncHandler(async (request, response) => {
-  const publicationIds = await database.publicationMember.findMany({
+  const input = z.object({
+    status: z.enum(["SUBMITTED", "IN_REVIEW", "REVISION_REQUESTED", "APPROVED", "REJECTED", "PUBLISHED"]).optional(),
+    publicationId: z.string().uuid().optional(),
+    q: z.string().trim().max(100).optional()
+  }).parse(request.query);
+  const memberships = await database.publicationMember.findMany({
     where: { userId: request.userId, role: { in: [MemberRole.OWNER, MemberRole.EDITOR] } },
     select: { publicationId: true }
   });
+  const allowedPublicationIds = memberships.map(({ publicationId }) => publicationId);
+  const targetIds = input.publicationId
+    ? allowedPublicationIds.filter((id) => id === input.publicationId)
+    : allowedPublicationIds;
   const submissions = await database.submission.findMany({
-    where: { publicationId: { in: publicationIds.map(({ publicationId }) => publicationId) } },
+    where: {
+      publicationId: { in: targetIds },
+      ...(input.status ? { status: input.status as SubmissionStatus } : {}),
+      ...(input.q ? { article: { title: { contains: input.q, mode: "insensitive" } } } : {})
+    },
     include: {
-      publication: { select: { name: true } },
-      article: { select: { id: true, title: true, subtitle: true, excerpt: true, bodyCipher: true, author: { select: { name: true } } } },
+      publication: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          members: {
+            where: { role: { in: [MemberRole.OWNER, MemberRole.EDITOR] } },
+            select: { user: { select: { id: true, name: true, username: true } }, role: true }
+          }
+        }
+      },
+      article: { select: { id: true, slug: true, contentType: true, status: true, title: true, subtitle: true, excerpt: true, bodyCipher: true, author: { select: { name: true, username: true } } } },
       comments: { include: { author: { select: { name: true } } }, orderBy: { createdAt: "desc" } }
     },
     orderBy: { submittedAt: "desc" }
   });
   response.json({
-    submissions: submissions.map(({ article, ...submission }) => ({
+    submissions: submissions.map(({ article, publication, ...submission }) => ({
       ...submission,
+      publication: {
+        id: publication.id,
+        name: publication.name,
+        slug: publication.slug,
+        editors: publication.members.map((m) => ({ ...m.user, role: m.role }))
+      },
       article: { ...article, body: decrypt(article.bodyCipher), bodyCipher: undefined }
     }))
   });
@@ -2118,19 +2845,20 @@ platformRoutes.get("/editorial/submissions", asyncHandler(async (request, respon
 
 platformRoutes.patch("/editorial/submissions/:id", asyncHandler(async (request, response) => {
   const input = z.object({
-    status: z.enum(["IN_REVIEW", "REVISION_REQUESTED", "APPROVED", "REJECTED"]),
+    status: z.enum(["IN_REVIEW", "REVISION_REQUESTED", "APPROVED", "REJECTED", "REOPENED"]),
     comment: z.string().max(5000).optional()
   }).parse(request.body);
   const submission = await database.submission.findUnique({ where: { id: request.params.id } });
   if (!submission) throw new HttpError(404, "Submission not found");
   await requirePublicationRole(request.userId!, submission.publicationId, [MemberRole.OWNER, MemberRole.EDITOR]);
-  const status = input.status as SubmissionStatus;
+  const normalizedStatus = input.status === "REOPENED" ? "IN_REVIEW" : input.status;
+  const status = normalizedStatus as SubmissionStatus;
   const articleStatus = ({
     IN_REVIEW: ArticleStatus.IN_REVIEW,
     REVISION_REQUESTED: ArticleStatus.REVISION_REQUESTED,
     APPROVED: ArticleStatus.APPROVED,
     REJECTED: ArticleStatus.DRAFT
-  } satisfies Record<typeof input.status, ArticleStatus>)[input.status];
+  } satisfies Record<typeof normalizedStatus, ArticleStatus>)[normalizedStatus];
   const updated = await database.$transaction(async (tx) => {
     const changed = await tx.submission.update({ where: { id: submission.id }, data: { status } });
     await tx.article.update({ where: { id: submission.articleId }, data: { status: articleStatus } });
@@ -2289,12 +3017,23 @@ platformRoutes.post("/articles/:id/schedule", asyncHandler(async (request, respo
 platformRoutes.post("/articles/:id/publish", asyncHandler(async (request, response) => {
   const article = await database.article.findUnique({ where: { id: request.params.id } });
   if (!article) throw new HttpError(404, "Article not found");
-  if (article.authorId !== request.userId && article.publicationId) {
+  if (article.authorId !== request.userId) {
+    if (!article.publicationId) throw new HttpError(404, "Article not found");
     await requirePublicationRole(request.userId!, article.publicationId, [MemberRole.OWNER, MemberRole.EDITOR]);
   }
-  if (article.authorId !== request.userId) throw new HttpError(404, "Article not found");
+  const pubRecord = article.publicationId
+    ? await database.publication.findUnique({ where: { id: article.publicationId }, select: { slug: true } })
+    : null;
   if (article.status === ArticleStatus.PUBLISHED) {
-    response.json({ article: { id: article.id, slug: article.slug, publishedAt: article.publishedAt } });
+    response.json({
+      article: {
+        id: article.id,
+        slug: article.slug,
+        contentType: article.contentType,
+        publishedAt: article.publishedAt,
+        publication: pubRecord
+      }
+    });
     return;
   }
   if (article.publicationId && article.status !== ArticleStatus.APPROVED) {
@@ -2368,7 +3107,16 @@ platformRoutes.post("/articles/:id/publish", asyncHandler(async (request, respon
       }))
     });
   }
-  response.status(200).json({ article: { id: published.id, slug: published.slug, publishedAt: published.publishedAt } });
+  request.log.info({ action: "article.publish", articleId: published.id }, "Article published");
+  response.status(200).json({
+    article: {
+      id: published.id,
+      slug: published.slug,
+      contentType: published.contentType,
+      publishedAt: published.publishedAt,
+      publication: pubRecord
+    }
+  });
 }));
 
 platformRoutes.post("/articles/:id/unpublish", asyncHandler(async (request, response) => {

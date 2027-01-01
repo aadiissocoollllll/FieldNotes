@@ -1,127 +1,365 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { decryptPrivateText, encryptPrivateText } from "@/lib/e2e";
+import { authorHref } from "@/lib/links";
+import {
+  ConversationList,
+  MessageComposer,
+  MessageList,
+  type ConversationSummary,
+  type MessageParticipant,
+  type ThreadMessage
+} from "@/components/messages";
 
-type Participant = { id: string; name: string; username: string; avatarUrl: string | null };
-type ConversationSummary = { id: string; updatedAt: string; unreadCount: number; participants: Participant[]; lastMessage: { id: string; senderId: string; body: string; createdAt: string } | null };
-type ConversationDetail = { id: string; participants: Participant[]; messages: { id: string; sender: Participant; body: string; createdAt: string }[] };
+type ConversationDetail = {
+  id: string;
+  participants: MessageParticipant[];
+  messages: ThreadMessage[];
+};
 
-export function MessagesPage() {
+async function decryptThreadMessages(items: ThreadMessage[]): Promise<ThreadMessage[]> {
+  return Promise.all(
+    items.map(async (message) => {
+      if (!message.e2eCiphertext || !message.e2eNonce) {
+        return { ...message, decryptFailed: false, status: "sent" as const };
+      }
+      try {
+        const plaintext = await decryptPrivateText(message.e2eCiphertext, message.e2eNonce);
+        return { ...message, body: plaintext, decryptFailed: false, status: "sent" as const };
+      } catch {
+        return { ...message, body: "", decryptFailed: true, status: "sent" as const };
+      }
+    })
+  );
+}
+
+function MessagesWorkspace() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeId, setActiveId] = useState("");
-  const [conversation, setConversation] = useState<ConversationDetail | null>(null);
-  const [recipient, setRecipient] = useState("");
-  const [body, setBody] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [activePeer, setActivePeer] = useState<MessageParticipant | null>(null);
+  const [messages, setMessages] = useState<ThreadMessage[]>([]);
+  const [loadingList, setLoadingList] = useState(true);
+  const [loadingThread, setLoadingThread] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [encryptOnDevice, setEncryptOnDevice] = useState(false);
+  const [listError, setListError] = useState("");
+  const [sendError, setSendError] = useState("");
+  const pollDelayRef = useRef(5000);
 
-  async function loadConversations() {
-    const result = await api<{ conversations: ConversationSummary[] }>("/messages/conversations");
-    setConversations(result.conversations);
+  const recipientParam = searchParams.get("recipient") || "";
+
+  useEffect(() => {
+    if (!activeId) return;
+    try {
+      setEncryptOnDevice(localStorage.getItem(`thanatos:msg-e2e:${activeId}`) === "1");
+    } catch {
+      setEncryptOnDevice(false);
+    }
+  }, [activeId]);
+
+  function toggleEncryptOnDevice(next: boolean) {
+    setEncryptOnDevice(next);
+    if (!activeId) return;
+    try {
+      localStorage.setItem(`thanatos:msg-e2e:${activeId}`, next ? "1" : "0");
+    } catch {
+      // ignore storage failures
+    }
   }
+
+  const loadConversations = useCallback(async (silent = false) => {
+    try {
+      const result = await api<{ conversations: ConversationSummary[] }>("/conversations");
+      setConversations(result.conversations);
+      if (!silent) setListError("");
+      pollDelayRef.current = 5000;
+      return result.conversations;
+    } catch (problem) {
+      if (!silent) {
+        setListError(problem instanceof ApiError ? problem.message : "Messages could not be loaded.");
+      }
+      pollDelayRef.current = Math.min(30000, pollDelayRef.current * 1.6);
+      return null;
+    }
+  }, []);
+
+  const openConversation = useCallback(async (id: string, silent = false) => {
+    setActiveId(id);
+    if (!silent) {
+      setLoadingThread(true);
+      setSendError("");
+    }
+    try {
+      const result = await api<{ conversation: ConversationDetail }>(`/messages/conversations/${id}`);
+      const peer = result.conversation.participants.find((p) => p.id !== user?.id) || result.conversation.participants[0] || null;
+      setActivePeer(peer);
+      setMessages(await decryptThreadMessages(result.conversation.messages));
+      await api(`/conversations/${id}/read`, { method: "POST" }).catch(() => undefined);
+      setConversations((current) => current.map((c) => c.id === id ? { ...c, unreadCount: 0 } : c));
+      window.dispatchEvent(new Event("thanatos:inbox-updated"));
+      pollDelayRef.current = 5000;
+    } catch (problem) {
+      if (!silent) {
+        setSendError(problem instanceof ApiError ? problem.message : "Conversation could not be loaded.");
+      }
+      pollDelayRef.current = Math.min(30000, pollDelayRef.current * 1.6);
+    } finally {
+      if (!silent) setLoadingThread(false);
+    }
+  }, [user?.id]);
 
   useEffect(() => {
     if (authLoading) return;
-    if (!user) { router.replace("/signin"); return; }
-    const conversationId = searchParams.get("conversation");
-    const recipient = searchParams.get("recipient");
-    if (recipient) setRecipient(recipient);
-    loadConversations()
-      .then(() => { if (conversationId) void openConversation(conversationId); })
-      .catch((problem) => setError(problem instanceof ApiError ? problem.message : "Messages could not be loaded."))
-      .finally(() => setLoading(false));
-  }, [authLoading, user, router, searchParams]);
-
-  async function openConversation(id: string) {
-    setActiveId(id);
-    setError("");
-    try {
-      const result = await api<{ conversation: ConversationDetail }>(`/messages/conversations/${id}`);
-      setConversation(result.conversation);
-      window.dispatchEvent(new Event("thanatos:inbox-updated"));
-    } catch (problem) {
-      setError(problem instanceof ApiError ? problem.message : "Conversation could not be loaded.");
+    if (!user) {
+      router.replace("/signin?next=/messages");
+      return;
     }
-  }
+    const conversationParam = searchParams.get("conversation");
+    void loadConversations()
+      .then((list) => {
+        if (conversationParam) {
+          void openConversation(conversationParam);
+        } else if (list && list.length > 0 && !activeId) {
+          // Leave unselected until the user picks a thread
+        }
+      })
+      .finally(() => setLoadingList(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, user, router]);
 
-  async function createConversation(event: FormEvent) {
-    event.preventDefault();
-    setError("");
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    let timer: number | undefined;
+
+    const tick = async () => {
+      if (cancelled) return;
+      if (document.visibilityState === "visible") {
+        await loadConversations(true);
+        if (activeId) {
+          const data = await api<{ messages: ThreadMessage[] }>(`/conversations/${activeId}/messages`).catch(() => null);
+          if (data && !cancelled) {
+            const decrypted = await decryptThreadMessages(data.messages);
+            if (!cancelled) {
+              setMessages((current) => {
+                const pending = current.filter((m) => m.status === "sending" || m.status === "failed");
+                return [...decrypted, ...pending];
+              });
+            }
+          }
+        }
+      }
+      if (!cancelled) {
+        timer = window.setTimeout(() => { void tick(); }, pollDelayRef.current);
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        pollDelayRef.current = 5000;
+        void loadConversations(true);
+      }
+    };
+
+    timer = window.setTimeout(() => { void tick(); }, pollDelayRef.current);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [user, activeId, loadConversations]);
+
+  async function handleCreateConversation(username: string) {
+    setCreating(true);
+    setListError("");
     try {
-      const result = await api<{ conversation: { id: string } }>("/messages/conversations", {
+      const result = await api<{ conversation: { id: string } }>("/conversations", {
         method: "POST",
-        body: JSON.stringify({ username: recipient.trim().replace(/^@/, "") })
+        body: JSON.stringify({ username })
       });
-      setRecipient("");
       await loadConversations();
       await openConversation(result.conversation.id);
     } catch (problem) {
-      setError(problem instanceof ApiError ? problem.message : "Conversation could not be created.");
+      setListError(problem instanceof ApiError ? problem.message : "Could not start conversation.");
+    } finally {
+      setCreating(false);
     }
   }
 
-  async function sendMessage(event: FormEvent) {
-    event.preventDefault();
-    if (!activeId || !body.trim()) return;
-    setError("");
+  async function handleSend(body: string, retryId?: string) {
+    if (!activeId || !user) return;
+    const tempId = retryId || `temp-${Date.now()}`;
+    const optimistic: ThreadMessage = {
+      id: tempId,
+      body,
+      e2eCiphertext: encryptOnDevice ? "pending" : "",
+      createdAt: new Date().toISOString(),
+      sender: { id: user.id, name: user.name, username: user.username, avatarUrl: user.avatarUrl },
+      status: "sending"
+    };
+
+    setSendError("");
+    setSending(true);
+    setMessages((current) =>
+      retryId
+        ? current.map((m) => m.id === retryId ? { ...m, status: "sending" } : m)
+        : [...current, optimistic]
+    );
+
     try {
-      await api(`/messages/conversations/${activeId}/messages`, {
+      let payload: Record<string, string>;
+      if (encryptOnDevice) {
+        const encrypted = await encryptPrivateText(body);
+        payload = {
+          e2eCiphertext: encrypted.ciphertext,
+          e2eNonce: encrypted.nonce,
+          e2eAlgorithm: "AES-GCM"
+        };
+      } else {
+        payload = { body };
+      }
+
+      const result = await api<{ message: ThreadMessage }>(`/conversations/${activeId}/messages`, {
         method: "POST",
-        body: JSON.stringify({ body: body.trim() })
+        body: JSON.stringify(payload)
       });
+      setMessages((current) => current.map((m) =>
+        m.id === tempId
+          ? {
+              ...result.message,
+              body,
+              decryptFailed: false,
+              status: "sent"
+            }
+          : m
+      ));
+      await loadConversations(true);
       window.dispatchEvent(new Event("thanatos:inbox-updated"));
-      setBody("");
-      await openConversation(activeId);
-      await loadConversations();
     } catch (problem) {
-      setError(problem instanceof ApiError ? problem.message : "Message could not be sent.");
+      setMessages((current) => current.map((m) => m.id === tempId ? { ...m, status: "failed" } : m));
+      setSendError(problem instanceof ApiError ? problem.message : "Message could not be sent. Retry or check your connection.");
+    } finally {
+      setSending(false);
     }
   }
 
-  if (authLoading || loading) return <div className="page-loading">Loading messages…</div>;
+  if (authLoading || loadingList) {
+    return (
+      <main className="messages-workspace" aria-label="Loading messages">
+        <aside className="messages-pane-list" style={{ padding: "1rem", gap: "0.75rem" }}>
+          <div className="tn-skeleton" style={{ height: 48 }} />
+          <div className="tn-skeleton" style={{ height: 64 }} />
+          <div className="tn-skeleton" style={{ height: 64 }} />
+          <div className="tn-skeleton" style={{ height: 64 }} />
+        </aside>
+        <section className="messages-pane-thread" style={{ justifyContent: "center", alignItems: "center" }}>
+          <p style={{ color: "var(--fg-muted)" }}>Loading your inbox…</p>
+        </section>
+      </main>
+    );
+  }
+
   return (
-    <main className="messages-page">
-      <aside className="conversation-list">
-        <header><span className="eyebrow">PRIVATE MESSAGES</span><h1>Conversations</h1></header>
-        <form onSubmit={createConversation} className="conversation-create">
-          <label htmlFor="message-recipient">Start a private conversation</label>
-          <div><input id="message-recipient" value={recipient} onChange={(event) => setRecipient(event.target.value)} placeholder="@username" required /><button type="submit" aria-label="Start conversation">Start</button></div>
-        </form>
-        {conversations.length === 0 ? <div className="empty-state"><h2>No conversations</h2><p>Start with a THANATOS username.</p></div> : conversations.map((item) => {
-          const participant = item.participants.find((value) => value.id !== user?.id) || item.participants[0];
-          return (
-            <button type="button" className={item.id === activeId ? "conversation-row active" : "conversation-row"} key={item.id} onClick={() => void openConversation(item.id)}>
-              <span className="avatar">{participant?.name.slice(0, 1).toUpperCase()}</span>
-              <span><b>{participant?.name || "Conversation"}{item.unreadCount > 0 && <em className="conversation-unread">{item.unreadCount}</em>}</b><small>{item.lastMessage?.body || "No messages yet"}</small></span>
-            </button>
-          );
-        })}
-      </aside>
-      <section className="conversation-thread" aria-live="polite">
-        {error && <div className="notice notice-error" role="alert">{error}</div>}
-        {!conversation ? <div className="empty-state"><span className="empty-icon">▱</span><h2>Select a conversation</h2><p>Choose a conversation or start one by username.</p></div> : <>
-          <header><h2>{conversation.participants.find((participant) => participant.id !== user?.id)?.name || "Conversation"}</h2></header>
-          <div className="message-history">{conversation.messages.length === 0 ? <p className="empty-state">No messages yet.</p> : conversation.messages.map((message) => <article className={message.sender.id === user?.id ? "message message-own" : "message"} key={message.id}><b>{message.sender.name}</b><p>{message.body}</p><time>{new Date(message.createdAt).toLocaleString()}</time></article>)}</div>
-          <form className="message-compose" onSubmit={sendMessage}><label htmlFor="message-body" className="sr-only">Message</label><textarea id="message-body" value={body} onChange={(event) => setBody(event.target.value)} maxLength={5000} rows={3} placeholder="Write a message" /><button type="submit" className="button button-dark" disabled={!body.trim()}>Send</button></form>
-        </>}
+    <main className="messages-workspace">
+      <ConversationList
+        conversations={conversations}
+        currentUserId={user?.id}
+        activeId={activeId}
+        onSelect={(id) => void openConversation(id)}
+        onCreate={handleCreateConversation}
+        creating={creating}
+        initialRecipient={recipientParam}
+      />
+
+      <section className="messages-pane-thread" aria-label="Active conversation">
+        {listError && (
+          <div className="notice notice-error" role="alert" style={{ margin: "0.75rem 1.25rem 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span>{listError}</span>
+            <button type="button" className="tn-btn tn-btn-sm" onClick={() => void loadConversations()}>Retry</button>
+          </div>
+        )}
+
+        {!activeId ? (
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", padding: "2rem", textAlign: "center" }}>
+            <span className="tn-eyebrow">Direct Messaging</span>
+            <h2 style={{ fontFamily: "var(--font-editorial-display)", fontSize: "2rem", fontWeight: 400, margin: "0.65rem 0 0.4rem" }}>
+              Select a conversation
+            </h2>
+            <p style={{ maxWidth: "44ch", color: "var(--fg-soft)", fontSize: "0.9rem" }}>
+              {conversations.length === 0
+                ? "No conversations yet — message an author or publication contributor from their profile, or start one using @username."
+                : "Choose a thread on the left to read and reply. Messages are encrypted at rest, and optional device-side AES-256-GCM mode stores only ciphertext."}
+            </p>
+          </div>
+        ) : (
+          <>
+            <header className="messages-thread-header">
+              <div>
+                <h2>{activePeer?.name || "Conversation"}</h2>
+                {activePeer?.username && <small>@{activePeer.username}</small>}
+              </div>
+              <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                {encryptOnDevice && (
+                  <span className="tn-badge tn-badge-ok" title="Messages sent now are encrypted client-side with AES-256-GCM before upload">
+                    🔒 Device E2E
+                  </span>
+                )}
+                {activePeer?.username && (
+                  <Link href={authorHref(activePeer.username)} className="tn-btn tn-btn-sm">
+                    View profile ↗
+                  </Link>
+                )}
+              </div>
+            </header>
+
+            {encryptOnDevice && (
+              <div style={{ padding: "0.55rem 1.25rem", background: "var(--status-warn-bg)", color: "var(--status-warn)", fontSize: "0.75rem", borderBottom: "1px solid var(--border)" }} role="note">
+                Device-encrypted mode is active: the server stores only ciphertext, nonce, and algorithm. Because automatic peer key exchange is not deployed, recipients need the same recovery key backup from{" "}
+                <Link href="/settings#linked-accounts" style={{ textDecoration: "underline" }}>Settings</Link> to read these messages.
+              </div>
+            )}
+
+            {loadingThread ? (
+              <div className="messages-thread-scroll" style={{ justifyContent: "center", alignItems: "center" }}>
+                <p style={{ color: "var(--fg-muted)" }}>Loading conversation…</p>
+              </div>
+            ) : (
+              <MessageList
+                messages={messages}
+                currentUserId={user?.id}
+                onRetry={(msg) => void handleSend(msg.body, msg.id)}
+              />
+            )}
+
+            <MessageComposer
+              disabled={!activeId || loadingThread}
+              sending={sending}
+              error={sendError}
+              encryptOnDevice={encryptOnDevice}
+              onToggleEncrypt={toggleEncryptOnDevice}
+              onSend={(text) => handleSend(text)}
+            />
+          </>
+        )}
       </section>
     </main>
   );
 }
 
-function MessagesPageWithSearch() {
+export default function MessagesPage() {
   return (
     <Suspense fallback={<div className="page-loading">Loading messages…</div>}>
-      <MessagesPage />
+      <MessagesWorkspace />
     </Suspense>
   );
 }
-
-export default MessagesPageWithSearch;

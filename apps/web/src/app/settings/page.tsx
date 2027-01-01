@@ -541,9 +541,9 @@ export function SettingsPage() {
 
         <section id="linked-accounts" className="settings-card">
           <div className="settings-card-heading">
-            <div><span className="eyebrow">PRIVATE NOTE ENCRYPTION</span><h2>Recovery key</h2></div>
+            <div><span className="eyebrow">DEVICE-SIDE ENCRYPTION</span><h2>Private-key recovery backup</h2></div>
           </div>
-          <p className="settings-help">Encrypted notes use a browser-held AES-GCM key. Export an encrypted backup to move that key to another device. The passphrase is never sent to THANATOS.</p>
+          <p className="settings-help">Device-encrypted private notes and direct messages use a browser-held AES-256-GCM key stored in IndexedDB (`lib/e2e.ts`). The server stores only ciphertext, nonce, and algorithm. Export an encrypted passphrase-protected backup to move that key to another browser or share access with a trusted recipient. Your passphrase is never sent to THANATOS.</p>
           <div className="settings-actions">
             <button className="button button-outline button-small" onClick={() => void exportEncryptedKey()} disabled={busy === "private-key-export"}>{busy === "private-key-export" ? "Preparing…" : "Export encrypted key"} <span>↓</span></button>
             <button className="text-button" onClick={() => void importEncryptedKey()} disabled={busy === "private-key-import"}>{busy === "private-key-import" ? "Importing…" : "Import backup"} </button>

@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import { articleHref, authorHref, publicationHref, topicHref } from "@/lib/links";
 import { publicMediaUrl } from "@/lib/media";
+import { estimateReadingMinutes } from "@/lib/reading-list";
 import { useAuth } from "@/lib/auth";
 import { ArticleEngagementActions } from "@/components/reader-actions";
 
@@ -22,7 +24,7 @@ type ArticleCard = {
   publication: { name: string; slug: string } | null;
   topics: { topic: { name: string; slug: string } }[];
   coverImageId: string | null;
-  _count: { likes: number; reposts: number };
+  _count: { likes: number; reposts: number; comments?: number };
   recommendationReason?: string;
 };
 
@@ -109,8 +111,8 @@ export function ArticleList({
           setRepostedArticleIds(new Set(reposted));
         }
       })
-      .catch((problem: unknown) => {
-        if (active) setReactionError(problem instanceof ApiError ? problem.message : "Likes and reposts are temporarily unavailable.");
+      .catch(() => {
+        if (active) setReactionError("Reaction states are temporarily unavailable.");
       });
     return () => { active = false; };
   }, [articles, user]);
@@ -119,9 +121,54 @@ export function ArticleList({
     setPage(1);
   }, [search, section, topic, publication, author, format, contentType, since, following, recommended]);
 
-  if (state === "loading") return <div className="article-grid loading-grid" aria-label="Loading stories"><span /><span /><span /></div>;
-  if (state === "error") return <div className="empty-state"><span className="empty-icon">↗</span><h3>Stories are taking a moment</h3><p>{errorMessage}</p><button className="button button-outline button-small" type="button" onClick={() => setRetryCount((current) => current + 1)}>Try again</button></div>;
-  if (articles.length === 0) return <div className="empty-state"><span className="empty-icon">✳</span><h3>{recommended ? "Your recommendations are taking shape" : following ? "Your feed is ready to follow" : search || section || topic || publication || author || format || since ? "No work matches these filters" : "No published work yet"}</h3><p>{recommended ? "Follow topics and explore public work to build a more relevant reading list." : following ? "Follow a reporter, publication, or topic and new work will appear here." : search || section || topic || publication || author || format || since ? "Try a different search or remove one of the filters." : "Published articles, research notes, and papers will appear here."}</p></div>;
+  if (state === "loading") {
+    return (
+      <div className="article-grid loading-grid" aria-label="Loading published work">
+        <span className="tn-skeleton" style={{ minHeight: 160 }} />
+        <span className="tn-skeleton" style={{ minHeight: 160 }} />
+        <span className="tn-skeleton" style={{ minHeight: 160 }} />
+      </div>
+    );
+  }
+
+  if (state === "error") {
+    return (
+      <div className="empty-state" role="alert">
+        <span className="empty-icon">↗</span>
+        <h3>Work is taking a moment</h3>
+        <p>{errorMessage}</p>
+        <button className="tn-btn" type="button" onClick={() => setRetryCount((current) => current + 1)}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  if (articles.length === 0) {
+    return (
+      <div className="empty-state">
+        <span className="empty-icon">✳</span>
+        <h3>
+          {recommended
+            ? "Your recommendations are taking shape"
+            : following
+              ? "Your feed is ready to follow"
+              : search || section || topic || publication || author || format || since
+                ? "No work matches these filters"
+                : "No published work yet"}
+        </h3>
+        <p>
+          {recommended
+            ? "Follow topics and explore public work to build a more relevant reading list."
+            : following
+              ? "Follow an author, publication, or topic and new work will appear here."
+              : search || section || topic || publication || author || format || since
+                ? "Try a different search or remove one of the filters."
+                : "Published articles, research notes, and papers will appear here."}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -130,46 +177,67 @@ export function ArticleList({
           const research = article.contentType.startsWith("RESEARCH") || ["WHITE_PAPER", "TECHNICAL_REPORT", "POLICY_BRIEF", "WORKING_PAPER", "CASE_STUDY", "DATASET"].includes(article.contentType);
           const abstract = typeof article.typeMetadata?.abstract === "string" ? article.typeMetadata.abstract : "";
           const keywords = Array.isArray(article.typeMetadata?.keywords) ? article.typeMetadata.keywords.filter((item): item is string => typeof item === "string") : [];
-          const detailHref = article.contentType === "STORY"
-            ? article.publication
-              ? `/stories/${article.publication.slug}/${article.slug}`
-              : `/stories/${article.slug}`
-            : article.publication
-              ? `/article/${article.publication.slug}/${article.slug}`
-              : `/articles/${article.slug}`;
-          return <article className="story-card" key={article.id}>
-            <Link className="story-cover" href={detailHref} aria-label={`Read ${article.title}`}>
-              {article.coverImageId
-                ? <img src={publicMediaUrl(`/api/v1/media/${article.coverImageId}/content`)} alt="" loading="lazy" />
-                : <span className="story-cover-placeholder"><i>TH</i></span>}
-            </Link>
-            <div className="story-copy">
-              <time className="story-kicker" dateTime={article.publishedAt}>{new Date(article.publishedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time>
-              <h3><Link href={detailHref}>{article.title}</Link></h3>
-              {article.subtitle && <p className="story-subtitle">{article.subtitle}</p>}
-              {research && abstract ? <p className="research-abstract">{abstract}</p> : <p>{article.excerpt}</p>}
-              {recommended && article.recommendationReason && <p className="story-recommendation-reason">{article.recommendationReason}</p>}
-              {research && keywords.length > 0 && <ul className="research-keywords" aria-label="Keywords">{keywords.slice(0, 5).map((keyword) => <li key={keyword}>{keyword}</li>)}</ul>}
-              <div className="story-byline"><Link className="avatar avatar-small" href={`/authors/${article.author.username}`} aria-label={`View ${article.author.name}'s profile`}>{article.author.avatarUrl ? <img className="avatar-image" src={publicMediaUrl(article.author.avatarUrl)} alt="" referrerPolicy="no-referrer" /> : article.author.name.slice(0, 1)}</Link><Link href={`/authors/${article.author.username}`}>{article.author.name}</Link>{article.publication && <><span className="byline-dot">·</span><Link href={`/publications/${article.publication.slug}`}>{article.publication.name}</Link></>}</div>
-              {article.topics.length > 0 && <ul className="story-topics">{article.topics.map(({ topic: item }) => <li key={item.slug}><Link href={`/topics/${item.slug}`}>{item.name}</Link></li>)}</ul>}
-              <ArticleEngagementActions
-                articleId={article.id}
-                detailHref={detailHref}
-                likeCount={article._count.likes}
-                repostCount={article._count.reposts}
-                initiallyLiked={likedArticleIds.has(article.id)}
-                initiallyReposted={repostedArticleIds.has(article.id)}
-              />
-            </div>
-          </article>;
+          const detailHref = articleHref(article);
+          const readingMinutes = estimateReadingMinutes(`${article.title} ${article.subtitle} ${abstract || article.excerpt}`);
+          return (
+            <article className="story-card" key={article.id}>
+              <div className="story-copy">
+                <div className="story-kicker">
+                  <span>{article.contentType.replaceAll("_", " ")}</span>
+                  <time dateTime={article.publishedAt}>
+                    {new Date(article.publishedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} · {readingMinutes} min
+                  </time>
+                </div>
+                <h3><Link href={detailHref}>{article.title}</Link></h3>
+                {article.subtitle && <p className="story-subtitle">{article.subtitle}</p>}
+                {research && abstract ? <p className="research-abstract">{abstract}</p> : <p>{article.excerpt}</p>}
+                {recommended && article.recommendationReason && <p className="story-recommendation-reason">{article.recommendationReason}</p>}
+                {research && keywords.length > 0 && (
+                  <ul className="research-keywords" aria-label="Keywords">
+                    {keywords.slice(0, 5).map((keyword) => <li key={keyword}>{keyword}</li>)}
+                  </ul>
+                )}
+                <div className="story-byline">
+                  <Link className="avatar avatar-small" href={authorHref(article.author.username)} aria-label={`View ${article.author.name}'s profile`}>
+                    {article.author.avatarUrl ? <img className="avatar-image" src={publicMediaUrl(article.author.avatarUrl)} alt="" referrerPolicy="no-referrer" /> : article.author.name.slice(0, 1)}
+                  </Link>
+                  <Link href={authorHref(article.author.username)}>{article.author.name}</Link>
+                  {article.publication && (
+                    <>
+                      <span className="byline-dot">·</span>
+                      <Link href={publicationHref(article.publication.slug)}>{article.publication.name}</Link>
+                    </>
+                  )}
+                </div>
+                {article.topics.length > 0 && (
+                  <ul className="story-topics">
+                    {article.topics.map(({ topic: item }) => (
+                      <li key={item.slug}><Link href={topicHref(item.slug)}>{item.name}</Link></li>
+                    ))}
+                  </ul>
+                )}
+                <ArticleEngagementActions
+                  articleId={article.id}
+                  detailHref={detailHref}
+                  likeCount={article._count.likes}
+                  repostCount={article._count.reposts}
+                  commentCount={article._count.comments}
+                  initiallyLiked={likedArticleIds.has(article.id)}
+                  initiallyReposted={repostedArticleIds.has(article.id)}
+                />
+              </div>
+            </article>
+          );
         })}
       </div>
       {reactionError && <p className="reader-action-error" role="status">{reactionError}</p>}
-      {pagination.totalPages > 1 && <nav className="pagination" aria-label="Story pages">
-        <button type="button" className="button button-outline button-small" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1}>← Previous</button>
-        <span>Page {pagination.page} of {pagination.totalPages} · {pagination.total} works</span>
-        <button type="button" className="button button-outline button-small" onClick={() => setPage((current) => Math.min(pagination.totalPages, current + 1))} disabled={page >= pagination.totalPages}>Next →</button>
-      </nav>}
+      {pagination.totalPages > 1 && (
+        <nav className="pagination" aria-label="Document pages">
+          <button type="button" className="tn-btn tn-btn-sm" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1}>← Previous</button>
+          <span>Page {pagination.page} of {pagination.totalPages} · {pagination.total} works</span>
+          <button type="button" className="tn-btn tn-btn-sm" onClick={() => setPage((current) => Math.min(pagination.totalPages, current + 1))} disabled={page >= pagination.totalPages}>Next →</button>
+        </nav>
+      )}
     </>
   );
 }

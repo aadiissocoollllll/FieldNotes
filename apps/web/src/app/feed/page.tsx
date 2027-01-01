@@ -1,7 +1,5 @@
-"use client";
-
-import { FollowingPage } from "@/app/following/page";
+import { FollowingView } from "@/components/feed/following-view";
 
 export default function FeedPage() {
-  return <FollowingPage />;
+  return <FollowingView basePath="/feed" />;
 }

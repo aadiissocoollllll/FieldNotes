@@ -1,7 +1,5 @@
-"use client";
-
-import { DiscoverPage } from "@/app/discover/page";
+import { DiscoverView } from "@/components/feed/discover-view";
 
 export default function ExplorePage() {
-  return <DiscoverPage />;
+  return <DiscoverView basePath="/explore" />;
 }

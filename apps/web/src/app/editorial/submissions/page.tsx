@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function EditorialSubmissionsRedirect() {
-  redirect("/editorial");
+  redirect("/editorial-desk");
 }

@@ -1,31 +1,32 @@
-"use client";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import { serverApiBase } from "@/lib/server-config";
+import { PublicationMasthead, type PublicationDetailData } from "@/components/profiles";
 
-import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { ApiError, api } from "@/lib/api";
-import { FollowButton } from "@/components/reader-actions";
-import { ArticleList } from "@/components/article-list";
+const getPublication = cache(async (slug: string): Promise<PublicationDetailData> => {
+  const response = await fetch(`${serverApiBase}/public/publications/${encodeURIComponent(slug)}`, { cache: "no-store" });
+  if (response.status === 404) notFound();
+  if (!response.ok) throw new Error(`Publication request failed (${response.status})`);
+  const data = await response.json() as { publication: PublicationDetailData };
+  return data.publication;
+});
 
-type Publication = {
-  name: string; slug: string; description: string; editorialPolicy: string; kind: string;
-};
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  try {
+    const publication = await getPublication(slug);
+    return {
+      title: publication.name,
+      description: publication.description || `Independent publication ${publication.name} on THANATOS.`
+    };
+  } catch {
+    return { title: "Publication" };
+  }
+}
 
-export default function PublicationPage() {
-  const { slug } = useParams<{ slug: string }>();
-  const [publication, setPublication] = useState<Publication | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    api<{ publication: Publication }>(`/public/publications/${slug}`)
-      .then(({ publication: result }) => setPublication(result))
-      .catch((problem: unknown) => setError(problem instanceof ApiError ? problem.message : "Publication is unavailable."));
-  }, [slug]);
-  return (
-    <div className="public-page">
-      {!publication ? <div className="page-loading">{error || "Finding this publication…"}</div> : <>
-        <section className="publication-masthead"><Link href="/publications" className="eyebrow">← ALL PUBLICATIONS</Link><span className="publication-masthead-monogram">{publication.name.slice(0, 1)}</span><span className="eyebrow"><span className="eyebrow-line" /> INDEPENDENT PUBLICATION</span><h1>{publication.name}</h1><p>{publication.description || "Independent reporting, published with care."}</p><FollowButton kind="publications" value={slug} label={publication.name} />{publication.editorialPolicy && <details><summary>Our editorial policy</summary><p>{publication.editorialPolicy}</p></details>}</section>
-        <section className="public-feed"><div className="feed-heading"><div><span className="eyebrow">THE PUBLIC RECORD</span><h2>Published work</h2></div></div><ArticleList publication={slug} /></section>
-      </>}
-    </div>
-  );
+export default async function PublicationPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const publication = await getPublication(slug);
+  return <PublicationMasthead publication={publication} />;
 }

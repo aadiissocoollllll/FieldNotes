@@ -1,41 +1,47 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { legalCorpusList } from "@/config/legal-corpus";
 
 export const metadata: Metadata = {
   title: "Legal and policy centre",
-  description: "Draft legal, privacy, copyright, security and community policies for THANATOS."
+  description: "Draft legal, privacy, copyright, research integrity, security, and community policies for THANATOS."
 };
-
-const policies = [
-  ["Terms of Service", "/legal/terms"],
-  ["Privacy Policy", "/legal/privacy"],
-  ["Cookie Policy", "/legal/cookies"],
-  ["Content Policy", "/legal/content-policy"],
-  ["Copyright", "/legal/copyright"],
-  ["Accessibility", "/legal/accessibility"],
-  ["Data Retention", "/legal/data-retention"],
-  ["Security Disclosure", "/legal/security"],
-  ["Community Guidelines", "/legal/community-guidelines"],
-  ["AI Policy", "/legal/ai-policy"],
-  ["Acceptable Use", "/legal/acceptable-use"],
-  ["Third-Party Services", "/legal/third-party-services"],
-  ["Disputes", "/legal/disputes"],
-  ["Author Terms", "/legal/author-terms"],
-  ["Publication Terms", "/legal/publication-terms"]
-];
 
 export default function LegalCentrePage() {
   return (
-    <main className="information-page">
-      <header className="information-header">
-        <span className="eyebrow"><span className="eyebrow-line" /> TRUST & LEGAL</span>
-        <h1>Legal and policy centre</h1>
-        <p>Operator and legal review is still required. The documents below are drafts and have no contractual or policy effect until formally adopted.</p>
-        <span className="information-status information-status-draft">All documents are drafts</span>
+    <main className="feed-shell" style={{ maxWidth: 1120 }}>
+      <Breadcrumbs items={[
+        { label: "Home", href: "/" },
+        { label: "Trust & Legal", href: "/trust" },
+        { label: "Legal Centre" }
+      ]} />
+
+      <div className="legal-draft-banner" role="note">
+        <strong>Status: Draft — pending operator confirmation</strong> — Operator entity details, governing jurisdiction, and formal effective dates are not yet finalized. These documents have no contractual effect until formally adopted.
+      </div>
+
+      <header className="feed-header">
+        <div>
+          <span className="tn-eyebrow">Trust &amp; Legal</span>
+          <h1>Legal &amp; policy centre</h1>
+          <p>Complete draft governance corpus cross-linked with editorial standards, research integrity, and security disclosures.</p>
+        </div>
+        <Link href="/trust" className="tn-btn">Trust hub</Link>
       </header>
-      <section className="documentation-link-grid" aria-label="Legal documents">
-        {policies.map(([title, href]) => <Link key={href} href={href}><b>{title}</b><span aria-hidden="true">Draft ↗</span></Link>)}
-      </section>
+
+      <div className="trust-grid" aria-label="Legal documents">
+        {legalCorpusList.map((doc) => (
+          <Link key={doc.slug} href={`/legal/${doc.slug}`} className="trust-card">
+            <div style={{ fontFamily: "var(--font-technical)", fontSize: "0.62rem", letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--fg-muted)" }}>
+              {doc.category}
+            </div>
+            <h3>{doc.title}</h3>
+            <p>{doc.summary}</p>
+            <span>Draft v{doc.version} ↗</span>
+          </Link>
+        ))}
+      </div>
     </main>
   );
 }

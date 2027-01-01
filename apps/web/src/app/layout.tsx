@@ -12,6 +12,12 @@ import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "./styles.css";
+import "@/styles/tokens.css";
+import "@/styles/shell.css";
+import "@/styles/editorial.css";
+import "@/styles/docs-legal.css";
+import "@/styles/workspace.css";
+import "@/styles/product.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(canonicalSiteUrl),
@@ -27,6 +33,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("thanatos-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}` }} />
       </head>
       <body>
+        <a href="#main-content" className="skip-link">Skip to main content</a>
         <AuthProvider>
           <ApplicationShell>{children}</ApplicationShell>
         </AuthProvider>

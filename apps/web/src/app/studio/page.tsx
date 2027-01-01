@@ -6,6 +6,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { WorkspaceSidebar } from "@/components/workspace-sidebar";
+import { DraftsList, TemplatesMenu, type StudioTemplate } from "@/components/studio";
 
 type Investigation = { id: string; title: string; description: string; status: string; updatedAt: string; _count?: { sourceLinks: number; notes: number; articles: number } };
 type Publication = { id: string; name: string; slug: string; members: { role: string }[]; _count: { articles: number } };
@@ -26,6 +27,7 @@ export default function StudioPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [articleStatus, setArticleStatus] = useState("");
   const [newContentType, setNewContentType] = useState("STORY");
+  const [draftBusyId, setDraftBusyId] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -166,6 +168,66 @@ export default function StudioPage() {
     }
   }
 
+  async function createFromTemplate(template: StudioTemplate) {
+    setSaving(true);
+    setError("");
+    try {
+      const result = await api<{ article: { id: string } }>("/articles", {
+        method: "POST",
+        body: JSON.stringify({
+          title: template.titlePlaceholder,
+          contentType: template.contentType,
+          typeMetadata: template.metadata
+        })
+      });
+      router.push(`/studio/articles/${result.article.id}`);
+    } catch (problem) {
+      setError(problem instanceof ApiError ? problem.message : "Could not create document from template.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function duplicateDraft(id: string) {
+    setDraftBusyId(id);
+    setError("");
+    try {
+      await api(`/articles/${id}/duplicate`, { method: "POST" });
+      await load();
+    } catch (problem) {
+      setError(problem instanceof ApiError ? problem.message : "Could not duplicate draft.");
+    } finally {
+      setDraftBusyId("");
+    }
+  }
+
+  async function archiveDraft(id: string) {
+    setDraftBusyId(id);
+    setError("");
+    try {
+      await api(`/articles/${id}/archive`, { method: "POST" });
+      await load();
+    } catch (problem) {
+      setError(problem instanceof ApiError ? problem.message : "Could not archive draft.");
+    } finally {
+      setDraftBusyId("");
+    }
+  }
+
+  async function removeDraft(id: string, title: string) {
+    if (!window.confirm(`Delete "${title}" permanently? This cannot be undone.`)) return;
+    setDraftBusyId(id);
+    setError("");
+    try {
+      await api(`/articles/${id}`, { method: "DELETE" });
+      await load();
+    } catch (problem) {
+      setError(problem instanceof ApiError ? problem.message : "Could not delete draft.");
+    } finally {
+      setDraftBusyId("");
+    }
+  }
+
   if (authLoading || loading) return <div className="page-loading"><span className="loading-dot" /> Opening your studio…</div>;
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
@@ -208,11 +270,56 @@ export default function StudioPage() {
             </div>
           )}
         </section>
+        <section className="studio-onboarding" aria-label="Workspace onboarding checklist">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
+            <div>
+              <span className="tn-eyebrow">Quick Setup</span>
+              <strong style={{ display: "block", fontFamily: "var(--font-editorial-display)", fontSize: "1.25rem", fontWeight: 400, marginTop: "0.2rem" }}>
+                Your workspace checklist
+              </strong>
+            </div>
+            <Link href="/following" className="tn-btn tn-btn-sm">Open your feed ↗</Link>
+          </div>
+          <ul className="studio-onboarding-list">
+            <li className={investigations.length > 0 ? "done" : ""}>
+              <strong>1. Private investigation</strong>
+              <span>Keep sources &amp; notes confidential.</span>
+              <button type="button" className="feed-why-btn" style={{ alignSelf: "flex-start" }} onClick={() => setPanel("investigation")}>
+                {investigations.length > 0 ? "Completed ✓" : "Start one →"}
+              </button>
+            </li>
+            <li className={articles.length > 0 ? "done" : ""}>
+              <strong>2. First draft</strong>
+              <span>Write from a structured template.</span>
+              <button type="button" className="feed-why-btn" style={{ alignSelf: "flex-start" }} onClick={() => setPanel("article")}>
+                {articles.length > 0 ? "Completed ✓" : "Create draft →"}
+              </button>
+            </li>
+            <li className={publications.length > 0 ? "done" : ""}>
+              <strong>3. Publication home</strong>
+              <span>Optional masthead &amp; team roles.</span>
+              <button type="button" className="feed-why-btn" style={{ alignSelf: "flex-start" }} onClick={() => setPanel("publication")}>
+                {publications.length > 0 ? "Completed ✓" : "Create publication →"}
+              </button>
+            </li>
+            <li className={articles.some((a) => a.status === "PUBLISHED") ? "done" : ""}>
+              <strong>4. Publish publicly</strong>
+              <span>Share verified work to Discover.</span>
+              <Link href="/discover">{articles.some((a) => a.status === "PUBLISHED") ? "View Discover ✓" : "See public record ↗"}</Link>
+            </li>
+          </ul>
+        </section>
+
         <section className="workspace-section" id="articles">
-          <div className="workspace-section-heading"><div><span className="eyebrow"><span className="eyebrow-line" /> THE PUBLIC RECORD</span><h2>Your stories <span>{articles.length}</span></h2></div><button className="button button-outline button-small" onClick={() => setPanel("article")}>New draft <span>＋</span></button></div>
-          {articles.length === 0 ? <div className="workspace-empty"><span>▤</span><div><b>There’s room for the first draft.</b><p>Start a new story and connect it to an investigation whenever you’re ready.</p></div><button className="text-button" onClick={() => setPanel("article")}>Write a story ↗</button></div> : visibleArticles.length === 0 ? <div className="workspace-empty"><span>▤</span><div><b>No stories match those filters.</b><p>Change the search or status filter to find another draft.</p></div></div> : (
-            <div className="draft-list">{visibleArticles.map((article) => <Link className="draft-row" key={article.id} href={`/studio/articles/${article.id}`}><span className={`status-pill status-${article.status.toLowerCase()}`}>{article.status.replaceAll("_", " ")}</span><b>{article.title}</b><span>{article.publication?.name || "Independent draft"}</span>{article.topics.slice(0, 2).map((topic) => <small className="draft-topic" key={topic.slug}>{topic.name}</small>)}<small>{new Date(article.updatedAt).toLocaleDateString()}</small><span className="row-arrow">↗</span></Link>)}</div>
-          )}
+          <div className="workspace-section-heading"><div><span className="eyebrow"><span className="eyebrow-line" /> PUBLIC DRAFTS &amp; DOCUMENTS</span><h2>Your documents <span>{articles.length}</span></h2></div><button className="button button-outline button-small" onClick={() => setPanel("article")}>New document <span>＋</span></button></div>
+          <TemplatesMenu onSelect={(tpl) => void createFromTemplate(tpl)} disabled={saving} />
+          <DraftsList
+            drafts={visibleArticles}
+            busyId={draftBusyId}
+            onDuplicate={(id) => void duplicateDraft(id)}
+            onArchive={(id) => void archiveDraft(id)}
+            onDelete={(id, title) => void removeDraft(id, title)}
+          />
         </section>
         <section className="workspace-section" id="publications">
           <div className="workspace-section-heading"><div><span className="eyebrow"><span className="eyebrow-line" /> YOUR EDITORIAL HOMES</span><h2>Publications <span>{publications.length}</span></h2></div><button className="button button-outline button-small" onClick={() => setPanel("publication")}>Create publication <span>＋</span></button></div>

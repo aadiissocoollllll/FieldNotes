@@ -333,12 +333,12 @@ export const informationPages: Record<string, InformationPage> = {
   "/documentation/editor": makePage("DOCUMENTATION", "Writing editor", "The rich-text editor provides formatting actions that persist as structured article content.", [
     { title: "Text formatting", body: "Available controls include paragraphs and headings, bold, italic, strike, inline code, blockquotes, lists, links and undo/redo.", paragraphs: ["Use headings to establish a readable outline and list controls for grouped items. Formatting support is provided by the shared editor; it does not replace review of the rendered publication page."] },
     { title: "Advanced content", body: "The editor package supports image and table extensions where the article UI enables them. Tables, image handling and captions should be verified in the specific workflow before relying on them.", paragraphs: ["The exact controls available can differ between editor surfaces. Confirm that an inserted element survives saving and appears correctly in preview before depending on it in a published document."] },
-    { title: "Saving", body: "The editor sends content through the article update API. Refreshing or navigation should only follow a confirmed save, because unsaved client state is not a recovery guarantee.", paragraphs: ["If the save request fails, keep the editor open, read the displayed error and retry. A visible saved state should follow API confirmation rather than an optimistic assumption."] }
+    { title: "Saving and recovery", body: "The editor debounces autosave through the article update API using optimistic concurrency checks. If a network save fails, a local recovery copy is stored in browser localStorage and surfaced with a Restore banner on reload.", paragraphs: ["Use the Live Preview toggle inside the editor to inspect reader typography before submitting or publishing. Wait for confirmed save status before closing the tab."] }
   ]),
   "/documentation/publishing": makePage("DOCUMENTATION", "Publishing workflow", "Publication has distinct draft, submission, review and published states.", [
     { title: "Draft", body: "Authors create and revise a draft that is not publicly discoverable.", paragraphs: ["Select the target publication and review the article's title, content and explicitly attached public references before submitting. Private research material remains separate."] },
     { title: "Submission and review", body: "An authorized submission moves the article into the publication review workflow. Editors can request revisions or approve or reject the submission.", paragraphs: ["Review actions are performed by publication roles on the submission. A request for revision returns work to the author; it does not make the article public."] },
-    { title: "Publish", body: "Only a publication owner or editor can publish an approved article. The public page appears only after the API confirms publication.", paragraphs: ["After publishing, verify the public article page and its references. Corrections are recorded separately so later changes remain attributable."] }
+    { title: "Editorial desk and publishing", body: "Authorized publication owners and editors manage incoming submissions at /editorial-desk with status filters, search, editor assignment, review comments, approve, request revisions, reject, reopen, and publish actions. Independent drafts can be published directly by their author with an immediate confirmation banner linking to the live URL.", paragraphs: ["After publishing, verify the public article page, BibTeX/RIS/APA citation export, and its references. Corrections are recorded separately so later changes remain attributable."] }
   ]),
   "/documentation/privacy": makePage("DOCUMENTATION", "Privacy and permissions", "THANATOS separates public content, private research and account operations.", [
     { title: "Public content", body: "Publication profiles and PUBLISHED public articles are returned through discovery routes.", paragraphs: ["Public visibility is intentional and distinct from a signed-in user's private Studio view. Review an article in its public route when checking what readers can access."] },
@@ -362,7 +362,7 @@ export const informationPages: Record<string, InformationPage> = {
   ]),
   "/documentation/security": makePage("DOCUMENTATION", "Platform security", "Security guidance describes implemented controls and the boundaries they do not cover.", [
     { title: "Access control", body: "Private investigation and messaging routes require server-side membership checks." },
-    { title: "Data protection", body: "Selected private fields and files use encryption. The platform does not provide end-to-end encryption or guarantee anonymity." },
+    { title: "Data protection", body: "Selected private fields and direct messages use server-side AES-256-GCM encryption at rest. Private research notes and direct messages also offer optional device-side AES-256-GCM encryption (`lib/e2e.ts`) storing only ciphertext, nonce, and algorithm on the server. Because automatic cross-device recipient key exchange is not deployed, device-encrypted records require sharing the passphrase-wrapped recovery key backup exported from Account Settings." },
     { title: "Reporting", body: "Use the security disclosure route only after a monitored security contact is operator-verified." }
   ]),
   "/developers/quickstart": makePage("DEVELOPER RESOURCES", "Local quick start", "Start the repository from the root workspace after installing dependencies and configuring environment variables.", [
@@ -499,9 +499,9 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Citation keys", body: "A bibliography entry can include an optional citation key. Public rendering should use a key only if the workflow exposes it." },
     { title: "Validation", body: "DOI and BibTeX parsing behavior depends on the implemented citation library and server validation." }
   ]),
-  "/documentation/publications": makePage("DOCUMENTATION", "Publications", "A publication is a public editorial or research identity with its own members and articles.", [
-    { title: "Create", body: "Authorized users can create publication records from the studio." },
-    { title: "Membership", body: "Owner, editor and contributor roles must be enforced by the API. Publication membership is separate from investigation membership." }
+  "/documentation/publications": makePage("DOCUMENTATION", "Publications", "A publication is a public editorial or research identity with its own masthead, contributors, roles, review desk, and RSS feed.", [
+    { title: "Create and masthead", body: "Signed-in users can create publication records from /publications or Studio. Each publication receives a dedicated masthead at /publications/[slug] with Documents, About, and Contributors tabs plus a live RSS feed at /api/v1/public/publications/[slug]/feed.xml." },
+    { title: "Membership and distinction", body: "Owner, editor, contributor, and reader roles are enforced by the API. A document retains its own authorship and content type while belonging to at most one publication context." }
   ]),
   "/documentation/profiles": makePage("DOCUMENTATION", "Author profiles", "Public profile pages show public author identity and public work only.", [
     { title: "Find a profile", body: "Use the author route or public author search to locate a profile." },
@@ -514,14 +514,14 @@ export const informationPages: Record<string, InformationPage> = {
   ]),
   "/documentation/messaging": makePage("DOCUMENTATION", "Direct messaging", "The application includes participant-authorized one-to-one conversations and persisted messages.", [
     { title: "Start from a profile or Messages", body: "Signed-in users can choose Message on another author's profile to open Messages with that username filled in, or enter a username from /messages. Confirm the recipient and start the conversation." },
-    { title: "Message history", body: "Messages are persisted in the API database and loaded through participant-authorized conversation routes." },
+    { title: "Two-pane inbox & delivery", body: "Messages at /messages uses a fast two-pane workspace with conversation filtering, day-grouped threads, Enter-to-send / Shift+Enter newline composer, optimistic message delivery with rollback/retry on error, and adaptive polling (5s with backoff up to 30s) that pauses automatically when the browser tab is hidden." },
     { title: "Read state", body: "Opening a conversation updates the user's read state. The conversation list reports unread message counts." },
-    { title: "Limits and privacy", body: "The current implementation does not provide message attachments or real-time WebSocket delivery. Application-level encryption at rest is not end-to-end encryption; use the platform's privacy guidance before sharing sensitive material." },
+    { title: "Limits and privacy", body: "The current implementation does not provide message attachments or real-time WebSocket delivery. Messages use server-side AES-256-GCM encryption at rest by default, and offer an optional 'Encrypt on this device' toggle (`lib/e2e.ts`) storing only ciphertext, nonce, and algorithm. Because automatic peer key exchange is not deployed, recipients need the same recovery key backup from /settings#linked-accounts to decrypt device-encrypted messages." },
     { title: "Troubleshooting", body: "If a conversation is missing, confirm that you are signed in as a participant. The API intentionally does not expose another user's conversations. Reopen the conversation to refresh persisted history." }
   ]),
-  "/documentation/notifications": makePage("DOCUMENTATION", "Notifications", "Notification routes and preferences exist, but delivery should be confirmed before live use.", [
-    { title: "Account controls", body: "Settings include in-app and email notification preferences where the API supports them." },
-    { title: "Delivery", body: "Queue-backed notification delivery requires Redis and worker availability." }
+  "/documentation/notifications": makePage("DOCUMENTATION", "Notifications", "In-app notifications appear in the header bell dropdown and the full grouped-by-day /notifications center.", [
+    { title: "Header bell & read state", body: "Signed-in users see real unread counts in the header bell dropdown with quick mark-read and mark-all-read actions backed by /notifications, /notifications/:id/read, and /notifications/read-all." },
+    { title: "Types & delivery", body: "Follows, publication follows, likes, comments, direct messages, new publications, editorial review decisions, and assignments create persistent in-app notifications. Email and queue-backed delivery additionally require SMTP, Redis, and worker availability." }
   ]),
   "/documentation/exports": makePage("DOCUMENTATION", "Exports", "The platform has data-export models and route code, but browser workflows require verification.", [
     { title: "Account export", body: "Do not claim delivery or format availability until the export endpoint, worker and download route are tested end-to-end." },
@@ -542,7 +542,7 @@ export const informationPages: Record<string, InformationPage> = {
     { title: "Request failures", body: "If a request fails validation, the API returns an error and the form remains available for correction. If the ticket is saved but email is blocked or failed, the reference and conversation remain available in Support requests. Retry the email only through the operator's configured delivery process; do not submit duplicate tickets unless the first did not appear." },
     { title: "Related pages", body: "Browse practical answers in /help, review privacy boundaries in /documentation/privacy, or read operational mail and worker setup in docs/SUPPORT_SYSTEM.md." }
   ]),
-  "/theory": makePage("THEORY", "Forthcoming", "No theory text has been supplied. This route is informational only and does not contain invented intellectual arguments.", [
-    { title: "Publication status", body: "The THANATOS theory document is forthcoming. Do not cite or summarize it until source text is supplied." }
-  ], "coming-soon")
+  "/theory": makePage("THEORY", "THANATOS Theory Corpus", "Six foundational essays describing private-vs-public sphere separation, epistemic document typing, permanent corrections, independent publications, calm discovery, and typography.", [
+    { title: "Read the essays", body: "Visit /theory for the full index or open individual essays under /theory/[slug]." }
+  ])
 };
