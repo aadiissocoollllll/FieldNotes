@@ -97,14 +97,17 @@ export function CapabilityCard({
   cta?: string;
   badge?: string;
 }) {
+  const indexNumber = index?.trim().match(/^\d+/)?.[0];
+  const showIcon = icon && !(indexNumber && icon.trim() === indexNumber);
+  const showBadge = badge && !(indexNumber && badge.trim() === indexNumber);
   const inner = (
     <>
       {(index || icon || badge) && (
         <div className="tn-card-top">
           <span className="tn-card-num">{index || badge || ""}</span>
-          {icon ? (
+          {showIcon ? (
             <span className="tn-card-icon" aria-hidden="true">{icon}</span>
-          ) : badge && index ? (
+          ) : showBadge && index ? (
             <span className="tn-badge">{badge}</span>
           ) : null}
         </div>

@@ -59,10 +59,10 @@ export function LegalDocumentShell({ doc }: { doc: LegalDocument }) {
 
         <header>
           <span className="tn-eyebrow">{doc.category}</span>
-          <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(2rem, 3.8vw, 3.1rem)", fontWeight: 400, lineHeight: 1.06, margin: "0.65rem 0", textWrap: "balance" }}>
+          <h1 className="legal-document-title">
             {doc.title}
           </h1>
-          <p style={{ fontSize: "1.05rem", lineHeight: 1.7, color: "var(--ink-soft)" }}>{doc.summary}</p>
+          <p className="legal-document-summary">{doc.summary}</p>
           <dl className="legal-meta-grid">
             <div><dt>Status</dt><dd>{doc.status}</dd></div>
             <div><dt>Version</dt><dd>{doc.version}</dd></div>

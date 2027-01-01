@@ -140,11 +140,11 @@
   max-width:1180px;
   width:100%;
   margin:0 auto;
-  padding:42px 48px 96px;
+  padding:clamp(32px, 4vw, 56px) var(--gutter);
   background:var(--paper);
 }.settings-main .workspace-welcome {
-  min-height:260px;
-  padding:42px;
+  min-height:0;
+  padding:24px;
   background:var(--paper-2);
   border:1px solid var(--rule);
 }.settings-main .workspace-welcome h1 { font:400 clamp(52px, 5vw, 76px)/.92 var(--font-display); }.settings-main .workspace-welcome h1 em { color:var(--ink-soft); }.settings-main .workspace-welcome p { max-width:520px; color:var(--ink-soft); font-size:14px; }.settings-card {

@@ -4,7 +4,6 @@ import { CapabilityCard, FeatureGrid } from "@/components/public";
 const HANDBOOK_CARDS = [
   {
     index: "01 / ONBOARDING",
-    icon: "01",
     title: "Getting started",
     description: "Ten concrete steps from account verification and private investigation setup to your first published record.",
     href: "/docs/getting-started",
@@ -12,7 +11,6 @@ const HANDBOOK_CARDS = [
   },
   {
     index: "02 / HANDBOOK",
-    icon: "02",
     title: "User tutorials",
     description: "Seventeen chapters covering navigation, sources, citations, typed templates, editorial review, messaging, and exports.",
     href: "/docs/tutorials",
@@ -20,7 +18,6 @@ const HANDBOOK_CARDS = [
   },
   {
     index: "03 / WORKFLOW",
-    icon: "03",
     title: "Publishing guide",
     description: "Nine lifecycle stages, seven per-format workflows, and worked examples for research notes and editorial articles.",
     href: "/docs/tutorials/publishing",
@@ -28,7 +25,6 @@ const HANDBOOK_CARDS = [
   },
   {
     index: "04 / SECURITY",
-    icon: "04",
     title: "Account & security",
     description: "Ten account operations including verification, OAuth linking, session revocation, privacy settings, and deletion requests.",
     href: "/docs/account",
@@ -36,7 +32,6 @@ const HANDBOOK_CARDS = [
   },
   {
     index: "05 / SUPPORT",
-    icon: "05",
     title: "Troubleshooting",
     description: "Structured symptom, cause, and resolution guidance for sign-in, editor saves, publishing conflicts, and discovery.",
     href: "/docs/troubleshooting",
@@ -44,7 +39,6 @@ const HANDBOOK_CARDS = [
   },
   {
     index: "06 / REFERENCE",
-    icon: "06",
     title: "Documentation index",
     description: "Complete entry point to manuals, API contracts, editorial standards, foundational essays, and draft legal notices.",
     href: "/docs",
@@ -79,7 +73,6 @@ export function LearnStrip() {
             <CapabilityCard
               key={card.href}
               index={card.index}
-              icon={card.icon}
               title={card.title}
               description={card.description}
               href={card.href}

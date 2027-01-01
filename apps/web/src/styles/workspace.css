@@ -828,6 +828,31 @@ html[data-theme="dark"] .rich-text-toolbar button.is-active {
   color: var(--ink);
   outline: 0;
 }
+.workspace-main {
+  padding: clamp(20px, 2.5vw, 32px) var(--gutter) clamp(36px, 4vw, 56px);
+}
+.workspace-welcome {
+  margin-bottom: 24px;
+}
+.studio-template-card,
+.workspace-format-card,
+.metric-card,
+.settings-card,
+.source-card,
+.note-card {
+  padding: 20px;
+}
+.studio-template-card h4,
+.workspace-format-card h3 {
+  font-size: 19px;
+  line-height: 1.22;
+}
+.metric-row {
+  margin-bottom: 24px;
+}
+.workspace-section {
+  margin-bottom: 32px;
+}
 .rich-text-canvas .ProseMirror p,
 .rich-text-canvas .tiptap p {
   margin: 0 0 1.4em;
@@ -927,6 +952,58 @@ html[data-theme="dark"] .rich-text-toolbar button.is-active {
   color: var(--ink-muted);
   margin-left: 0.45rem;
 }
+
+/* ── Tighter workspace card and section rhythm ────────────────────── */
+.workspace-main {
+  padding-block: clamp(20px, 2.5vw, 32px) clamp(36px, 4vw, 56px);
+}
+
+.workspace-welcome {
+  margin-bottom: 24px;
+}
+
+.metric-row {
+  gap: var(--grid-gap);
+  margin-bottom: 24px;
+}
+
+.workspace-section {
+  margin-bottom: 32px;
+}
+
+.studio-template-card,
+.workspace-format-card,
+.workspace-document-types > a,
+.metric-card,
+.settings-card,
+.source-card,
+.note-card {
+  min-height: 0;
+  padding: 20px;
+}
+
+.studio-template-card h4,
+.workspace-format-card h3 {
+  margin: 0 0 8px;
+  font-size: clamp(18px, 1.6vw, 22px);
+  line-height: 1.15;
+}
+
+.studio-template-card p,
+.workspace-format-card p {
+  margin-bottom: 12px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.studio-template-card-foot,
+.workspace-format-card-foot {
+  margin-top: auto;
+  padding-top: 12px;
+  gap: 12px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
 .draft-list,
 .publication-list,
 .reader-library-list { border-top: 1px solid var(--rule); }
@@ -1007,4 +1084,8 @@ html[data-theme="dark"] .rich-text-toolbar button.is-active {
   .workspace-document-types {
     grid-template-columns: 1fr;
   }
+}
+
+.settings-card {
+  padding: 20px;
 }

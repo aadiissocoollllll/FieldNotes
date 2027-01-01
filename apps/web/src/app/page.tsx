@@ -166,17 +166,6 @@ export default function HomePage() {
           </div>
         </div>
         <ArticleList contentType="RESEARCH_PAPER" />
-        <div className="home-plate-band">
-          <FigurePlate
-            src="/images/research.jpg"
-            alt="Research documents, bibliography, and structured datasets"
-            figIndex="FIG. 03"
-            caption="Scholarly documents with BibTeX, RIS & APA citation export"
-            meta="RESEARCH"
-            aspect="16/9"
-            variant="research"
-          />
-        </div>
       </section>
 
       <section className="home-publications-section">
@@ -188,17 +177,6 @@ export default function HomePage() {
           <Link href="/publications">Explore all publications <span aria-hidden="true">↗</span></Link>
         </div>
         <PublicationList />
-        <div className="home-plate-band">
-          <FigurePlate
-            src="/images/publications.jpg"
-            alt="Independent publications and editorial mastheads"
-            figIndex="FIG. 04"
-            caption="Independent publications retaining distinct editorial identity"
-            meta="PUBLICATIONS"
-            aspect="16/9"
-            variant="publications"
-          />
-        </div>
       </section>
 
       <section className="home-topics-section">
