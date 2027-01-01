@@ -217,7 +217,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
       try {
         await sendVerification(user.email, user.name, verification.token);
       } catch (error) {
-        request.log.error({ errorCode: safeErrorCode(error), detail: error instanceof Error ? error.message : String(error), hasResendKey: Boolean(process.env.RESEND_API_KEY), smtpFrom: process.env.SMTP_FROM }, "Verification email could not be sent");
+        request.log.error({ errorCode: safeErrorCode(error) }, "Verification email could not be sent");
         throw new HttpError(503, "Your account was created, but the verification email could not be sent. Try resending it or contact support.");
       }
       response.status(202).json({ message: genericVerificationMessage });
@@ -297,7 +297,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
         try {
           await sendVerification(user.email, user.name, token);
         } catch (error) {
-          request.log.error({ errorCode: safeErrorCode(error), detail: error instanceof Error ? error.message : String(error), hasResendKey: Boolean(process.env.RESEND_API_KEY), smtpFrom: process.env.SMTP_FROM }, "Verification email could not be sent");
+          request.log.error({ errorCode: safeErrorCode(error) }, "Verification email could not be sent");
         }
       }
       response.json({ message: genericVerificationMessage });
@@ -318,7 +318,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
         try {
           await sendPasswordReset(user.email, user.name, token);
         } catch (error) {
-          request.log.error({ errorCode: safeErrorCode(error), detail: error instanceof Error ? error.message : String(error), hasResendKey: Boolean(process.env.RESEND_API_KEY), smtpFrom: process.env.SMTP_FROM }, "Password reset email could not be sent");
+          request.log.error({ errorCode: safeErrorCode(error) }, "Password reset email could not be sent");
         }
       }
       response.json({ message: genericResetMessage });
@@ -339,7 +339,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
         try {
           await sendPasswordReset(user.email, user.name, token);
         } catch (error) {
-          request.log.error({ errorCode: safeErrorCode(error), detail: error instanceof Error ? error.message : String(error), hasResendKey: Boolean(process.env.RESEND_API_KEY), smtpFrom: process.env.SMTP_FROM }, "Password reset resend email could not be sent");
+          request.log.error({ errorCode: safeErrorCode(error) }, "Password reset resend email could not be sent");
         }
       }
       response.json({ message: genericResetMessage });
@@ -385,7 +385,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
       try {
         await sendPasswordChangedEmail(token.user.email, token.user.name);
       } catch (error) {
-        request.log.error({ errorCode: safeErrorCode(error), detail: error instanceof Error ? error.message : String(error), hasResendKey: Boolean(process.env.RESEND_API_KEY), smtpFrom: process.env.SMTP_FROM }, "Password-change confirmation email could not be sent");
+        request.log.error({ errorCode: safeErrorCode(error) }, "Password-change confirmation email could not be sent");
       }
       response.json({ message: "Password updated. Please sign in with your new password." });
     })
@@ -423,7 +423,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
       try {
         await sendPasswordChangedEmail(user.email, user.name);
       } catch (error) {
-        request.log.error({ errorCode: safeErrorCode(error), detail: error instanceof Error ? error.message : String(error), hasResendKey: Boolean(process.env.RESEND_API_KEY), smtpFrom: process.env.SMTP_FROM }, "Password-change confirmation email could not be sent");
+        request.log.error({ errorCode: safeErrorCode(error) }, "Password-change confirmation email could not be sent");
       }
       response.json({ message: "Password changed. Sign in again to continue." });
     })
@@ -636,7 +636,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     try {
       await sendEmailChange(input.email, "THANATOS user", token.token);
     } catch (error) {
-      request.log.error({ errorCode: safeErrorCode(error), detail: error instanceof Error ? error.message : String(error), hasResendKey: Boolean(process.env.RESEND_API_KEY), smtpFrom: process.env.SMTP_FROM }, "Email-change verification could not be sent");
+      request.log.error({ errorCode: safeErrorCode(error) }, "Email-change verification could not be sent");
     }
     response.status(202).json({ message: "Verification sent to the requested email address." });
   }));
