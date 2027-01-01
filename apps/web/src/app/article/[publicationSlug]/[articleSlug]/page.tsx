@@ -17,7 +17,7 @@ import { editorialSections } from "@/config/editorial-sections";
 import { articleHref, authorHref, publicationHref, sectionHref, topicHref, type LinkableArticle } from "@/lib/links";
 import { publicArticleBody, publicMediaUrl } from "@/lib/media";
 import { serverApiBase } from "@/lib/server-config";
-import { sanitizeArticleBody, sanitizeArticleMetadata } from "@/lib/content-sanitizer";
+import { documentMetadataEntries, sanitizeArticleBody } from "@/lib/content-sanitizer";
 
 type PublicArticle = {
   id: string;
@@ -47,19 +47,6 @@ type PublicArticle = {
 };
 
 type RouteParams = { publicationSlug: string; articleSlug: string };
-
-function getMetadataEntries(metadata: Record<string, unknown>): [string, string][] {
-  return Object.entries(sanitizeArticleMetadata(metadata)).flatMap(([key, value]) => {
-    const label = key.replace(/([a-z])([A-Z])/g, "$1 $2").replaceAll("_", " ");
-    if (typeof value === "string" && value.trim()) return [[label, value]];
-    if (typeof value === "number" || typeof value === "boolean") return [[label, String(value)]];
-    if (Array.isArray(value)) {
-      const items = value.filter((item): item is string | number => typeof item === "string" || typeof item === "number");
-      if (items.length) return [[label, items.join(", ")]];
-    }
-    return [];
-  });
-}
 
 function citationUrl(reference: PublicArticle["bibliography"][number]["reference"]): string | null {
   const candidate = reference.url || (reference.doi ? `https://doi.org/${reference.doi.replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "")}` : "");
@@ -108,7 +95,7 @@ export default async function PublicArticlePage({ params }: { params: Promise<Ro
   const sanitizedBody = sanitizeArticleBody(article.body);
   const paragraphs = sanitizedBody.split(/\n{2,}/).filter((paragraph) => paragraph.trim());
   const structuredBody = /<[a-z][^>]*>/i.test(sanitizedBody);
-  const metadataEntries = getMetadataEntries(article.typeMetadata);
+  const metadataEntries = documentMetadataEntries(article.typeMetadata);
   const wordCount = sanitizedBody.replace(/<[^>]+>/g, " ").trim().split(/\s+/).filter(Boolean).length;
   const readingMinutes = Math.max(1, Math.ceil(wordCount / 225));
   const canonicalHref = articleHref(article);

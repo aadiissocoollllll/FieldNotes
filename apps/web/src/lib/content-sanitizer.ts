@@ -56,3 +56,23 @@ export function sanitizeArticleMetadata(value: unknown): Record<string, unknown>
   }
   return result;
 }
+
+export function documentMetadataEntries(value: unknown): [string, string][] {
+  const entries: [string, string][] = [];
+  for (const [key, item] of Object.entries(sanitizeArticleMetadata(value))) {
+    const label = key.replace(/([a-z])([A-Z])/g, "$1 $2").replaceAll("_", " ");
+    if (typeof item === "string" && item.trim()) {
+      entries.push([label, item]);
+      continue;
+    }
+    if (typeof item === "number" || typeof item === "boolean") {
+      entries.push([label, String(item)]);
+      continue;
+    }
+    if (Array.isArray(item)) {
+      const values = item.filter((entry): entry is string | number => typeof entry === "string" || typeof entry === "number");
+      if (values.length) entries.push([label, values.join(", ")]);
+    }
+  }
+  return entries;
+}

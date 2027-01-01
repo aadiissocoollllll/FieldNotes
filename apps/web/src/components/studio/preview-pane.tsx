@@ -1,6 +1,7 @@
 "use client";
 
-import { publicArticleBody } from "@/lib/media";
+import { documentMetadataEntries, sanitizeArticleBody } from "@/lib/content-sanitizer";
+import { publicArticleBody, publicMediaUrl } from "@/lib/media";
 import { estimateReadingMinutes } from "@/lib/reading-list";
 
 export function PreviewPane({
@@ -10,7 +11,9 @@ export function PreviewPane({
   body,
   contentType,
   publicationName,
-  topics
+  topics,
+  typeMetadata = {},
+  coverImageId
 }: {
   title: string;
   subtitle: string;
@@ -19,34 +22,37 @@ export function PreviewPane({
   contentType: string;
   publicationName?: string | null;
   topics: string;
+  typeMetadata?: Record<string, unknown>;
+  coverImageId?: string | null;
 }) {
-  const structured = /<[a-z][^>]*>/i.test(body);
-  const minutes = estimateReadingMinutes(body);
+  const sanitizedBody = sanitizeArticleBody(body);
+  const structured = /<[a-z][^>]*>/i.test(sanitizedBody);
+  const minutes = estimateReadingMinutes(sanitizedBody);
   const topicList = topics.split(",").map((t) => t.trim()).filter(Boolean);
+  const metadataEntries = documentMetadataEntries(typeMetadata);
 
   return (
     <article className="editor-preview-pane" aria-label="Document live preview">
       <div className="tn-eyebrow">
         {contentType.replaceAll("_", " ")} {publicationName ? `· ${publicationName}` : "· Personal Draft"} · {minutes} min read
       </div>
+      {coverImageId && <figure className="public-article-cover"><img src={publicMediaUrl(`/api/v1/media/${coverImageId}/content`)} alt="" /></figure>}
       <h1>{title || "Untitled document"}</h1>
-      {subtitle && (
-        <p style={{ fontFamily: "var(--font-editorial-display)", fontSize: "1.3rem", color: "var(--fg-soft)", margin: "0.5rem 0 1rem" }}>
-          {subtitle}
-        </p>
+      {subtitle && <p className="article-dek">{subtitle}</p>}
+      {excerpt && <p className="article-excerpt">{excerpt}</p>}
+      {metadataEntries.length > 0 && (
+        <section className="document-metadata">
+          <h2>{contentType.replaceAll("_", " ")} details</h2>
+          <dl>{metadataEntries.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+        </section>
       )}
-      {excerpt && (
-        <p style={{ fontSize: "0.95rem", color: "var(--fg-muted)", paddingBottom: "1rem", borderBottom: "1px solid var(--border)" }}>
-          {excerpt}
-        </p>
-      )}
-      <div className="article-body" style={{ marginTop: "1.5rem" }}>
+      <div className="article-body">
         {structured ? (
-          <div dangerouslySetInnerHTML={{ __html: publicArticleBody(body) }} />
-        ) : body.trim() ? (
-          body.split(/\n{2,}/).map((para, idx) => <p key={idx}>{para}</p>)
+          <div dangerouslySetInnerHTML={{ __html: publicArticleBody(sanitizedBody) }} />
+        ) : sanitizedBody.trim() ? (
+          sanitizedBody.split(/\n{2,}/).map((para, idx) => <p key={idx}>{para}</p>)
         ) : (
-          <p style={{ color: "var(--fg-muted)", fontStyle: "italic" }}>Preview will render as you write…</p>
+          <p className="editor-preview-placeholder">Preview will render as you write…</p>
         )}
       </div>
       {topicList.length > 0 && (

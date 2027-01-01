@@ -74,7 +74,7 @@ export default function StudioPage() {
       const result = await api<{ article: { id: string } }>("/articles", {
         method: "POST",
         body: JSON.stringify({
-          title: template.titlePlaceholder,
+          title: "",
           contentType: template.contentType,
           section: template.defaultSection,
           format: template.defaultFormat,

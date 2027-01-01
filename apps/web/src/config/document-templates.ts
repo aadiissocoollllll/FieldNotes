@@ -491,28 +491,25 @@ function normalizeTemplate(template: DocumentTemplate): DocumentTemplate {
   const guidance: TemplateGuidance[] = [];
   const headingMatches = [...template.starterBody.matchAll(/<h([23])[^>]*>([\s\S]*?)<\/h\1>/gi)];
   const initialParts: string[] = [];
-  let currentSectionId = "";
-
   headingMatches.forEach((match, index) => {
     const level = Number(match[1]) as 2 | 3;
     const title = match[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
     if (!title) return;
     const id = `${template.id}-section-${index + 1}`;
-    currentSectionId = id;
-    sections.push({ id, title, guidance: "", required: true, level });
+    sections.push({ id, title, guidance: "", required: false, level });
     initialParts.push(`<h${level}>${title}</h${level}>`);
 
     const afterHeading = template.starterBody.slice(match.index! + match[0].length);
     const nextHeading = afterHeading.match(/<h[23][^>]*>/i);
     const segment = nextHeading ? afterHeading.slice(0, nextHeading.index) : afterHeading;
-    const paragraph = segment.match(/<p[^>]*>([\s\S]*?)<\/p>/i)?.[1]
-      ?.replace(/<[^>]+>/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (paragraph) {
-      guidance.push({ sectionId: id, text: paragraph });
+    const sectionGuidance = [...segment.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+      .map((paragraph) => paragraph[1].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim())
+      .filter(Boolean)
+      .join(" ");
+    if (sectionGuidance) {
+      guidance.push({ sectionId: id, text: sectionGuidance });
       const section = sections.find((item) => item.id === id);
-      if (section) section.guidance = paragraph;
+      if (section) section.guidance = sectionGuidance;
     }
   });
 

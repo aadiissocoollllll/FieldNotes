@@ -18,7 +18,7 @@ import { TableRow } from "@tiptap/extension-table-row";
 import { TableCell } from "@tiptap/extension-table-cell";
 import { TableHeader } from "@tiptap/extension-table-header";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 
 const FontSize = Mark.create({
   name: "fontSize",
@@ -61,28 +61,29 @@ export function RichTextEditor({
 }) {
   const imageInput = useRef<HTMLInputElement>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const extensions = useMemo(() => [
+    StarterKit,
+    Link.configure({ openOnClick: false, HTMLAttributes: { rel: "noreferrer", target: "_blank" } }),
+    Placeholder.configure({ placeholder: placeholder || "Start writing your document…" }),
+    Image.configure({ allowBase64: false, HTMLAttributes: { loading: "lazy" } }),
+    Underline,
+    TaskList,
+    TaskItem.configure({ nested: true }),
+    TextAlign.configure({ types: ["heading", "paragraph"] }),
+    TextStyle,
+    FontFamily,
+    FontSize,
+    Color,
+    Highlight.configure({ multicolor: true }),
+    Table.configure({ resizable: false }),
+    TableRow,
+    TableHeader,
+    TableCell
+  ], [placeholder]);
 
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [
-      StarterKit,
-      Link.configure({ openOnClick: false, HTMLAttributes: { rel: "noreferrer", target: "_blank" } }),
-      Placeholder.configure({ placeholder: placeholder || "Start writing your document…" }),
-      Image.configure({ allowBase64: false, HTMLAttributes: { loading: "lazy" } }),
-      Underline,
-      TaskList,
-      TaskItem.configure({ nested: true }),
-      TextAlign.configure({ types: ["heading", "paragraph"] }),
-      TextStyle,
-      FontFamily,
-      FontSize,
-      Color,
-      Highlight.configure({ multicolor: true }),
-      Table.configure({ resizable: false }),
-      TableRow,
-      TableHeader,
-      TableCell
-    ],
+    extensions,
     content: value,
     editable: !disabled,
     onUpdate: ({ editor: current }) => onChange(current.getHTML())

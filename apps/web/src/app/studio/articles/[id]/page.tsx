@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { articleFormats, editorialSections } from "@/config/editorial-sections";
 import { RichTextEditor } from "@/components/rich-text-editor";
@@ -15,7 +15,7 @@ import { sanitizeArticleBody, sanitizeArticleMetadata } from "@/lib/content-sani
 
 type Article = {
   id: string; slug: string; title: string; subtitle: string; excerpt: string; body: string; status: string; updatedAt: string; coverImageId?: string | null;
-  contentType: string; typeMetadata: Record<string, unknown>; section: string; format: string; topics: { name: string; slug: string }[]; canManagePublication?: boolean;
+  contentType: string; typeMetadata: Record<string, unknown>; section: string; format: string; visibility: string; topics: { name: string; slug: string }[]; canManagePublication?: boolean;
   publication: { name: string; slug: string } | null;
   availableSources?: { id: string; title: string; type: string; status: string }[];
   references?: { sourceId: string; publicLabel: string; publicNote: string; publicUrl: string; source: { title: string; type: string; originalUrl: string | null } }[];
@@ -25,12 +25,52 @@ type Article = {
 type SavedReference = { id: string; title: string; authors: string; year: number | null; publication: string; volume: string; issue: string; pages: string; publisher: string; doi: string; url: string };
 type ReviewSubmission = { status: string; submittedAt: string; comments: { content: string; createdAt: string; author: { name: string } }[] };
 type ArticleVersion = { id: string; title: string; subtitle: string; excerpt: string; body: string; createdAt: string; author: { name: string } };
+type EditorFields = { title: string; subtitle: string; excerpt: string; body: string; section: string; format: string; visibility: string; topics: string; typeMetadata: Record<string, unknown> };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function normalizeEditorMetadata(value: unknown): Record<string, unknown> {
+  if (typeof value === "string") {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return isRecord(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  return isRecord(value) ? value : {};
+}
+
+function normalizeRecoveryFields(value: unknown): EditorFields | null {
+  if (!isRecord(value)) return null;
+  const textFields = ["title", "subtitle", "excerpt", "body", "section", "format", "topics"] as const;
+  if (!textFields.every((field) => typeof value[field] === "string")) return null;
+  const textValue = (field: typeof textFields[number]) => {
+    const fieldValue = value[field];
+    if (typeof fieldValue !== "string") throw new TypeError(`Recovery field ${field} is invalid`);
+    return fieldValue;
+  };
+  return {
+    title: textValue("title"),
+    subtitle: textValue("subtitle"),
+    excerpt: textValue("excerpt"),
+    body: textValue("body"),
+    section: textValue("section"),
+    format: textValue("format"),
+    visibility: typeof value.visibility === "string" ? value.visibility : "PUBLIC",
+    topics: textValue("topics"),
+    typeMetadata: normalizeEditorMetadata(value.typeMetadata)
+  };
+}
 
 export default function ArticleEditorPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const [article, setArticle] = useState<Article | null>(null);
-  const [fields, setFields] = useState({ title: "", subtitle: "", excerpt: "", body: "", section: "NEWS_REPORTING", format: "ARTICLE", topics: "", typeMetadata: "{}" });
+  const [fields, setFields] = useState<EditorFields>({ title: "", subtitle: "", excerpt: "", body: "", section: "NEWS_REPORTING", format: "ARTICLE", visibility: "PUBLIC", topics: "", typeMetadata: {} });
+  const latestFields = useRef(fields);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "unsaved" | "error">("saved");
@@ -46,46 +86,63 @@ export default function ArticleEditorPage() {
   const [sourceLabel, setSourceLabel] = useState("");
   const [sourceNote, setSourceNote] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
-  const [baseUpdatedAt, setBaseUpdatedAt] = useState<string | null>(null);
+  const baseUpdatedAtRef = useRef<string | null>(null);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const [coverUploadBusy, setCoverUploadBusy] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
-  const [recoveryFields, setRecoveryFields] = useState<typeof fields | null>(null);
+  const [metadataDrawerOpen, setMetadataDrawerOpen] = useState(false);
+  const metadataDrawerRef = useRef<HTMLElement>(null);
+  const metadataToggleRef = useRef<HTMLButtonElement>(null);
+  const metadataWasOpen = useRef(false);
+  const [recoveryFields, setRecoveryFields] = useState<EditorFields | null>(null);
   const [publishedUrl, setPublishedUrl] = useState("");
   const backupKey = `thanatos:draft-backup:${params.id}`;
 
-  const save = useCallback(async (data: typeof fields): Promise<boolean> => {
-    setSaveState("saving");
-    try {
-      let metadata: Record<string, unknown> = {};
-      try { metadata = JSON.parse(data.typeMetadata); } catch { metadata = {}; }
-      const sanitizedData = {
-        ...data,
-        body: sanitizeArticleBody(data.body),
-        typeMetadata: JSON.stringify(sanitizeArticleMetadata(metadata))
-      };
-      const result = await api<{ article: Article }>(`/articles/${params.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          ...sanitizedData,
-          topics: sanitizedData.topics.split(",").map((topic) => topic.trim()).filter(Boolean),
-          typeMetadata: JSON.parse(sanitizedData.typeMetadata),
-          updatedAt: baseUpdatedAt
-        })
-      });
-      setArticle(result.article);
-      setSaveState("saved");
-      setSavedAt(result.article.updatedAt);
-      setBaseUpdatedAt(result.article.updatedAt);
-      setMessage("");
-      try { localStorage.removeItem(backupKey); } catch { /* ignore */ }
-      return true;
-    } catch (error) {
-      try { localStorage.setItem(backupKey, JSON.stringify({ fields: data, savedAt: new Date().toISOString() })); } catch { /* ignore */ }
-      setSaveState("error");
-      setMessage(error instanceof ApiError ? error.message : "Draft couldn’t be saved. A local recovery copy was stored in your browser.");
-      return false;
-    }
-  }, [params.id, baseUpdatedAt, backupKey]);
+  useLayoutEffect(() => {
+    latestFields.current = fields;
+  }, [fields]);
+
+  const save = useCallback((data: typeof fields): Promise<boolean> => {
+    const queuedSave = saveQueue.current.then(async () => {
+      setSaveState("saving");
+      try {
+        const sanitizedData = {
+          ...data,
+          body: sanitizeArticleBody(data.body),
+          typeMetadata: sanitizeArticleMetadata(data.typeMetadata)
+        };
+        const result = await api<{ article: Article }>(`/articles/${params.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            ...sanitizedData,
+            topics: sanitizedData.topics.split(",").map((topic) => topic.trim()).filter(Boolean),
+            typeMetadata: sanitizedData.typeMetadata,
+            updatedAt: baseUpdatedAtRef.current
+          })
+        });
+        baseUpdatedAtRef.current = result.article.updatedAt;
+        setArticle(result.article);
+        if (data === latestFields.current) {
+          setSaveState("saved");
+          setSavedAt(result.article.updatedAt);
+          setMessage("");
+          try { localStorage.removeItem(backupKey); } catch { /* ignore */ }
+        } else {
+          setSaveState("unsaved");
+        }
+        return true;
+      } catch (error) {
+        if (data === latestFields.current) {
+          try { localStorage.setItem(backupKey, JSON.stringify({ fields: data, savedAt: new Date().toISOString() })); } catch { /* ignore */ }
+          setSaveState("error");
+          setMessage(error instanceof ApiError ? error.message : "Draft couldn’t be saved. A local recovery copy was stored in your browser.");
+        }
+        return false;
+      }
+    });
+    saveQueue.current = queuedSave.then(() => undefined, () => undefined);
+    return queuedSave;
+  }, [params.id, backupKey]);
 
   useEffect(() => {
     let active = true;
@@ -100,19 +157,21 @@ export default function ArticleEditorPage() {
           body: item.body,
           section: item.section,
           format: item.format,
+          visibility: item.visibility || "PUBLIC",
           topics: item.topics.map(({ name }) => name).join(", "),
-          typeMetadata: JSON.stringify(item.typeMetadata ?? {}, null, 2)
+          typeMetadata: normalizeEditorMetadata(item.typeMetadata)
         };
         setFields(next);
         setRevisedBody(item.body);
         setSavedAt(item.updatedAt);
-        setBaseUpdatedAt(item.updatedAt);
+        baseUpdatedAtRef.current = item.updatedAt;
         try {
           const rawBackup = localStorage.getItem(backupKey);
           if (rawBackup) {
-            const parsed = JSON.parse(rawBackup) as { fields?: typeof fields };
-            if (parsed.fields && (parsed.fields.body !== next.body || parsed.fields.title !== next.title)) {
-              setRecoveryFields(parsed.fields);
+            const parsed: unknown = JSON.parse(rawBackup);
+            if (parsed && typeof parsed === "object" && "fields" in parsed) {
+              const recovered = normalizeRecoveryFields(parsed.fields);
+              if (recovered && (recovered.body !== next.body || recovered.title !== next.title)) setRecoveryFields(recovered);
             }
           }
         } catch {
@@ -147,6 +206,42 @@ export default function ArticleEditorPage() {
   }, [article, fields, save, saveState]);
 
   useEffect(() => {
+    if (!metadataDrawerOpen) {
+      if (metadataWasOpen.current) metadataToggleRef.current?.focus();
+      metadataWasOpen.current = false;
+      return;
+    }
+    metadataWasOpen.current = true;
+    const panel = metadataDrawerRef.current;
+    const closeButton = panel?.querySelector<HTMLButtonElement>(".editor-metadata-close");
+    closeButton?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function trapFocus(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMetadataDrawerOpen(false);
+        return;
+      }
+      if (event.key !== "Tab" || !panel) return;
+      const focusable = [...panel.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]')];
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    }
+    document.addEventListener("keydown", trapFocus);
+    return () => {
+      document.removeEventListener("keydown", trapFocus);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [metadataDrawerOpen]);
+
+  useEffect(() => {
     const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
       if (saveState === "unsaved" || saveState === "saving" || saveState === "error") {
         event.preventDefault();
@@ -157,40 +252,39 @@ export default function ArticleEditorPage() {
     return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
   }, [saveState]);
 
-  function update(field: keyof typeof fields, value: string) {
-    const next = { ...fields, [field]: value };
-    setFields(next);
+  function update(field: Exclude<keyof EditorFields, "typeMetadata">, value: string): void;
+  function update(field: "typeMetadata", value: Record<string, unknown>): void;
+  function update(field: keyof EditorFields, value: string | Record<string, unknown>) {
+    if (field === "typeMetadata") {
+      if (typeof value === "string") throw new TypeError("Metadata updates must be structured data");
+      setFields((current) => ({ ...current, typeMetadata: value }));
+    } else {
+      if (typeof value !== "string") throw new TypeError("Text updates must be strings");
+      setFields((current) => ({ ...current, [field]: value }));
+    }
     setSaveState("unsaved");
     setMessage("");
   }
 
   function updateTypeMetadata(key: string, value: string) {
-    let metadata: Record<string, unknown> = {};
-    try {
-      metadata = JSON.parse(fields.typeMetadata);
-    } catch {
-      metadata = {};
-    }
-    metadata[key] = value;
-    update("typeMetadata", JSON.stringify(metadata, null, 2));
+    update("typeMetadata", { ...fields.typeMetadata, [key]: value });
+  }
+
+  function updateMetadataKeywords(value: string) {
+    update("typeMetadata", {
+      ...fields.typeMetadata,
+      keywords: value.split(",").map((item) => item.trim()).filter(Boolean)
+    });
   }
 
   function metadataValue(key: string): string {
-    try {
-      const metadata = JSON.parse(fields.typeMetadata) as Record<string, unknown>;
-      return typeof metadata[key] === "string" ? metadata[key] : "";
-    } catch {
-      return "";
-    }
+    const value = fields.typeMetadata[key];
+    return typeof value === "string" ? value : "";
   }
 
   function metadataKeywords(): string {
-    try {
-      const keywords = (JSON.parse(fields.typeMetadata) as Record<string, unknown>).keywords;
-      return Array.isArray(keywords) ? keywords.filter((item): item is string => typeof item === "string").join(", ") : "";
-    } catch {
-      return "";
-    }
+    const keywords = fields.typeMetadata.keywords;
+    return Array.isArray(keywords) ? keywords.filter((item): item is string => typeof item === "string").join(", ") : "";
   }
 
   async function uploadArticleImage(file: File): Promise<string | null> {
@@ -377,6 +471,7 @@ export default function ArticleEditorPage() {
         <div className="editor-context"><span className={`status-pill status-${article.status.toLowerCase()}`}>{article.status.replaceAll("_", " ")}</span><span>{article.publication?.name || "Independent draft"}</span></div>
         <div className="editor-actions">
           <span className={`save-indicator save-${saveState}`}><i /> {saveState === "saving" ? "Saving" : saveState === "unsaved" ? "Unsaved changes" : saveState === "error" ? "Save failed (backup stored)" : savedAt ? `Saved ${new Date(savedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Not saved yet"}</span>
+          <button ref={metadataToggleRef} type="button" className="button button-outline button-small editor-metadata-toggle" onClick={() => setMetadataDrawerOpen(true)} aria-expanded={metadataDrawerOpen} aria-controls="editor-metadata-panel">Details</button>
           <button type="button" className="button button-outline button-small" onClick={() => setPreviewMode((v) => !v)} aria-pressed={previewMode}>
             {previewMode ? "Back to editor" : "Live preview"}
           </button>
@@ -392,7 +487,6 @@ export default function ArticleEditorPage() {
         </div>
       </header>
       <div className="editor-layout">
-        <aside className="editor-outline"><span className="eyebrow">IN THIS STORY</span><a href="#headline">Headline</a><a href="#dek">The summary</a><a href="#body">Story body</a><a href="#editorial-help">Editorial process</a><div className="editor-private"><span>◇</span><b>Drafts are private</b><p>Editors only see your story after you submit it for review.</p></div></aside>
         <main className="editor-canvas">
           {publishedUrl && (
             <div className="editor-published-banner" role="status">
@@ -427,10 +521,14 @@ export default function ArticleEditorPage() {
               contentType={article.contentType}
               publicationName={article.publication?.name}
               topics={fields.topics}
+              typeMetadata={fields.typeMetadata}
+              coverImageId={article.coverImageId}
             />
           ) : <>
           <div className="editor-meta"><span>THANATOS / {article.contentType.replaceAll("_", " ")} EDITOR</span><span>{published ? "PUBLISHED WORK" : "WORKING DRAFT"} <i /></span></div>
+          {metadataDrawerOpen && <button type="button" className="editor-metadata-backdrop" aria-label="Close document details" onClick={() => setMetadataDrawerOpen(false)} />}
           <section className="article-writing">
+            <div className="editor-writing-heading" id="headline">
             <section className="cover-image-picker" aria-labelledby="cover-image-title">
               <div><span className="editor-field-title" id="cover-image-title">COVER IMAGE</span><p>Upload a JPEG, PNG, or WebP image from your device. The image appears on feed cards and the published article.</p></div>
               {article.coverImageId
@@ -443,8 +541,14 @@ export default function ArticleEditorPage() {
             <input id="article-title" className="editor-title-input" value={fields.title} onChange={(event) => update("title", event.target.value)} disabled={!editable} placeholder="A clear, considered headline" maxLength={240} />
             <label className="editor-field-title" htmlFor="article-subtitle">SUBTITLE <span className="optional-label">OPTIONAL</span></label>
             <input id="article-subtitle" className="editor-subtitle-input" value={fields.subtitle} onChange={(event) => update("subtitle", event.target.value)} disabled={!editable} placeholder="A little more of the story" maxLength={300} />
+            </div>
+            <aside ref={metadataDrawerRef} id="editor-metadata-panel" className={`editor-metadata-panel${metadataDrawerOpen ? " is-open" : ""}`} aria-label="Document details" aria-modal={metadataDrawerOpen || undefined} role={metadataDrawerOpen ? "dialog" : undefined}>
+              <div className="editor-metadata-heading">
+                <div><span className="eyebrow">DOCUMENT DETAILS</span><h2>Shape the story</h2></div>
+                <button type="button" className="editor-metadata-close" onClick={() => setMetadataDrawerOpen(false)} aria-label="Close document details">×</button>
+              </div>
             <label className="editor-field-title" htmlFor="article-excerpt">PUBLIC SUMMARY <span className="optional-label">UP TO 500 CHARACTERS</span></label>
-            <textarea id="article-excerpt" className="editor-excerpt-input" value={fields.excerpt} onChange={(event) => update("excerpt", event.target.value)} disabled={!editable} placeholder="A concise introduction for readers…" maxLength={500} rows={3} />
+            <textarea id="dek" className="editor-excerpt-input" value={fields.excerpt} onChange={(event) => update("excerpt", event.target.value)} disabled={!editable} placeholder="A concise introduction for readers…" maxLength={500} rows={3} />
             <div className="editor-classification">
               <label className="editor-field-title" htmlFor="article-section">EDITORIAL SECTION</label>
               <select id="article-section" value={fields.section} onChange={(event) => update("section", event.target.value)} disabled={!editable}>
@@ -454,8 +558,14 @@ export default function ArticleEditorPage() {
               <select id="article-format" value={fields.format} onChange={(event) => update("format", event.target.value)} disabled={!editable}>
                 {articleFormats.map((format) => <option key={format.value} value={format.value}>{format.title}</option>)}
               </select>
+              <label className="editor-field-title" htmlFor="article-visibility">VISIBILITY</label>
+              <select id="article-visibility" value={fields.visibility} onChange={(event) => update("visibility", event.target.value)} disabled={!editable}>
+                <option value="PUBLIC">Public</option>
+                <option value="UNLISTED">Unlisted</option>
+                <option value="PRIVATE">Private</option>
+              </select>
               <label className="editor-field-title" htmlFor="article-topics">TOPICS <span className="optional-label">SEPARATE WITH COMMAS</span></label>
-              <input id="article-topics" value={fields.topics} onChange={(event) => update("topics", event.target.value)} disabled={!editable} maxLength={600} placeholder="e.g. public records, water policy" />
+              <TopicChips value={fields.topics} onChange={(value) => update("topics", value)} disabled={!editable} />
             </div>
             {["RESEARCH_PAPER", "WORKING_PAPER"].includes(article.contentType) && <section className="document-editor-fields" aria-labelledby="research-paper-fields">
               <span id="research-paper-fields" className="eyebrow">RESEARCH PAPER STRUCTURE</span>
@@ -473,12 +583,7 @@ export default function ArticleEditorPage() {
               <label className="editor-field-title" htmlFor="research-affiliations">AFFILIATIONS</label>
               <input id="research-affiliations" value={metadataValue("affiliations")} onChange={(event) => updateTypeMetadata("affiliations", event.target.value)} disabled={!editable} />
               <label className="editor-field-title" htmlFor="research-keywords">KEYWORDS <span className="optional-label">SEPARATE WITH COMMAS</span></label>
-              <input id="research-keywords" value={metadataKeywords()} onChange={(event) => {
-                let metadata: Record<string, unknown> = {};
-                try { metadata = JSON.parse(fields.typeMetadata); } catch { metadata = {}; }
-                metadata.keywords = event.target.value.split(",").map((item) => item.trim()).filter(Boolean);
-                update("typeMetadata", JSON.stringify(metadata, null, 2));
-              }} disabled={!editable} />
+              <input id="research-keywords" value={metadataKeywords()} onChange={(event) => updateMetadataKeywords(event.target.value)} disabled={!editable} />
               <label className="editor-field-title" htmlFor="research-version">VERSION</label>
               <input id="research-version" value={metadataValue("version")} onChange={(event) => updateTypeMetadata("version", event.target.value)} disabled={!editable} />
             </section>}
@@ -500,7 +605,7 @@ export default function ArticleEditorPage() {
                 ["audience", "INTENDED AUDIENCE"],
                 ["keyMessages", "KEY MESSAGES"],
                 ["policyOptions", "POLICY OPTIONS"]
-              ].map(([key, label]) => <div key={key}><label className="editor-field-title" htmlFor={`document-${key}`}>{label}</label><textarea id={`document-${key}`} value={metadataValue(key)} onChange={(event) => updateTypeMetadata(key, event.target.value)} disabled={!editable} rows={3} /></div>)}
+              ].map(([key, label]) => <div key={key}><label className="editor-field-title" htmlFor={`document-${key}`}>{label}</label><textarea id={`document-${key}`} value={metadataValue(key)} onChange={(event) => update("typeMetadata", { ...fields.typeMetadata, [key]: event.target.value })} disabled={!editable} rows={3} /></div>)}
               {[
                 ["executiveSummary", "EXECUTIVE SUMMARY"],
                 ["problemStatement", "PROBLEM STATEMENT"],
@@ -580,6 +685,8 @@ export default function ArticleEditorPage() {
                 </div>
               ))}
             </section>}
+            </aside>
+            <div className="editor-writing-content">
             <div className="editor-separator"><span>THE DOCUMENT</span><i /></div>
             <label className="sr-only" htmlFor="article-body">Article body</label>
             {getTemplateByContentType(article.contentType)?.guidance?.length ? (
@@ -598,8 +705,9 @@ export default function ArticleEditorPage() {
                 </ul>
               </aside>
             ) : null}
-            <div id="article-body"><RichTextEditor value={fields.body} onChange={(value) => update("body", value)} onImageUpload={uploadArticleImage} disabled={!editable} placeholder="Start with what you know. Build on what you can show. Separate fact from what remains uncertain." /></div>
+            <div id="body"><RichTextEditor value={fields.body} onChange={(value) => update("body", value)} onImageUpload={uploadArticleImage} disabled={!editable} placeholder="Start with what you know. Build on what you can show. Separate fact from what remains uncertain." /></div>
             <div className="editor-word-count">{fields.body.trim() ? fields.body.trim().split(/\s+/).length : 0} WORDS <span>·</span> {fields.body.length.toLocaleString()} CHARACTERS</div>
+            </div>
           </section>
           {message && <div className={/added|archived/i.test(message) ? "notice notice-success" : "notice notice-error"} role="status">{message}</div>}
           {(article.status === "APPROVED" || article.status === "SCHEDULED") && <section className="scheduling-panel"><span className="eyebrow"><span className="eyebrow-line" /> PUBLICATION TIMING</span><h2>{article.status === "SCHEDULED" ? "Publication is scheduled." : "Schedule publication."}</h2>{article.status === "APPROVED" ? <form className="modal-form" onSubmit={schedulePublish}><label>Publish at<input type="datetime-local" required value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} /></label><button className="button button-dark button-small">Schedule story <span>↗</span></button></form> : <p>The approved story will publish automatically at the scheduled time.</p>}</section>}
@@ -615,6 +723,61 @@ export default function ArticleEditorPage() {
         </main>
         <aside className="editor-right-rail"><div className="rail-card"><span className="eyebrow">YOUR DRAFT</span><div className="rail-row"><span>Word count</span><b>{fields.body.trim() ? fields.body.trim().split(/\s+/).length : 0}</b></div><div className="rail-row"><span>Status</span><b>{article.status.toLowerCase().replaceAll("_", " ")}</b></div><div className="rail-row"><span>Last saved</span><b>{savedAt ? new Date(savedAt).toLocaleString() : "Not saved yet"}</b></div></div><div className="rail-card rail-tip"><span>✳</span><b>Follow the evidence.</b><p>Link sources to specific claims before sharing your work with editors.</p><Link href="/studio">Back to your sources ↗</Link></div><div className="rail-confidential"><span>◇</span> {published ? "PUBLIC STORY · VERSIONS PRESERVED" : article.status === "ARCHIVED" ? "ARCHIVED · NOT PUBLIC" : "CONFIDENTIAL UNTIL SUBMITTED"}</div></aside>
       </div>
+    </div>
+  );
+}
+
+function TopicChips({ value, onChange, disabled }: { value: string; onChange: (value: string) => void; disabled: boolean }) {
+  const [draft, setDraft] = useState("");
+  const topics = value.split(",").map((topic) => topic.trim()).filter(Boolean);
+
+  useEffect(() => setDraft(""), [value]);
+
+  function commit(raw: string) {
+    const additions = raw.split(",").map((topic) => topic.trim()).filter(Boolean);
+    const next = [...topics];
+    for (const topic of additions) {
+      if (next.length >= 10) break;
+      if (!next.some((current) => current.toLocaleLowerCase() === topic.toLocaleLowerCase())) next.push(topic);
+    }
+    onChange(next.join(", "));
+    setDraft("");
+  }
+
+  return (
+    <div className="editor-topics-input">
+      {topics.map((topic) => (
+        <span className="editor-topic-chip" key={topic}>
+          {topic}
+          {!disabled && <button type="button" aria-label={`Remove ${topic} topic`} onClick={() => onChange(topics.filter((item) => item !== topic).join(", "))}>×</button>}
+        </span>
+      ))}
+      <input
+        id="article-topics"
+        value={draft}
+        onChange={(event) => {
+          const input = event.target.value;
+          if (input.includes(",")) {
+            commit(input);
+          } else {
+            setDraft(input);
+          }
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            commit(draft);
+          } else if (event.key === "Backspace" && !draft && topics.length) {
+            onChange(topics.slice(0, -1).join(", "));
+          }
+        }}
+        onBlur={() => { if (draft.trim()) commit(draft); }}
+        disabled={disabled || topics.length >= 10}
+        maxLength={60}
+        placeholder={topics.length ? "Add a topic…" : "e.g. public records"}
+        aria-label="Add a topic"
+      />
+      {topics.length === 10 && <span className="editor-topics-limit">10 topic limit</span>}
     </div>
   );
 }

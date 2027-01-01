@@ -11,6 +11,7 @@ import { buildPublicArticleWhere } from "../services/discovery";
 import { slugify } from "../services/slug";
 import { editorialSections } from "../services/taxonomy";
 import { sanitizeArticleBody, sanitizeArticleMetadata } from "../services/sanitize";
+import { articleSlugBase, articleTitleSchema, hasArticleTitle } from "../services/article-title";
 import { env } from "../config/env";
 import { sendEditorialEmail } from "../services/auth-email";
 import { documentSearchTokens, documentSearchWords } from "../services/document-search";
@@ -2403,7 +2404,7 @@ platformRoutes.get("/articles", asyncHandler(async (request, response) => {
 
 platformRoutes.post("/articles", asyncHandler(async (request, response) => {
   const input = z.object({
-    title: z.string().trim().min(1).max(240).default("Untitled investigation"),
+    title: articleTitleSchema.default("Untitled investigation"),
     subtitle: z.string().max(300).optional(),
     excerpt: z.string().max(500).optional(),
     body: z.string().max(100_000).optional(),
@@ -2432,7 +2433,7 @@ platformRoutes.post("/articles", asyncHandler(async (request, response) => {
       ...rest,
       typeMetadata: sanitizedMetadata,
       bodyCipher: sanitizedBody ? encrypt(sanitizedBody) : "",
-      slug: `${slugify(input.title)}-${crypto.randomUUID().slice(0, 8)}`,
+      slug: `${articleSlugBase(input.title)}-${crypto.randomUUID().slice(0, 8)}`,
       authorId: request.userId!
     }
   });
@@ -2526,7 +2527,7 @@ platformRoutes.patch("/articles/:id", asyncHandler(async (request, response) => 
     throw new HttpError(409, "Only drafts, requested revisions or published work can be edited");
   }
   const input = z.object({
-    title: z.string().trim().min(1).max(240).optional(),
+    title: articleTitleSchema.optional(),
     subtitle: z.string().max(300).optional(),
     excerpt: z.string().max(500).optional(),
     body: z.string().max(100_000).optional(),
@@ -2744,7 +2745,7 @@ platformRoutes.post("/articles/:id/submit", asyncHandler(async (request, respons
   const article = await database.article.findUnique({ where: { id: request.params.id } });
   if (!article || article.authorId !== request.userId) throw new HttpError(404, "Article not found");
   if (!article.publicationId) throw new HttpError(400, "Choose a publication before submitting");
-  if (article.title === "Untitled investigation" || !decrypt(article.bodyCipher).trim()) {
+  if (!hasArticleTitle(article.title) || !decrypt(article.bodyCipher).trim()) {
     throw new HttpError(400, "Add a headline and story text before submitting");
   }
   if (article.status !== ArticleStatus.DRAFT && article.status !== ArticleStatus.REVISION_REQUESTED) {
@@ -2985,7 +2986,13 @@ platformRoutes.post("/articles/:id/preview", asyncHandler(async (request, respon
       author: { select: { name: true, username: true, avatarUrl: true } },
       publication: { select: { name: true, slug: true } },
       topics: { select: { topic: { select: { name: true, slug: true } } } },
-      references: { select: { publicLabel: true, publicNote: true, publicUrl: true } }
+      references: { select: { publicLabel: true, publicNote: true, publicUrl: true } },
+      mediaAssets: {
+        where: { purpose: MediaPurpose.ARTICLE_IMAGE, isCover: true, scanState: FileScanState.CLEARED },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { id: true }
+      }
     }
   });
   if (!article || article.authorId !== request.userId) throw new HttpError(404, "Article not found");
@@ -2996,6 +3003,9 @@ platformRoutes.post("/articles/:id/preview", asyncHandler(async (request, respon
       subtitle: article.subtitle,
       excerpt: article.excerpt,
       body: sanitizeArticleBody(decrypt(article.bodyCipher)),
+      contentType: article.contentType,
+      typeMetadata: sanitizeArticleMetadata(article.typeMetadata),
+      coverImageId: article.mediaAssets[0]?.id ?? null,
       section: article.section,
       format: article.format,
       status: article.status,
@@ -3055,7 +3065,7 @@ platformRoutes.post("/articles/:id/publish", asyncHandler(async (request, respon
   if (!article.publicationId && article.status !== ArticleStatus.DRAFT && article.status !== ArticleStatus.APPROVED) {
     throw new HttpError(409, "Only drafts or approved work can be published");
   }
-  if (article.title === "Untitled investigation" || !decrypt(article.bodyCipher).trim()) {
+  if (!hasArticleTitle(article.title) || !decrypt(article.bodyCipher).trim()) {
     throw new HttpError(400, "Add a headline and story text before publishing");
   }
   const published = await database.$transaction(async (tx) => {
