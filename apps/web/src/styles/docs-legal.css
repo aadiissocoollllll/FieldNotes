@@ -633,6 +633,12 @@ html[data-theme="dark"] .documentation-search input {
   border-bottom: 1px solid var(--border);
   scroll-margin-top: calc(var(--header-height) + 1.25rem);
 }
+.t-doc-section-unindexed {
+  grid-template-columns: minmax(0, 1fr);
+}
+.information-section-unindexed {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
 .t-doc-section-index {
   font-family: var(--font-technical);
   font-size: 0.75rem;

@@ -55,10 +55,16 @@ const legalNavGroups: DocsNavGroup[] = [
   }
 ];
 
+function hasLeadingNumber(title: string): boolean {
+  return /^\d+\./.test(title.trim());
+}
+
 export function LegalDocumentShell({ doc }: { doc: LegalDocumentData }) {
   const toc = doc.sections.map((section, idx) => ({
     id: section.id,
-    label: `${String(idx + 1).padStart(2, "0")}. ${section.title}`
+    label: hasLeadingNumber(section.title)
+      ? section.title
+      : `${String(idx + 1).padStart(2, "0")}. ${section.title}`
   }));
 
   return (
@@ -82,11 +88,13 @@ export function LegalDocumentShell({ doc }: { doc: LegalDocumentData }) {
       ]}
     >
       <div className="t-doc-sections">
-        {doc.sections.map((section, idx) => (
-          <section className="t-doc-section" id={section.id} key={section.id}>
-            <span className="t-doc-section-index">{String(idx + 1).padStart(2, "0")}</span>
-            <div>
-              <h2>{section.title}</h2>
+        {doc.sections.map((section, idx) => {
+          const numbered = hasLeadingNumber(section.title);
+          return (
+            <section className={numbered ? "t-doc-section t-doc-section-unindexed" : "t-doc-section"} id={section.id} key={section.id}>
+              {!numbered && <span className="t-doc-section-index">{String(idx + 1).padStart(2, "0")}</span>}
+              <div>
+                <h2>{section.title}</h2>
               {section.paragraphs.map((paragraph, pIdx) => (
                 <p key={pIdx}>{paragraph}</p>
               ))}
@@ -103,9 +111,10 @@ export function LegalDocumentShell({ doc }: { doc: LegalDocumentData }) {
                   <p>{section.callout.body}</p>
                 </div>
               )}
-            </div>
-          </section>
-        ))}
+                </div>
+              </section>
+            );
+          })}
       </div>
 
       <aside className="t-crosslinks" aria-label="Related governance documents">

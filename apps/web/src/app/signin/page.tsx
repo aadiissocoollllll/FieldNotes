@@ -128,15 +128,29 @@ export default function SignInPage() {
                 ? "Create an account to open private investigations, use structured templates, and publish under your own byline or publication."
                 : "Access your private workspace, drafts, editorial desk, and direct messages."}
             </p>
-            {providers.google && (
-              <a className="button button-outline auth-google" href={apiUrl("/auth/google")}>
-                <span className="google-g">G</span> Continue with Google <span>↗</span>
-              </a>
-            )}
-            {(providers.github || providers.ieee) && (
-              <div className="auth-provider-actions">
-                {providers.github && <a className="button button-outline" href={apiUrl("/auth/github")}><span aria-hidden="true">GH</span> Continue with GitHub <span>↗</span></a>}
-                {providers.ieee && <a className="button button-outline" href={apiUrl("/auth/ieee")}><span aria-hidden="true">IEEE</span> Continue with IEEE <span>↗</span></a>}
+            {(providers.google || providers.github || providers.ieee) && (
+              <div className="auth-provider-stack">
+                {providers.google && (
+                  <a className="auth-oauth-btn" href={apiUrl("/auth/google")}>
+                    <span className="auth-oauth-icon" aria-hidden="true">G</span>
+                    <span className="auth-oauth-label">Continue with Google</span>
+                    <span className="auth-oauth-arrow" aria-hidden="true">→</span>
+                  </a>
+                )}
+                {providers.github && (
+                  <a className="auth-oauth-btn" href={apiUrl("/auth/github")}>
+                    <span className="auth-oauth-icon" aria-hidden="true">GH</span>
+                    <span className="auth-oauth-label">Continue with GitHub</span>
+                    <span className="auth-oauth-arrow" aria-hidden="true">→</span>
+                  </a>
+                )}
+                {providers.ieee && (
+                  <a className="auth-oauth-btn" href={apiUrl("/auth/ieee")}>
+                    <span className="auth-oauth-icon" aria-hidden="true">IE</span>
+                    <span className="auth-oauth-label">Continue with IEEE</span>
+                    <span className="auth-oauth-arrow" aria-hidden="true">→</span>
+                  </a>
+                )}
               </div>
             )}
             {providers.github && (
@@ -148,24 +162,28 @@ export default function SignInPage() {
             <div className="form-divider"><span /> WITH EMAIL <span /></div>
             <form className="auth-form" onSubmit={submit} noValidate={false}>
               {createAccount && (
-                <label>
-                  Full name
-                  <input autoComplete="name" name="name" required minLength={2} maxLength={100} placeholder="Your name or byline" />
-                </label>
+                <div className="auth-field">
+                  <label className="auth-field-label" htmlFor="auth-name">Full name</label>
+                  <input id="auth-name" autoComplete="name" name="name" required minLength={2} maxLength={100} placeholder="Your name or byline" />
+                </div>
               )}
-              <label>
-                Email address
-                <input autoComplete="email" name="email" type="email" required placeholder="you@example.com" />
-              </label>
+              <div className="auth-field">
+                <label className="auth-field-label" htmlFor="auth-email">Email address</label>
+                <input id="auth-email" autoComplete="email" name="email" type="email" required placeholder="you@example.com" />
+              </div>
               {createAccount && (
-                <label>
-                  Username <span className="optional-label">OPTIONAL</span>
-                  <input autoComplete="username" name="username" minLength={3} maxLength={30} pattern="[A-Za-z0-9_-]+" placeholder="your-byline" />
-                </label>
+                <div className="auth-field">
+                  <label className="auth-field-label" htmlFor="auth-username">
+                    <span>Username</span>
+                    <span style={{ opacity: 0.7 }}>Optional</span>
+                  </label>
+                  <input id="auth-username" autoComplete="username" name="username" minLength={3} maxLength={30} pattern="[A-Za-z0-9_-]+" placeholder="your-byline" />
+                </div>
               )}
-              <label>
-                Password
+              <div className="auth-field">
+                <label className="auth-field-label" htmlFor="auth-password">Password</label>
                 <input
+                  id="auth-password"
                   autoComplete={createAccount ? "new-password" : "current-password"}
                   name="password"
                   type="password"
@@ -174,7 +192,7 @@ export default function SignInPage() {
                   maxLength={128}
                   placeholder={createAccount ? "At least 12 characters" : "Your password"}
                 />
-              </label>
+              </div>
 
               <label className="auth-terms-check" htmlFor="auth-agree-terms">
                 <input

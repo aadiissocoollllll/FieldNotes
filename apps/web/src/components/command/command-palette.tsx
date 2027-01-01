@@ -215,19 +215,16 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     >
       <div className="cmd-dialog">
         <div className="cmd-input-row">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--fg-muted)" strokeWidth="2">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
+          <span className="cmd-search-glyph" aria-hidden="true">⌕</span>
           <input
             ref={inputRef}
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Jump to a page, document, author, publication, or topic…"
+            placeholder="Jump to a page, document, author, or topic…"
             aria-label="Command search"
           />
-          <button type="button" className="tn-btn tn-btn-ghost tn-btn-sm" onClick={onClose} aria-label="Close command palette">
+          <button type="button" className="cmd-esc-chip" onClick={onClose} aria-label="Close command palette">
             Esc
           </button>
         </div>

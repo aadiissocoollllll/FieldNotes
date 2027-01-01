@@ -1,45 +1,83 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CapabilityCard, EditorialHero, FeatureGrid, SectionBlock } from "@/components/public";
+import { EditorialHero, ProcessSteps, SectionBlock } from "@/components/public";
 
 export const metadata: Metadata = {
-  title: "Mission",
-  description: "Why THANATOS exists, what responsible publishing requires, and the platform's long-term ambition."
+  title: "Our Approach",
+  description: "Eight architectural and editorial principles that govern how THANATOS separates private research from public publishing."
 };
 
-export default function MissionPage() {
+const PRINCIPLES = [
+  {
+    num: "01",
+    title: "Separate private inquiry from public record",
+    body: "Unverified leads, working drafts, source files, and internal timelines live inside isolated private investigations gated by server-side membership checks. Nothing becomes public accidentally or through search indexing."
+  },
+  {
+    num: "02",
+    title: "Preserve provenance without leaking sources",
+    body: "Authors deliberately choose which verified labels, URLs, and bibliographic entries appear in the public reference panel. Raw uploads and confidential identities never cross the publishing boundary."
+  },
+  {
+    num: "03",
+    title: "Structure fits the form of the work",
+    body: "An investigative report, a working paper, a dataset record, and a policy brief ask different things of readers. Canonical templates scaffold format-appropriate metadata and limitations instead of offering a single blank box."
+  },
+  {
+    num: "04",
+    title: "Workflow states are not truth labels",
+    body: "Marking a document as RESEARCH_PAPER or moving it to PUBLISHED records editorial routing inside a publication. It never claims peer review, replication, or institutional endorsement."
+  },
+  {
+    num: "05",
+    title: "Keep corrections visible and permanent",
+    body: "When facts change or errors emerge after release, publications attach dated correction or retraction notices above the text while preserving prior snapshots inside version history."
+  },
+  {
+    num: "06",
+    title: "Independent publications own their voice",
+    body: "Documents are distinct from publications. Each publication manages its own masthead, editorial policy, contributor roles, review desk, and RSS feed without centralized editorial homogenization."
+  },
+  {
+    num: "07",
+    title: "State security and legal boundaries plainly",
+    body: "Application-level encryption at rest is distinguished from end-to-end encryption and anonymity. Draft governance documents carry explicit draft status notices until operator details are verified."
+  },
+  {
+    num: "08",
+    title: "Build calm interfaces that recede behind evidence",
+    body: "Reading measures stay near 68ch, typography relies on Source Serif 4, Inter, and IBM Plex Mono, and both light and dark modes maintain high contrast without algorithmic noise or decorative clutter."
+  }
+];
+
+export default function ApproachPage() {
   return (
     <main className="public-page">
       <EditorialHero
-        eyebrow="MISSION"
-        title={<>Make knowledge easier to <em>develop, examine, and share.</em></>}
-        lead="THANATOS exists for work that requires more than a blank publishing box on one side and a disconnected archive on the other."
+        eyebrow="OUR APPROACH"
+        title={<>Eight principles for <em>durable publishing.</em></>}
+        lead="Every architectural boundary, metadata schema, and editorial workflow in THANATOS follows a deliberate set of design principles prioritizing provenance, honesty, and reader scrutiny."
+        actions={
+          <>
+            <Link href="/overview" className="tn-btn tn-btn-primary">Platform overview ↗</Link>
+            <Link href="/theory" className="tn-btn">Read theory essays</Link>
+          </>
+        }
       />
 
-      <SectionBlock eyebrow="WHY THIS MATTERS" title="Credibility begins before publication.">
+      <SectionBlock eyebrow="DESIGN & EDITORIAL PRINCIPLES" title="How the platform thinks." tone="subtle">
+        <ProcessSteps steps={PRINCIPLES} />
+      </SectionBlock>
+
+      <SectionBlock eyebrow="IN PRACTICE" title="Where these principles show up in the software.">
         <div className="tn-prose-columns">
-          <p>Questions are refined, sources corroborated, methods recorded, and uncertainty weighed long before a reader sees a headline or abstract. When those records are disconnected from publication, readers are left to judge conclusions on appearance alone.</p>
-          <p>Preserving the relationship between inquiry, drafting, review, and public revision makes knowledge easier to audit, correct, and build upon across time.</p>
-        </div>
-      </SectionBlock>
-
-      <SectionBlock eyebrow="WHAT IT REQUIRES" title="Four institutional commitments." tone="subtle">
-        <FeatureGrid columns={2}>
-          <CapabilityCard index="01 / CONTEXT" title="Keep inquiry connected" description="Relate source records, notes, drafts, and citations cleanly without assuming every private record belongs in public." />
-          <CapabilityCard index="02 / BOUNDARIES" title="Protect the space to think" description="Enforce real server-side separation between private research and public discovery. Drafts never leak into public search." />
-          <CapabilityCard index="03 / RESPONSIBILITY" title="Make publication accountable" description="Treat attribution, stated limitations, version history, and dated corrections as permanent parts of the public record." />
-          <CapabilityCard index="04 / HUMILITY" title="State what is not known" description="Document actual encryption limits, draft legal status, and unimplemented features honestly without invented guarantees." />
-        </FeatureGrid>
-      </SectionBlock>
-
-      <SectionBlock eyebrow="LONG-TERM AMBITION" title="Durable infrastructure for serious inquiry.">
-        <div className="tn-prose-stack">
-          <p>The long-term goal is a publishing environment equally suited to an independent investigator preserving a single dataset, a small editorial team running a specialized journal, and a reader examining primary evidence years after initial release.</p>
+          <p>On the backend, authorization middleware enforces strict separation between <code>/public/*</code> endpoints and membership-gated <code>/investigations/*</code>, <code>/files/*</code>, and <code>/articles/*</code> operations. Sensitive text fields are encrypted at rest and uploaded files pass signature verification before storage.</p>
+          <p>On the frontend, every document type opens into a focused 68ch editing canvas with autosave, offline recovery, live preview, and explicit publishing confirmation. Public pages foreground attribution, stated limitations, citation exports, and dated corrections.</p>
         </div>
         <div className="tn-editorial-hero-actions">
-          <Link href="/approach" className="tn-btn tn-btn-primary">Our approach ↗</Link>
-          <Link href="/standards/editorial" className="tn-btn">Editorial standards</Link>
-          <Link href="/theory" className="tn-btn">Theory essays</Link>
+          <Link href="/standards/editorial" className="tn-btn tn-btn-primary">13 editorial standards ↗</Link>
+          <Link href="/docs" className="tn-btn">Read documentation</Link>
+          <Link href="/trust" className="tn-btn">Trust &amp; legal centre</Link>
         </div>
       </SectionBlock>
     </main>

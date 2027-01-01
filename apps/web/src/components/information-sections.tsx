@@ -11,10 +11,12 @@ function InlineCodeText({ text }: { text: string }) {
 export function InformationSections({ sections }: { sections: InformationPage["sections"] }) {
   return (
     <div className="information-content">
-      {sections.map((section, index) => (
-        <section id={`section-${index + 1}`} className="information-section" key={section.title}>
-          <span className="information-index">{String(index + 1).padStart(2, "0")}</span>
-          <div className="information-section-copy">
+      {sections.map((section, index) => {
+        const numbered = /^\d+\./.test(section.title.trim());
+        return (
+          <section id={`section-${index + 1}`} className={numbered ? "information-section information-section-unindexed" : "information-section"} key={section.title}>
+            {!numbered && <span className="information-index">{String(index + 1).padStart(2, "0")}</span>}
+            <div className="information-section-copy">
             <h2>{section.title}</h2>
             <p><InlineCodeText text={section.body} /></p>
             {section.paragraphs?.map((paragraph, paragraphIndex) => (
@@ -26,9 +28,10 @@ export function InformationSections({ sections }: { sections: InformationPage["s
                 <pre><code>{section.code}</code></pre>
               </div>
             )}
-          </div>
-        </section>
-      ))}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }

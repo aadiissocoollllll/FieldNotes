@@ -162,6 +162,22 @@ export default function PublicationsPage() {
         )}
       </section>
 
+      <section className="tn-section-block tn-section-block-subtle">
+        <div className="tn-section-inner">
+          <div className="tn-section-head">
+            <div>
+              <span className="tn-eyebrow">DISTINCTION &amp; MASTHEAD</span>
+              <h2>Publication vs. Document.</h2>
+            </div>
+            <p className="tn-section-lead">On THANATOS, a Publication is an independent editorial home; a Document is an authored piece of reporting, analysis, or research.</p>
+          </div>
+          <div className="tn-prose-columns">
+            <p>A <strong>Publication</strong> carries its own masthead, description, editorial policy, contributor roles (Owner, Editor, Contributor), review queue inside the Editorial Desk, and dedicated RSS feed at <code>/publications/[slug]/feed.xml</code>.</p>
+            <p>A <strong>Document</strong> retains its own author byline, content type, citations, version history, and correction log—whether published independently under an author&apos;s profile or released inside a Publication.</p>
+          </div>
+        </div>
+      </section>
+
       {createOpen && (
         <div
           className="modal-backdrop"

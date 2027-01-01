@@ -151,7 +151,7 @@ export function DocsShell({
           </nav>
         ))}
         {filteredGroups.length === 0 && (
-          <p className="t-mono" style={{ color: "var(--t-ink-muted)" }}>No matching guides.</p>
+          <p className="t-mono" style={{ color: "var(--ink-muted)" }}>No matching guides.</p>
         )}
       </aside>
 

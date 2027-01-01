@@ -9,8 +9,7 @@ const DOMAIN_INDEX = [
   { code: "01", title: "Platform", desc: "Private workspaces, editorial desks, and publishing workflows.", href: "/overview" },
   { code: "02", title: "Research", desc: "Papers, notes, white papers, technical reports, and datasets.", href: "/research" },
   { code: "03", title: "Publications", desc: "Independent editorial homes with mastheads, roles, and RSS.", href: "/publications" },
-  { code: "04", title: "Resources", desc: "Documentation, handbook tutorials, standards, and legal drafts.", href: "/docs" },
-  { code: "05", title: "Workspace", desc: "Drafting studio, direct messaging, feeds, and alerts.", href: "/studio" }
+  { code: "04", title: "Resources", desc: "Documentation, handbook tutorials, standards, and legal drafts.", href: "/docs" }
 ];
 
 export default function HomePage() {
@@ -18,27 +17,29 @@ export default function HomePage() {
     <>
       <section className="hero">
         <div className="hero-grain" aria-hidden="true" />
-        <div className="hero-copy">
-          <span className="eyebrow eyebrow-light"><span className="eyebrow-line" /> PLATFORM OVERVIEW</span>
-          <h1>Research deeply.<br />Publish <em>responsibly.</em></h1>
-          <p className="hero-intro">Research the question. Preserve the record. Publish the knowledge. Gather sources privately, draft with structured templates, and publish with visible provenance.</p>
-          <div className="hero-actions">
-            <Link href="/discover" className="button button-lime">Explore the record <span>↗</span></Link>
-            <Link href="/signin?create=1" className="button button-ghost">Start publishing <span>→</span></Link>
+        <div className="hero-inner">
+          <div className="hero-copy">
+            <span className="eyebrow eyebrow-light"><span className="eyebrow-line" /> RESEARCH, EDITORIAL &amp; PUBLISHING</span>
+            <h1>Research deeply.<br />Publish <em>responsibly.</em></h1>
+            <p className="hero-intro">Research the question. Preserve the record. Publish the knowledge. Gather sources privately, draft with structured templates, and publish with visible provenance.</p>
+            <div className="hero-actions">
+              <Link href="/discover" className="button button-lime">Explore the record <span>↗</span></Link>
+              <Link href="/signin?create=1" className="button button-ghost">Start publishing <span>→</span></Link>
+            </div>
           </div>
-        </div>
-        <div style={{ width: "100%", maxWidth: 580, justifySelf: "end", position: "relative", zIndex: 2 }}>
-          <FigurePlate
-            src="/images/hero.jpg"
-            alt="Architectural research archive and evidence workspace"
-            figIndex="FIG. 01"
-            caption="Private investigation to public record"
-            meta="THANATOS / 001"
-            overlayText="Provenance preserved"
-            aspect="3/2"
-            variant="hero"
-            priority
-          />
+          <div style={{ width: "100%", maxWidth: 580, justifySelf: "end", position: "relative", zIndex: 2 }}>
+            <FigurePlate
+              src="/images/hero.jpg"
+              alt="Architectural research archive and evidence workspace"
+              figIndex="FIG. 01"
+              caption="Private investigation to public record"
+              meta="THANATOS / 001"
+              overlayText="Provenance preserved"
+              aspect="3/2"
+              variant="hero"
+              priority
+            />
+          </div>
         </div>
       </section>
 
