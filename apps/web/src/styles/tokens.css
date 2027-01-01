@@ -9,22 +9,22 @@
   --font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
 
   /* Core Color Palette — Light */
-  --ink: #141716;
-  --ink-soft: #4e5652;
-  --ink-muted: #626c67;
-  --paper: #ffffff;
-  --paper-2: #f7f7f4;
-  --paper-3: #efefea;
-  --rule: #e1e3dc;
-  --rule-strong: #c2c8be;
-  --accent: #1d352c;
-  --accent-deep: #14261f;
-  --accent-red: #a54e38;
+  --ink: #202521;
+  --ink-soft: #515a54;
+  --ink-muted: #747d76;
+  --paper: #fbfaf7;
+  --paper-2: #f3f2ed;
+  --paper-3: #e9e8e1;
+  --rule: #e2e3dc;
+  --rule-strong: #c5cac1;
+  --accent: #263d33;
+  --accent-deep: #192b23;
+  --accent-red: #9e5543;
 
   /* Extended Semantic Palette — Light */
   --bg: var(--paper);
   --bg-subtle: var(--paper-2);
-  --bg-elevated: #fcfcf9;
+  --bg-elevated: #fffefa;
   --bg-sunk: var(--paper-3);
   --bg-inverse: #14221d;
   --fg: var(--ink);
@@ -100,35 +100,35 @@
 
   /* Radii (comfortable rounded architectural aesthetic) */
   --radius-none: 0px;
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-btn: 8px;
-  --radius-input: 10px;
-  --radius-md: 10px;
-  --radius-card: 12px;
-  --radius-lg: 14px;
-  --radius-palette: 14px;
-  --radius-modal: 16px;
-  --radius-xl: 18px;
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-btn: 4px;
+  --radius-input: 4px;
+  --radius-md: 4px;
+  --radius-card: 4px;
+  --radius-lg: 5px;
+  --radius-palette: 6px;
+  --radius-modal: 6px;
+  --radius-xl: 8px;
   --radius-control: var(--radius-btn);
   --radius: var(--radius-btn);
   --radius-pill: 999px;
   --radius-full: 999px;
 
   /* Layout & Containment */
-  --max-width: 1240px;
-  --container-max: 1240px;
-  --layout-public: 1240px;
+  --max-width: 1320px;
+  --container-max: 1320px;
+  --layout-public: 1320px;
   --layout-editorial: 760px;
   --reading: 68ch;
   --measure-reading: 68ch;
   --measure-research: 76ch;
-  --gutter: clamp(20px, 4vw, 40px);
-  --section-y: clamp(40px, 5vw, 72px);
+  --gutter: clamp(20px, 4vw, 48px);
+  --section-y: clamp(44px, 5vw, 76px);
   --section-py: var(--section-y);
   --section-py-tight: clamp(24px, 3vw, 40px);
   --grid-gap: clamp(14px, 1.8vw, 22px);
-  --card-pad: clamp(20px, 1.8vw, 24px);
+  --card-pad: clamp(20px, 1.8vw, 28px);
   --row-py: 14px;
   --header-height: 64px;
 
@@ -361,17 +361,16 @@ select:-webkit-autofill:focus {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 44px;
-  padding: 0 1.2rem;
+  min-height: 42px;
+  padding: 0 1rem;
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius);
   background: transparent;
   color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
   font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
@@ -467,9 +466,9 @@ html[data-theme="dark"] .button-lime:hover:not(:disabled) {
 .button-small,
 .tn-btn-sm {
   min-height: 36px;
-  padding: 0 0.85rem;
-  font-size: 10.5px;
-  letter-spacing: 0.09em;
+  padding: 0 0.8rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.01em;
   gap: 0.4rem;
 }
 

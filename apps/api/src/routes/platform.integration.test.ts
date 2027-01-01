@@ -106,6 +106,11 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
       }
     });
     publicationId = publication.id;
+    const directorySearch = await request(`/api/v1/public/publications?q=${encodeURIComponent(publication.name)}&kind=GENERAL`, "GET");
+    const directoryResult = await directorySearch.json() as { publications: { id: string }[]; pagination: { total: number } };
+    assert.equal(directorySearch.status, 200);
+    assert.equal(directoryResult.pagination.total, 1);
+    assert.equal(directoryResult.publications[0]?.id, publication.id);
     const ownerSessionResponse = await request(`/__test/session/${owner.id}`, "POST");
     const ownerCookie = ownerSessionResponse.headers.get("set-cookie")?.split(";")[0];
     assert.equal(ownerSessionResponse.status, 204);
@@ -253,6 +258,8 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     const personalFeed = await request(`/api/v1/public/articles?author=${owner.username}&section=NEWS_REPORTING`, "GET");
     const personalFeedResult = await personalFeed.json() as { articles: { id: string; publication: null }[] };
     assert.ok(personalFeedResult.articles.some((item) => item.id === personalDraft.id && item.publication === null));
+    const editorialDiscovery = await request(`/api/v1/public/articles?tab=editorial&author=${owner.username}`, "GET");
+    assert.ok(((await editorialDiscovery.json() as { articles: { id: string }[] }).articles).some(({ id }) => id === personalDraft.id));
     assert.equal((await request("/api/v1/public/topics/personal-reporting", "GET")).status, 200);
     const sitemapResponse = await request("/api/v1/public/sitemap?page=1&pageSize=100", "GET");
     const sitemap = await sitemapResponse.json() as {
@@ -292,6 +299,15 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     assert.equal(recommendationsAfterDraft.status, 200);
     const draftFilteredRecommendations = await recommendationsAfterDraft.json() as { articles: { id: string }[] };
     assert.ok(draftFilteredRecommendations.articles.every(({ id }) => id !== whitePaper.id));
+    assert.equal((await request(`/api/v1/articles/${whitePaper.id}`, "PATCH", {
+      excerpt: "A published research discovery fixture.",
+      body: "A research note with documented evidence and context."
+    }, ownerCookie)).status, 200);
+    assert.equal((await request(`/api/v1/articles/${whitePaper.id}/publish`, "POST", {}, ownerCookie)).status, 200);
+    const researchDiscovery = await request(`/api/v1/public/articles?tab=research&author=${owner.username}`, "GET");
+    const researchDiscoveryResult = await researchDiscovery.json() as { articles: { id: string }[] };
+    assert.ok(researchDiscoveryResult.articles.some(({ id }) => id === whitePaper.id));
+    assert.ok(researchDiscoveryResult.articles.every(({ id }) => id !== personalDraft.id));
 
     assert.equal((await request(`/api/v1/articles/${article.id}/like`, "POST", {}, editorCookie)).status, 201);
     assert.equal((await request(`/api/v1/articles/${article.id}/like`, "POST", {}, editorCookie)).status, 201);

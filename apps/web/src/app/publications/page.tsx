@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { publicationHref } from "@/lib/links";
@@ -29,6 +29,8 @@ export default function PublicationsPage() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState<Pagination>({ page: 1, total: 0, totalPages: 0 });
+  const [searchQuery, setSearchQuery] = useState("");
+  const [kindFilter, setKindFilter] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -36,24 +38,43 @@ export default function PublicationsPage() {
   const [kind, setKind] = useState<string>("EDITORIAL");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
+  const requestId = useRef(0);
 
   const load = useCallback(async () => {
+    const currentRequest = ++requestId.current;
     setLoading(true);
+    setError("");
+    const query = new URLSearchParams({ page: String(page), pageSize: "12" });
+    if (searchQuery.trim()) query.set("q", searchQuery.trim());
+    if (kindFilter) query.set("kind", kindFilter);
     try {
-      const result = await api<{ publications: Publication[]; pagination: Pagination }>(`/public/publications?page=${page}&pageSize=12`);
+      const result = await api<{ publications: Publication[]; pagination: Pagination }>(`/public/publications?${query}`);
+      if (currentRequest !== requestId.current) return;
       setItems(result.publications);
       setPagination(result.pagination);
-      setError("");
     } catch (problem) {
-      setError(problem instanceof ApiError ? problem.message : "Publications are unavailable.");
+      if (currentRequest === requestId.current) {
+        setError(problem instanceof ApiError ? problem.message : "Publications are unavailable.");
+      }
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
-  }, [page]);
+  }, [page, searchQuery, kindFilter]);
 
   useEffect(() => {
     void load();
+    return () => { requestId.current += 1; };
   }, [load]);
+
+  function updateSearchQuery(value: string) {
+    setSearchQuery(value);
+    setPage(1);
+  }
+
+  function updateKindFilter(value: string) {
+    setKindFilter(value);
+    setPage(1);
+  }
 
   const slugPreview = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 
@@ -113,6 +134,27 @@ export default function PublicationsPage() {
           </span>
         </div>
 
+        <div className="publications-directory-controls">
+          <label>
+            Search publications
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => updateSearchQuery(event.target.value)}
+              placeholder="Name or editorial focus"
+            />
+          </label>
+          <label>
+            Publication type
+            <select value={kindFilter} onChange={(event) => updateKindFilter(event.target.value)}>
+              <option value="">All types</option>
+              {KINDS.map((publicationKind) => (
+                <option key={publicationKind} value={publicationKind}>{publicationKind.replaceAll("_", " ")}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
         {loading ? (
           <div className="publications-grid">
             {[0, 1, 2].map((i) => <div key={i} className="tn-skeleton" style={{ height: 240 }} />)}
@@ -126,26 +168,33 @@ export default function PublicationsPage() {
         ) : items.length === 0 ? (
           <div className="empty-state">
             <span className="empty-icon">⌂</span>
-            <h3>The first publication is taking shape</h3>
-            <p>Independent publications will appear here as they launch.</p>
+            <h3>{searchQuery || kindFilter ? "No publications match those filters" : "The first publication is taking shape"}</h3>
+            <p>{searchQuery || kindFilter ? "Try a different search or publication type." : "Independent publications will appear here as they launch."}</p>
+            {(searchQuery || kindFilter) && (
+              <button type="button" className="tn-btn tn-btn-ghost" onClick={() => { updateSearchQuery(""); updateKindFilter(""); }}>
+                Clear filters
+              </button>
+            )}
           </div>
         ) : (
           <>
             <div className="publications-grid">
               {items.map((publication) => (
-                <article key={publication.id} className="public-publication-card" style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.75rem" }}>
+                <article key={publication.id} className="public-publication-card">
+                  <div className="publication-directory-identity">
                     <span className="publication-monogram" style={{ marginBottom: 0 }}>{publication.name.slice(0, 1).toUpperCase()}</span>
                     <FollowButton kind="publications" value={publication.slug} label={publication.name} />
                   </div>
-                  <span className="tn-badge" style={{ alignSelf: "flex-start" }}>{(publication.kind || "GENERAL").replaceAll("_", " ")}</span>
-                  <h3 style={{ margin: "0.25rem 0 0" }}>
+                  <span className="publication-directory-kind">{(publication.kind || "GENERAL").replaceAll("_", " ")}</span>
+                  <h3>
                     <Link href={publicationHref(publication.slug)}>{publication.name}</Link>
                   </h3>
-                  <p style={{ margin: 0, flex: 1 }}>{publication.description || "Independent reporting, published with care."}</p>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: "0.75rem", borderTop: "1px solid var(--border)", fontSize: "0.78rem", color: "var(--fg-muted)" }}>
-                    <span>{publication._count.articles} docs{typeof publication._count.follows === "number" ? ` · ${publication._count.follows} followers` : ""}</span>
-                    <Link href={publicationHref(publication.slug)} style={{ color: "var(--accent-signal)", fontWeight: 500 }}>Visit ↗</Link>
+                  <p>{publication.description || "This publication has not added a description yet."}</p>
+                  <div className="publication-directory-meta">
+                    <span>{publication._count.articles} {publication._count.articles === 1 ? "work" : "works"}</span>
+                    {typeof publication._count.follows === "number" && <span>{publication._count.follows} followers</span>}
+                    {typeof publication._count.members === "number" && <span>{publication._count.members} contributors</span>}
+                    <Link href={publicationHref(publication.slug)}>Visit publication <span aria-hidden="true">↗</span></Link>
                   </div>
                 </article>
               ))}

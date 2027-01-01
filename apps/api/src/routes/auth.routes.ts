@@ -67,7 +67,8 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
     email: z.string().email().max(254).transform((value) => value.toLowerCase()),
     name: z.string().trim().min(2).max(100),
     username: z.string().trim().min(3).max(30).regex(/^[a-zA-Z0-9_-]+$/).optional(),
-    password: z.string().min(12).max(128)
+    password: z.string().min(12).max(128),
+    acceptedTerms: z.literal(true)
   });
   const login = z.object({ email: z.string().email().transform((value) => value.toLowerCase()), password: z.string().min(1).max(128) });
   const emailInput = z.object({ email: z.string().email().max(254).transform((value) => value.toLowerCase()) });

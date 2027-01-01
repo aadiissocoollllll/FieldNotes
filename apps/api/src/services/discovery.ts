@@ -12,6 +12,32 @@ export type DiscoveryFilters = {
   contentType?: ContentType;
 };
 
+export const RESEARCH_CONTENT_TYPES: ContentType[] = [
+  ContentType.RESEARCH_PAPER,
+  ContentType.RESEARCH_NOTE,
+  ContentType.WHITE_PAPER,
+  ContentType.TECHNICAL_REPORT,
+  ContentType.RESEARCH_BRIEF,
+  ContentType.POLICY_BRIEF,
+  ContentType.WORKING_PAPER,
+  ContentType.CASE_STUDY,
+  ContentType.DATASET,
+  ContentType.LITERATURE_REVIEW,
+  ContentType.REVIEW_ARTICLE
+];
+
+export const EDITORIAL_CONTENT_TYPES: ContentType[] = [
+  ContentType.STORY,
+  ContentType.ARTICLE,
+  ContentType.INVESTIGATION,
+  ContentType.INTERVIEW,
+  ContentType.ESSAY,
+  ContentType.ANALYSIS,
+  ContentType.OPINION,
+  ContentType.REVIEW,
+  ContentType.EXPLAINER
+];
+
 export function buildPublicArticleWhere(filters: DiscoveryFilters): Prisma.ArticleWhereInput {
   return {
     status: ArticleStatus.PUBLISHED,

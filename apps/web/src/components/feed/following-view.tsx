@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -55,6 +55,8 @@ function FollowingFeedContent({ basePath = "/following" }: { basePath?: string }
   const [publications, setPublications] = useState<{ name: string; slug: string }[]>([]);
   const [follows, setFollows] = useState<FollowsPayload | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const requestGeneration = useRef(0);
+  const inFlightPages = useRef(new Set<string>());
 
   useEffect(() => {
     try {
@@ -114,8 +116,16 @@ function FollowingFeedContent({ basePath = "/following" }: { basePath?: string }
 
   const fetchFeed = useCallback(async (targetPage: number, append: boolean) => {
     if (!user) return;
+    const generation = append ? requestGeneration.current : requestGeneration.current + 1;
+    if (!append) requestGeneration.current = generation;
+    const requestKey = `${generation}:${targetPage}`;
+    if (inFlightPages.current.has(requestKey)) return;
+    inFlightPages.current.add(requestKey);
     if (append) setLoadingMore(true);
-    else setLoading(true);
+    else {
+      setLoading(true);
+      setLoadingMore(false);
+    }
     setError("");
     const query = new URLSearchParams({
       tab,
@@ -133,7 +143,16 @@ function FollowingFeedContent({ basePath = "/following" }: { basePath?: string }
         articles: FeedArticleItem[];
         pagination: { page: number; totalPages: number };
       }>(`/feed?${query}`);
-      setArticles((current) => append ? [...current, ...data.articles] : data.articles);
+      if (generation !== requestGeneration.current) return;
+      setArticles((current) => {
+        if (!append) return data.articles;
+        const existingIds = new Set(current.map(({ id }) => id));
+        return [...current, ...data.articles.filter(({ id }) => {
+          if (existingIds.has(id)) return false;
+          existingIds.add(id);
+          return true;
+        })];
+      });
       setPage(data.pagination.page);
       setHasMore(data.pagination.page < data.pagination.totalPages);
 
@@ -141,22 +160,43 @@ function FollowingFeedContent({ basePath = "/following" }: { basePath?: string }
         const ids = data.articles.map((a) => a.id).join(",");
         api<{ likedArticleIds: string[]; repostedArticleIds: string[] }>(`/reader/reactions?ids=${ids}`)
           .then((rx) => {
-            setLikedIds((prev) => new Set([...prev, ...rx.likedArticleIds]));
-            setRepostedIds((prev) => new Set([...prev, ...rx.repostedArticleIds]));
+            if (generation !== requestGeneration.current) return;
+            const pageIds = new Set(data.articles.map(({ id }) => id));
+            setLikedIds((previous) => new Set([
+              ...[...previous].filter((id) => !pageIds.has(id)),
+              ...rx.likedArticleIds
+            ]));
+            setRepostedIds((previous) => new Set([
+              ...[...previous].filter((id) => !pageIds.has(id)),
+              ...rx.repostedArticleIds
+            ]));
           })
           .catch(() => undefined);
       }
     } catch (problem) {
-      setError(problem instanceof ApiError ? problem.message : "Could not load your feed.");
+      if (generation === requestGeneration.current) {
+        setError(problem instanceof ApiError ? problem.message : "Could not load your feed.");
+      }
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      inFlightPages.current.delete(requestKey);
+      if (generation === requestGeneration.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   }, [user, tab, filters]);
 
   useEffect(() => {
-    if (user) void fetchFeed(1, false);
+    if (user) {
+      void fetchFeed(1, false);
+      return;
+    }
+    requestGeneration.current += 1;
   }, [user, fetchFeed, reloadTick]);
+
+  useEffect(() => () => {
+    requestGeneration.current += 1;
+  }, []);
 
   function switchLayout(next: "cards" | "compact") {
     setLayout(next);

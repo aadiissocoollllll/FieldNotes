@@ -21,7 +21,7 @@ const operations: AccountOp[] = [
     id: "op-register",
     title: "Account registration",
     what: "Creates a new unverified user record without starting an authenticated session.",
-    requirements: "Valid email, display name, password ≥ 12 characters. Production requires ALLOW_PUBLIC_SIGNUP=true and ALLOW_PASSWORD_SIGNUP=true.",
+    requirements: "Valid email, display name, password ≥ 12 characters, and acceptance of Terms of Service and Privacy Policy. Production requires ALLOW_PUBLIC_SIGNUP=true and ALLOW_PASSWORD_SIGNUP=true.",
     flow: "Submit /signup → API calls POST /auth/register → hashes password with bcrypt → stores single-use verification token hash → dispatches email if SMTP is configured.",
     confirmation: "UI reports that the registration request was received; a verification link is available only if email delivery succeeds.",
     failure: "403/400 if signup is disabled or password is too short; 429 on rate limits; if no email arrives, contact support or check the operator's email delivery configuration."

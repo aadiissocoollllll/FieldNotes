@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { articleHref, authorHref, publicationHref, topicHref } from "@/lib/links";
 import { publicMediaUrl } from "@/lib/media";
-import { estimateReadingMinutes } from "@/lib/reading-list";
 import { useAuth } from "@/lib/auth";
 import { ArticleEngagementActions } from "@/components/reader-actions";
 
@@ -20,6 +19,7 @@ type ArticleCard = {
   format: string;
   contentType: string;
   typeMetadata?: Record<string, unknown>;
+  readingTimeMinutes?: number;
   author: { name: string; username: string; avatarUrl: string | null };
   publication: { name: string; slug: string } | null;
   topics: { topic: { name: string; slug: string } }[];
@@ -178,15 +178,17 @@ export function ArticleList({
           const abstract = typeof article.typeMetadata?.abstract === "string" ? article.typeMetadata.abstract : "";
           const keywords = Array.isArray(article.typeMetadata?.keywords) ? article.typeMetadata.keywords.filter((item): item is string => typeof item === "string") : [];
           const detailHref = articleHref(article);
-          const readingMinutes = estimateReadingMinutes(`${article.title} ${article.subtitle} ${abstract || article.excerpt}`);
           return (
             <article className="story-card" key={article.id}>
               <div className="story-copy">
                 <div className="story-kicker">
                   <span>{article.contentType.replaceAll("_", " ")}</span>
                   <time dateTime={article.publishedAt}>
-                    {new Date(article.publishedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} · {readingMinutes} min
+                    {new Date(article.publishedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
                   </time>
+                  {typeof article.readingTimeMinutes === "number" && article.readingTimeMinutes > 0 && (
+                    <span>{article.readingTimeMinutes} min read</span>
+                  )}
                 </div>
                 <h3><Link href={detailHref}>{article.title}</Link></h3>
                 {article.subtitle && <p className="story-subtitle">{article.subtitle}</p>}

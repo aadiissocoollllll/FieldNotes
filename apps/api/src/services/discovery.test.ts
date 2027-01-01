@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ArticleFormat, ArticleStatus, ContentType, ContentVisibility, EditorialSection } from "../generated/prisma/client";
-import { buildPublicArticleWhere } from "./discovery";
+import { EDITORIAL_CONTENT_TYPES, RESEARCH_CONTENT_TYPES, buildPublicArticleWhere } from "./discovery";
 
 test("public article queries include direct publication and exclude drafts and private content", () => {
   const where = buildPublicArticleWhere({});
@@ -12,6 +12,13 @@ test("public article queries include direct publication and exclude drafts and p
 test("public article queries filter by first-class content type", () => {
   const where = buildPublicArticleWhere({ contentType: ContentType.RESEARCH_PAPER });
   assert.equal(where.contentType, ContentType.RESEARCH_PAPER);
+});
+
+test("research and editorial feed groups include their supported document types", () => {
+  assert.ok(RESEARCH_CONTENT_TYPES.includes(ContentType.RESEARCH_NOTE));
+  assert.ok(RESEARCH_CONTENT_TYPES.includes(ContentType.WORKING_PAPER));
+  assert.ok(EDITORIAL_CONTENT_TYPES.includes(ContentType.INVESTIGATION));
+  assert.ok(EDITORIAL_CONTENT_TYPES.includes(ContentType.INTERVIEW));
 });
 
 test("discovery applies section, format, topic, publication, author, and text filters together", () => {

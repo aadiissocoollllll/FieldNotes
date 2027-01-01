@@ -30,16 +30,16 @@ export function PublicationMasthead({ publication }: { publication: PublicationD
 
   return (
     <>
-      <header className="masthead-shell">
+      <header className="masthead-shell publication-masthead">
         <div className="masthead-inner">
           <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Publications", href: "/publications" }, { label: publication.name }]} />
           <div className="masthead-top">
-            <div className="masthead-identity">
+            <div className="masthead-identity publication-masthead-identity">
               <span className="publication-monogram" style={{ width: 60, height: 60, fontSize: "2rem", flex: "0 0 auto" }} aria-hidden="true">
                 {publication.name.slice(0, 1).toUpperCase()}
               </span>
               <div>
-                <span className="tn-eyebrow">{publication.kind.replaceAll("_", " ")} Publication</span>
+                <span className="tn-eyebrow">Independent {publication.kind.replaceAll("_", " ").toLocaleLowerCase()}</span>
                 <h1>{publication.name}</h1>
                 <p>{publication.description || "Independent reporting and research published on THANATOS."}</p>
               </div>
@@ -91,6 +91,10 @@ export function PublicationMasthead({ publication }: { publication: PublicationD
       <main className="feed-shell">
         {tab === "documents" && (
           <section aria-label="Published documents">
+            <div className="publication-latest-heading">
+              <span className="tn-eyebrow">The latest from {publication.name}</span>
+              <h2>Recent work</h2>
+            </div>
             <ArticleList publication={publication.slug} />
           </section>
         )}

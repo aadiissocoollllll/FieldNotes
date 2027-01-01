@@ -7,7 +7,7 @@ import { getNotificationsQueue } from "../config/queue";
 import { authenticate } from "../middleware/authenticate";
 import { asyncHandler, HttpError } from "../middleware/errors";
 import { requireInvestigationAccess, requirePublicationRole } from "../services/access";
-import { buildPublicArticleWhere } from "../services/discovery";
+import { EDITORIAL_CONTENT_TYPES, RESEARCH_CONTENT_TYPES, buildPublicArticleWhere } from "../services/discovery";
 import { slugify } from "../services/slug";
 import { editorialSections } from "../services/taxonomy";
 import { sanitizeArticleBody, sanitizeArticleMetadata } from "../services/sanitize";
@@ -222,10 +222,14 @@ platformRoutes.get("/public/articles", asyncHandler(async (request, response) =>
     publication: z.string().trim().min(1).max(100).optional(),
     author: z.string().trim().min(1).max(30).optional(),
     since: z.enum(["7d", "30d", "365d"]).optional(),
+    tab: z.enum(["research", "editorial"]).optional(),
     page: z.coerce.number().int().min(1).max(10_000).default(1),
     pageSize: z.coerce.number().int().min(1).max(50).default(12)
   }).parse(request.query);
-  const where = buildPublicArticleWhere(input);
+  const baseWhere = buildPublicArticleWhere(input);
+  const where = input.tab
+    ? { ...baseWhere, contentType: { in: input.tab === "research" ? RESEARCH_CONTENT_TYPES : EDITORIAL_CONTENT_TYPES } }
+    : baseWhere;
   const [articles, total] = await Promise.all([
     database.article.findMany({
       where,
@@ -438,11 +442,23 @@ platformRoutes.get("/public/search", asyncHandler(async (request, response) => {
 
 platformRoutes.get("/public/publications", asyncHandler(async (request, response) => {
   const input = z.object({
+    q: z.string().trim().max(100).optional(),
+    kind: z.nativeEnum(PublicationKind).optional(),
     page: z.coerce.number().int().min(1).max(10_000).default(1),
     pageSize: z.coerce.number().int().min(1).max(50).default(50)
   }).parse(request.query);
+  const where = {
+    ...(input.kind ? { kind: input.kind } : {}),
+    ...(input.q ? {
+      OR: [
+        { name: { contains: input.q, mode: "insensitive" as const } },
+        { description: { contains: input.q, mode: "insensitive" as const } }
+      ]
+    } : {})
+  };
   const [publications, total] = await Promise.all([
     database.publication.findMany({
+      where,
       orderBy: { createdAt: "desc" },
       skip: (input.page - 1) * input.pageSize,
       take: input.pageSize,
@@ -457,7 +473,7 @@ platformRoutes.get("/public/publications", asyncHandler(async (request, response
         }
       }
     }),
-    database.publication.count()
+    database.publication.count({ where })
   ]);
   response.json({ publications, pagination: { page: input.page, pageSize: input.pageSize, total, totalPages: Math.ceil(total / input.pageSize) } });
 }));
@@ -1722,18 +1738,6 @@ platformRoutes.get("/feed", asyncHandler(async (request, response) => {
     pageSize: z.coerce.number().int().min(1).max(50).default(12)
   }).parse(request.query);
 
-  const researchTypes: ContentType[] = [
-    ContentType.RESEARCH_PAPER, ContentType.RESEARCH_NOTE, ContentType.WHITE_PAPER,
-    ContentType.TECHNICAL_REPORT, ContentType.RESEARCH_BRIEF, ContentType.POLICY_BRIEF,
-    ContentType.WORKING_PAPER, ContentType.CASE_STUDY, ContentType.DATASET,
-    ContentType.LITERATURE_REVIEW, ContentType.REVIEW_ARTICLE
-  ];
-  const editorialTypes: ContentType[] = [
-    ContentType.STORY, ContentType.ARTICLE, ContentType.INVESTIGATION,
-    ContentType.INTERVIEW, ContentType.ESSAY, ContentType.ANALYSIS,
-    ContentType.OPINION, ContentType.REVIEW, ContentType.EXPLAINER
-  ];
-
   const [authorFollows, pubFollows, topicFollows] = await Promise.all([
     database.authorFollow.findMany({ where: { followerId: request.userId }, select: { authorId: true } }),
     database.publicationFollow.findMany({ where: { userId: request.userId }, select: { publicationId: true } }),
@@ -1755,9 +1759,9 @@ platformRoutes.get("/feed", asyncHandler(async (request, response) => {
 
   let where: Record<string, unknown> = { ...baseWhere };
   if (input.tab === "research") {
-    where = { ...baseWhere, contentType: { in: researchTypes } };
+    where = { ...baseWhere, contentType: { in: RESEARCH_CONTENT_TYPES } };
   } else if (input.tab === "editorial") {
-    where = { ...baseWhere, contentType: { in: editorialTypes } };
+    where = { ...baseWhere, contentType: { in: EDITORIAL_CONTENT_TYPES } };
   } else if (input.tab === "following") {
     const orFilters = [
       ...(followedAuthorIds.length ? [{ authorId: { in: followedAuthorIds } }] : []),

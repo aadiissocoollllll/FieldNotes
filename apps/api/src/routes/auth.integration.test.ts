@@ -79,7 +79,7 @@ test("password registration, verification, reset, session invalidation, and rate
       },
       ...(body ? { body: JSON.stringify(body) } : {})
     });
-    const credentials = { email, name: "Auth Test Reporter", username: `auth_${randomUUID().replace(/-/g, "").slice(0, 20)}`, password: "Initial-password-123" };
+    const credentials = { email, name: "Auth Test Reporter", username: `auth_${randomUUID().replace(/-/g, "").slice(0, 20)}`, password: "Initial-password-123", acceptedTerms: true };
 
     const registration = await request("/register", "POST", credentials);
     assert.equal(registration.status, 202);

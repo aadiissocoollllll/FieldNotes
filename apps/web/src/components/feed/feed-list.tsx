@@ -48,7 +48,7 @@ export function FeedList({
     return (
       <div className={layout === "compact" ? "feed-grid-compact" : "feed-grid-cards"} aria-label="Loading feed">
         {[0, 1, 2, 3].map((idx) => (
-          <div key={idx} className="tn-skeleton" style={{ height: layout === "compact" ? 96 : 360 }} />
+          <div key={idx} className="tn-skeleton" style={{ height: layout === "compact" ? 88 : idx === 0 ? 280 : 152 }} />
         ))}
       </div>
     );
@@ -78,11 +78,12 @@ export function FeedList({
   return (
     <>
       <div className={layout === "compact" ? "feed-grid-compact" : "feed-grid-cards"}>
-        {articles.map((article) => (
+        {articles.map((article, index) => (
           <FeedCard
             key={article.id}
             article={article}
             layout={layout}
+            featured={layout === "cards" && index === 0}
             liked={likedIds.has(article.id)}
             reposted={repostedIds.has(article.id)}
           />

@@ -19,7 +19,7 @@ export default function WritePage() {
     }
     api<{ article: { id: string } }>("/articles", {
       method: "POST",
-      body: JSON.stringify({ title: "Untitled work", contentType: "ARTICLE" })
+      body: JSON.stringify({ title: "", contentType: "ARTICLE" })
     })
       .then(({ article }) => router.replace(`/studio/articles/${article.id}`))
       .catch((problem) => {

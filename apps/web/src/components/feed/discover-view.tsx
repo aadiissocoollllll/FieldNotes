@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useCallback, useDeferredValue, useEffect, useState } from "react";
+import { Suspense, useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -43,6 +43,8 @@ function DiscoverContent({ basePath = "/discover" }: { basePath?: string }) {
   const [repostedIds, setRepostedIds] = useState<Set<string>>(new Set());
   const [topics, setTopics] = useState<{ name: string; slug: string }[]>([]);
   const [publications, setPublications] = useState<{ name: string; slug: string }[]>([]);
+  const requestGeneration = useRef(0);
+  const inFlightPages = useRef(new Set<string>());
 
   useEffect(() => {
     try {
@@ -76,8 +78,16 @@ function DiscoverContent({ basePath = "/discover" }: { basePath?: string }) {
   }, [tab, filters, basePath]);
 
   const fetchItems = useCallback(async (targetPage: number, append: boolean) => {
+    const generation = append ? requestGeneration.current : requestGeneration.current + 1;
+    if (!append) requestGeneration.current = generation;
+    const requestKey = `${generation}:${targetPage}`;
+    if (inFlightPages.current.has(requestKey)) return;
+    inFlightPages.current.add(requestKey);
     if (append) setLoadingMore(true);
-    else setLoading(true);
+    else {
+      setLoading(true);
+      setLoadingMore(false);
+    }
     setError("");
     const query = new URLSearchParams({ page: String(targetPage), pageSize: "12" });
     if (deferredQ.trim()) query.set("q", deferredQ.trim());
@@ -91,9 +101,9 @@ function DiscoverContent({ basePath = "/discover" }: { basePath?: string }) {
       query.set("tab", tab);
       endpoint = "/feed";
     } else if (tab === "research") {
-      query.set("contentType", "RESEARCH_PAPER");
+      query.set("tab", "research");
     } else if (tab === "editorial") {
-      query.set("contentType", "ARTICLE");
+      query.set("tab", "editorial");
     }
 
     try {
@@ -101,7 +111,16 @@ function DiscoverContent({ basePath = "/discover" }: { basePath?: string }) {
         articles: FeedArticleItem[];
         pagination: { page: number; totalPages: number };
       }>(`${endpoint}?${query}`);
-      setArticles((current) => append ? [...current, ...data.articles] : data.articles);
+      if (generation !== requestGeneration.current) return;
+      setArticles((current) => {
+        if (!append) return data.articles;
+        const existingIds = new Set(current.map(({ id }) => id));
+        return [...current, ...data.articles.filter(({ id }) => {
+          if (existingIds.has(id)) return false;
+          existingIds.add(id);
+          return true;
+        })];
+      });
       setPage(data.pagination.page);
       setHasMore(data.pagination.page < data.pagination.totalPages);
 
@@ -109,22 +128,39 @@ function DiscoverContent({ basePath = "/discover" }: { basePath?: string }) {
         const ids = data.articles.map((a) => a.id).join(",");
         api<{ likedArticleIds: string[]; repostedArticleIds: string[] }>(`/reader/reactions?ids=${ids}`)
           .then((rx) => {
-            setLikedIds((prev) => new Set([...prev, ...rx.likedArticleIds]));
-            setRepostedIds((prev) => new Set([...prev, ...rx.repostedArticleIds]));
+            if (generation !== requestGeneration.current) return;
+            const pageIds = new Set(data.articles.map(({ id }) => id));
+            setLikedIds((previous) => new Set([
+              ...[...previous].filter((id) => !pageIds.has(id)),
+              ...rx.likedArticleIds
+            ]));
+            setRepostedIds((previous) => new Set([
+              ...[...previous].filter((id) => !pageIds.has(id)),
+              ...rx.repostedArticleIds
+            ]));
           })
           .catch(() => undefined);
       }
     } catch (problem) {
-      setError(problem instanceof ApiError ? problem.message : "Could not load published records.");
+      if (generation === requestGeneration.current) {
+        setError(problem instanceof ApiError ? problem.message : "Could not load published records.");
+      }
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      inFlightPages.current.delete(requestKey);
+      if (generation === requestGeneration.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   }, [user, tab, deferredQ, filters.topic, filters.publication, filters.section, filters.since]);
 
   useEffect(() => {
     void fetchItems(1, false);
   }, [fetchItems]);
+
+  useEffect(() => () => {
+    requestGeneration.current += 1;
+  }, []);
 
   function switchLayout(next: "cards" | "compact") {
     setLayout(next);

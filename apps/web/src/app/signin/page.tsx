@@ -42,7 +42,7 @@ export default function SignInPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!agreedTerms) {
+    if (createAccount && !agreedTerms) {
       setTermsError("You must agree to the Terms of Service and Privacy Policy before continuing.");
       return;
     }
@@ -61,7 +61,8 @@ export default function SignInPage() {
             name: form.get("name"),
             email: form.get("email"),
             username: form.get("username") || undefined,
-            password: form.get("password")
+            password: form.get("password"),
+            acceptedTerms: true
           })
         });
         setRegistrationRequestReceived(true);
@@ -197,29 +198,32 @@ export default function SignInPage() {
                 />
               </div>
 
-              <label className="auth-terms-check" htmlFor="auth-agree-terms">
-                <input
-                  id="auth-agree-terms"
-                  type="checkbox"
-                  checked={agreedTerms}
-                  onChange={(event) => {
-                    setAgreedTerms(event.target.checked);
-                    if (event.target.checked) setTermsError("");
-                  }}
-                  aria-describedby={termsError ? "auth-terms-error" : undefined}
-                />
-                <span>
-                  I agree to the{" "}
-                  <Link href="/legal/terms" target="_blank" rel="noopener noreferrer">Terms of Service</Link>{" "}
-                  and{" "}
-                  <Link href="/legal/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</Link>.
-                </span>
-              </label>
-
-              {!agreedTerms && (
-                <p id="auth-terms-error" className="editor-helper-note" role="alert" style={{ color: "var(--status-err)", margin: 0 }}>
-                  {termsError || "Please confirm the Terms of Service and Privacy Policy to continue."}
-                </p>
+              {createAccount && (
+                <>
+                  <label className="auth-terms-check" htmlFor="auth-agree-terms">
+                    <input
+                      id="auth-agree-terms"
+                      type="checkbox"
+                      checked={agreedTerms}
+                      onChange={(event) => {
+                        setAgreedTerms(event.target.checked);
+                        if (event.target.checked) setTermsError("");
+                      }}
+                      aria-describedby={termsError ? "auth-terms-error" : undefined}
+                    />
+                    <span>
+                      I agree to the{" "}
+                      <Link href="/legal/terms" target="_blank" rel="noopener noreferrer">Terms of Service</Link>{" "}
+                      and{" "}
+                      <Link href="/legal/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</Link>.
+                    </span>
+                  </label>
+                  {!agreedTerms && (
+                    <p id="auth-terms-error" className="editor-helper-note" role="alert" style={{ color: "var(--status-err)", margin: 0 }}>
+                      {termsError || "Please confirm the Terms of Service and Privacy Policy to continue."}
+                    </p>
+                  )}
+                </>
               )}
 
               {registrationRequestReceived && (
@@ -228,7 +232,7 @@ export default function SignInPage() {
                 </div>
               )}
               {error && <div className="notice notice-error" role="alert">{error}</div>}
-              <button className="button button-dark auth-submit" type="submit" disabled={busy || !agreedTerms}>
+              <button className="button button-dark auth-submit" type="submit" disabled={busy || (createAccount && !agreedTerms)}>
                 {busy ? "One moment…" : createAccount ? "Create your account" : "Sign in"} <span>↗</span>
               </button>
             </form>

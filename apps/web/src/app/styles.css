@@ -1688,42 +1688,44 @@
 }
 
 .public-article {
-  max-width: 1240px;
-  padding-inline: clamp(16px, 3vw, 32px);
+  max-width: 1360px;
+  margin-inline: auto;
+  padding: 1rem clamp(20px, 4vw, 48px) 4rem;
 }
 .public-article-header {
-  max-width: 840px;
+  max-width: 780px;
   margin-inline: auto;
-  padding-top: clamp(24px, 3vw, 40px);
-  padding-bottom: 28px;
+  padding-top: clamp(2rem, 5vw, 4rem);
+  padding-bottom: 2rem;
 }
 .public-article-header h1 {
-  max-width: 24ch;
-  font-size: clamp(32px, 4vw, 52px);
-  line-height: 1.08;
-  letter-spacing: -0.025em;
+  max-width: 25ch;
+  font-size: clamp(2.35rem, 5vw, 4.1rem);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
   text-wrap: balance;
-  margin-bottom: 10px;
+  margin-bottom: 1rem;
 }
 .public-article-header .article-dek {
   max-width: 68ch;
-  font-size: clamp(18px, 2vw, 24px);
-  margin-bottom: 14px;
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
+  line-height: 1.55;
+  margin-bottom: 1rem;
 }
 .public-article-header .article-excerpt {
   max-width: 68ch;
-  font-size: 15px;
-  line-height: 1.6;
-  margin-bottom: 20px;
+  font-size: 0.96rem;
+  line-height: 1.7;
+  margin-bottom: 1.5rem;
 }
 .public-article-cover {
   width: 100%;
-  max-width: 1240px;
-  max-height: 480px;
-  aspect-ratio: 16 / 9;
-  margin: 0 auto 24px;
+  max-width: 1120px;
+  max-height: 540px;
+  aspect-ratio: 2 / 1;
+  margin: 0 auto 1.5rem;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 2px;
 }
 .public-article-cover img {
   width: 100%;
@@ -1733,27 +1735,40 @@
   object-position: center;
 }
 .public-article-cover figcaption {
-  margin-top: 6px;
+  margin-top: 0.55rem;
   color: var(--ink-muted);
-  font: 11px var(--font-mono);
+  font: 0.68rem var(--font-mono);
 }
 .public-article-layout {
-  max-width: 1240px;
-  grid-template-columns: minmax(0, 1fr) 260px;
-  gap: 48px;
+  max-width: 1180px;
+  grid-template-columns: minmax(0, 760px) minmax(180px, 240px);
+  justify-content: center;
+  gap: clamp(2.5rem, 6vw, 6rem);
   margin-inline: auto;
 }
 .public-article-layout .article-body {
-  max-width: 68ch;
-  font-size: 1.125rem;
-  line-height: 1.78;
+  max-width: 70ch;
+  font-size: 1.13rem;
+  line-height: 1.8;
+}
+.public-article--research-paper .article-body,
+.public-article--working-paper .article-body,
+.public-article--white-paper .article-body,
+.public-article--technical-report .article-body,
+.public-article--literature-review .article-body,
+.public-article--review-article .article-body {
+  max-width: 76ch;
+}
+.public-article--research-paper .article-body > div > h2:first-child,
+.public-article--working-paper .article-body > div > h2:first-child {
+  margin-top: 0;
 }
 .article-aside {
   position: sticky;
   top: 96px;
   align-self: start;
   border-left: 1px solid var(--rule);
-  padding-left: 24px;
+  padding-left: 1.25rem;
 }
 .article-author-line {
   border-top: 1px solid var(--rule);
@@ -1786,6 +1801,36 @@
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+}
+@media (max-width: 900px) {
+  .public-article-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+  .article-aside {
+    position: static;
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+    padding: 1.5rem 0 0;
+  }
+}
+@media (max-width: 540px) {
+  .public-article {
+    padding-inline: 18px;
+  }
+  .public-article-cover {
+    aspect-ratio: 4 / 3;
+  }
+  .public-article-header h1 {
+    font-size: clamp(2rem, 10vw, 2.8rem);
+  }
+  .article-author-line {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .article-author-line > div {
+    margin-left: 0 !important;
+  }
 }
 .auth-minimal-header .header-actions,
 .auth-minimal-header .main-nav {

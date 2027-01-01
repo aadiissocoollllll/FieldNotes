@@ -101,7 +101,7 @@ export default async function PublicArticlePage({ params }: { params: Promise<Ro
   const canonicalHref = articleHref(article);
 
   return (
-    <article className="public-article">
+    <article className={`public-article public-article--${article.contentType.toLocaleLowerCase().replaceAll("_", "-")}`}>
       <ReadingProgress />
       <ArticleHistoryTracker
         id={article.id}
@@ -144,7 +144,7 @@ export default async function PublicArticlePage({ params }: { params: Promise<Ro
 
       {article.coverImageId && (
         <figure className="public-article-cover">
-          <img src={publicMediaUrl(`/api/v1/media/${article.coverImageId}/content`)} alt="" fetchPriority="high" />
+          <img src={publicMediaUrl(`/api/v1/media/${article.coverImageId}/content`)} alt={`Cover image for ${article.title}`} width={1280} height={720} fetchPriority="high" />
           <figcaption>{article.publication.name}</figcaption>
         </figure>
       )}

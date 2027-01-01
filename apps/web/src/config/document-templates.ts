@@ -538,9 +538,24 @@ export const DOCUMENT_TEMPLATES = RAW_DOCUMENT_TEMPLATES.map(normalizeTemplate);
 export const EDITORIAL_TEMPLATES = DOCUMENT_TEMPLATES.filter((t) => t.group === "editorial");
 export const RESEARCH_TEMPLATES = DOCUMENT_TEMPLATES.filter((t) => t.group === "research");
 
+const articleTemplate = DOCUMENT_TEMPLATES.find((template) => template.id === "article");
+export const BLANK_DOCUMENT_TEMPLATE: DocumentTemplate | undefined = articleTemplate
+  ? {
+      ...articleTemplate,
+      id: "blank",
+      label: "Blank document",
+      description: "Start with a clear page and shape the structure as you write.",
+      starterBody: "",
+      initialBody: "",
+      sections: [],
+      guidance: []
+    }
+  : undefined;
+
 export function getTemplateById(id: string | null | undefined): DocumentTemplate | undefined {
   if (!id) return undefined;
   if (id === "story") return DOCUMENT_TEMPLATES.find((t) => t.id === "article");
+  if (id === "blank") return BLANK_DOCUMENT_TEMPLATE;
   return DOCUMENT_TEMPLATES.find((t) => t.id === id);
 }
 
