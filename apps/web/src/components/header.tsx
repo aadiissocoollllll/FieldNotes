@@ -143,7 +143,7 @@ export function Header() {
     }
   }
 
-  const isAuthRoute = pathname === "/signin" || pathname === "/signup";
+  const isAuthRoute = ["/signin", "/signup", "/forgot-password", "/reset-password", "/verify-email"].includes(pathname);
   if (isAuthRoute) {
     return (
       <header className="site-header auth-minimal-header">

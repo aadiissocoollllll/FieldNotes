@@ -100,7 +100,7 @@ export default function SignInPage() {
         <Link href="/" className="auth-wordmark">THANATOS<span> / ACCOUNT ACCESS</span></Link>
         <div className="auth-aside-copy">
           <span className="eyebrow eyebrow-light"><span className="eyebrow-line" /> PRIVATE WORKSPACE</span>
-          <h1>Research the question.<br />Preserve the <em>record.</em></h1>
+          <h1>Research the question. Preserve the <em>record.</em></h1>
           <p>A private workspace for sources, notes, and drafts, paired with a public publishing record grounded in attribution and visible corrections.</p>
         </div>
         <span className="auth-aside-footer">RESEARCH THE QUESTION. PRESERVE THE RECORD. PUBLISH THE KNOWLEDGE.</span>
