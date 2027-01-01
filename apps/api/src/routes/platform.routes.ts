@@ -86,6 +86,59 @@ function formatRis(article: { title: string; publishedAt: Date | null; slug: str
     "ER  - "
   ].join("\n");
 }
+async function persistAuthorFollow(followerId: string, author: { id: string; name: string; username: string }): Promise<void> {
+  await database.$transaction(async (tx) => {
+    const result = await tx.authorFollow.createMany({
+      data: { followerId, authorId: author.id },
+      skipDuplicates: true
+    });
+    if (result.count > 0) {
+      const recipient = await tx.user.findUnique({
+        where: { id: author.id },
+        select: { inAppNotifications: true }
+      });
+      if (recipient?.inAppNotifications) {
+        await tx.notification.create({
+          data: {
+            userId: author.id,
+            type: "NEW_FOLLOWER",
+            title: "You have a new follower",
+            body: author.name,
+            href: `/authors/${author.username}`
+          }
+        });
+      }
+    }
+  });
+}
+async function persistPublicationFollow(
+  followerId: string,
+  publication: { id: string; name: string; slug: string; createdById: string }
+): Promise<void> {
+  await database.$transaction(async (tx) => {
+    const result = await tx.publicationFollow.createMany({
+      data: { userId: followerId, publicationId: publication.id },
+      skipDuplicates: true
+    });
+    if (result.count > 0 && publication.createdById !== followerId) {
+      const recipient = await tx.user.findUnique({
+        where: { id: publication.createdById },
+        select: { inAppNotifications: true }
+      });
+      if (recipient?.inAppNotifications) {
+        await tx.notification.create({
+          data: {
+            userId: publication.createdById,
+            type: "PUBLICATION_FOLLOW",
+            title: "A reader followed your publication",
+            body: publication.name,
+            href: `/publications/${publication.slug}`
+          }
+        });
+      }
+    }
+  });
+}
 
 platformRoutes.post("/internal/scheduled/:id/publish", asyncHandler(async (request, response) => {
   const secret = request.get("x-thanatos-job-secret");
@@ -271,7 +324,7 @@ platformRoutes.get("/public/topics/:slug", asyncHandler(async (request, response
     where: {
       slug: request.params.slug,
       articles: {
-        some: { article: { status: ArticleStatus.PUBLISHED, publicationId: { not: null } } }
+        some: { article: { status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC } }
       }
     },
     select: { name: true, slug: true }
@@ -348,7 +401,7 @@ platformRoutes.get("/public/search", asyncHandler(async (request, response) => {
               { name: { contains: input.q, mode: "insensitive" } },
               { description: { contains: input.q, mode: "insensitive" } }
             ],
-            articles: { some: { status: ArticleStatus.PUBLISHED } }
+            articles: { some: { status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC } }
           },
           take: 8,
           orderBy: { name: "asc" },
@@ -364,7 +417,7 @@ platformRoutes.get("/public/search", asyncHandler(async (request, response) => {
               { name: { contains: input.q, mode: "insensitive" } },
               { username: { contains: input.q, mode: "insensitive" } }
             ],
-            articles: { some: { status: ArticleStatus.PUBLISHED } }
+            articles: { some: { status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC } }
           },
           take: 8,
           orderBy: { name: "asc" },
@@ -1040,7 +1093,12 @@ platformRoutes.get("/private/search", asyncHandler(async (request, response) => 
 
 platformRoutes.get("/reader/bookmarks", asyncHandler(async (request, response) => {
   const bookmarks = await database.articleBookmark.findMany({
-    where: { userId: request.userId },
+    where: {
+      userId: request.userId,
+      article: {
+        is: { status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC }
+      }
+    },
     orderBy: { createdAt: "desc" },
     include: {
       article: {
@@ -1457,26 +1515,7 @@ platformRoutes.post("/publications/:id/follow", asyncHandler(async (request, res
     select: { id: true, name: true, slug: true, createdById: true }
   });
   if (!publication) throw new HttpError(404, "Publication not found");
-  const existing = await database.publicationFollow.findUnique({
-    where: { userId_publicationId: { userId: request.userId!, publicationId: publication.id } },
-    select: { userId: true }
-  });
-  await database.publicationFollow.upsert({
-    where: { userId_publicationId: { userId: request.userId!, publicationId: publication.id } },
-    update: {},
-    create: { userId: request.userId!, publicationId: publication.id }
-  });
-  if (!existing && publication.createdById !== request.userId) {
-    await database.notification.create({
-      data: {
-        userId: publication.createdById,
-        type: "PUBLICATION_FOLLOW",
-        title: "A reader followed your publication",
-        body: publication.name,
-        href: `/publications/${publication.slug}`
-      }
-    });
-  }
+  await persistPublicationFollow(request.userId!, publication);
   const followerCount = await database.publicationFollow.count({ where: { publicationId: publication.id } });
   request.log.info({ action: "publication.follow", publicationId: publication.id }, "Publication followed");
   response.status(201).json({ following: true, followerCount });
@@ -1496,26 +1535,7 @@ platformRoutes.post("/authors/:username/follow", asyncHandler(async (request, re
   const author = await database.user.findFirst({ where: { username: request.params.username, deletedAt: null }, select: { id: true, name: true, username: true } });
   if (!author) throw new HttpError(404, "Author not found");
   if (author.id === request.userId) throw new HttpError(400, "You cannot follow yourself");
-  const existing = await database.authorFollow.findUnique({
-    where: { followerId_authorId: { followerId: request.userId!, authorId: author.id } },
-    select: { followerId: true }
-  });
-  await database.authorFollow.upsert({
-    where: { followerId_authorId: { followerId: request.userId!, authorId: author.id } },
-    update: {},
-    create: { followerId: request.userId!, authorId: author.id }
-  });
-  if (!existing) {
-    await database.notification.create({
-      data: {
-        userId: author.id,
-        type: "NEW_FOLLOWER",
-        title: "You have a new follower",
-        body: author.name,
-        href: `/authors/${author.username}`
-      }
-    });
-  }
+  await persistAuthorFollow(request.userId!, author);
   response.status(201).json({ following: true });
 }));
 
@@ -1603,11 +1623,7 @@ platformRoutes.post("/users/follow", asyncHandler(async (request, response) => {
     const author = await database.user.findFirst({ where: { username: input.value, deletedAt: null }, select: { id: true, name: true, username: true } });
     if (!author) throw new HttpError(404, "Author not found");
     if (author.id === request.userId) throw new HttpError(400, "You cannot follow yourself");
-    await database.authorFollow.upsert({
-      where: { followerId_authorId: { followerId: request.userId!, authorId: author.id } },
-      update: {},
-      create: { followerId: request.userId!, authorId: author.id }
-    });
+    await persistAuthorFollow(request.userId!, author);
     const followerCount = await database.authorFollow.count({ where: { authorId: author.id } });
     response.status(201).json({ following: true, followerCount });
     return;
@@ -1615,14 +1631,10 @@ platformRoutes.post("/users/follow", asyncHandler(async (request, response) => {
   if (input.kind === "publication") {
     const pub = await database.publication.findFirst({
       where: isUuid(input.value) ? { OR: [{ id: input.value }, { slug: input.value }] } : { slug: input.value },
-      select: { id: true }
+      select: { id: true, name: true, slug: true, createdById: true }
     });
     if (!pub) throw new HttpError(404, "Publication not found");
-    await database.publicationFollow.upsert({
-      where: { userId_publicationId: { userId: request.userId!, publicationId: pub.id } },
-      update: {},
-      create: { userId: request.userId!, publicationId: pub.id }
-    });
+    await persistPublicationFollow(request.userId!, pub);
     const followerCount = await database.publicationFollow.count({ where: { publicationId: pub.id } });
     response.status(201).json({ following: true, followerCount });
     return;
@@ -3195,10 +3207,14 @@ platformRoutes.post("/articles/:id/corrections", asyncHandler(async (request, re
 }));
 
 platformRoutes.get("/authors/:username", asyncHandler(async (request, response) => {
-  const author = await database.user.findUnique({
-    where: { username: request.params.username },
+  const author = await database.user.findFirst({
+    where: {
+      username: request.params.username,
+      deletedAt: null,
+      profileVisibility: { not: "PRIVATE" }
+    },
     select: { name: true, username: true, avatarUrl: true, articles: {
-      where: { status: ArticleStatus.PUBLISHED },
+      where: { status: ArticleStatus.PUBLISHED, visibility: ContentVisibility.PUBLIC },
       orderBy: { publishedAt: "desc" },
       select: { id: true, title: true, slug: true, subtitle: true, excerpt: true, publishedAt: true, publication: { select: { name: true, slug: true } } }
     } }

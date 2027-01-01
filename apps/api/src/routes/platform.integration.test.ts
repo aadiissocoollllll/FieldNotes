@@ -17,7 +17,7 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
   process.env.SESSION_SECRET ||= "integration-test-session-secret-long-enough";
   process.env.ENCRYPTION_KEY ||= Buffer.alloc(32, 7).toString("base64");
 
-  const [{ database }, { issueSession }, { platformRoutes }, { investigationRoutes }, { closeQueues }, { closeAuthRateLimit }, { ArticleStatus, MemberRole, SubmissionStatus }] = await Promise.all([
+  const [{ database }, { issueSession }, { platformRoutes }, { investigationRoutes }, { closeQueues }, { closeAuthRateLimit }, { ArticleStatus, ContentVisibility, MemberRole, SubmissionStatus }] = await Promise.all([
     import("../config/database"),
     import("../middleware/authenticate"),
     import("./platform.routes"),
@@ -48,6 +48,8 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
   let editorId = "";
   let readerId = "";
   let publicationId = "";
+  let privatePublicationId = "";
+  let privateTopicId = "";
 
   try {
     await new Promise<void>((resolve, reject) => {
@@ -114,6 +116,44 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     const readerSessionResponse = await request(`/__test/session/${reader.id}`, "POST");
     const readerCookie = readerSessionResponse.headers.get("set-cookie")?.split(";")[0];
     assert.ok(readerCookie);
+    const privatePublication = await database.publication.create({
+      data: {
+        name: `Private-only ${fixture}`,
+        slug: `private-only-${fixture}`,
+        createdById: reader.id,
+        members: { create: { userId: reader.id, role: MemberRole.OWNER } }
+      }
+    });
+    privatePublicationId = privatePublication.id;
+    const privateTopic = await database.topic.create({
+      data: { name: `Private topic ${fixture}`, slug: `private-topic-${fixture}` }
+    });
+    privateTopicId = privateTopic.id;
+    const privateArticle = await database.article.create({
+      data: {
+        publicationId: privatePublication.id,
+        authorId: reader.id,
+        title: `Private article ${fixture}`,
+        slug: `private-${fixture}`,
+        status: ArticleStatus.PUBLISHED,
+        visibility: ContentVisibility.PRIVATE,
+        publishedAt: new Date(),
+        topics: { create: { topicId: privateTopic.id } }
+      }
+    });
+
+    const privateTopicLookup = await request(`/api/v1/public/topics/${privateTopic.slug}`, "GET");
+    assert.equal(privateTopicLookup.status, 404);
+    const privateTopicSearch = await request(`/api/v1/public/search?q=${encodeURIComponent(privateTopic.name)}&type=topics`, "GET");
+    assert.ok(!((await privateTopicSearch.json() as { topics: { slug: string }[] }).topics.some(({ slug }) => slug === privateTopic.slug)));
+    const privatePublicationSearch = await request(`/api/v1/public/search?q=${encodeURIComponent(privatePublication.name)}&type=publications`, "GET");
+    assert.ok(!((await privatePublicationSearch.json() as { publications: { slug: string }[] }).publications.some(({ slug }) => slug === privatePublication.slug)));
+    const privateAuthorSearch = await request(`/api/v1/public/search?q=${encodeURIComponent(reader.username)}&type=authors`, "GET");
+    assert.ok(!((await privateAuthorSearch.json() as { authors: { username: string }[] }).authors.some(({ username }) => username === reader.username)));
+    const privateAuthorArticles = await request(`/api/v1/authors/${reader.username}`, "GET", undefined, editorCookie);
+    assert.equal(privateAuthorArticles.status, 200);
+    assert.ok(!((await privateAuthorArticles.json() as { author: { articles: { id: string }[] } }).author.articles.some(({ id }) => id === privateArticle.id)));
+    assert.equal((await request(`/api/v1/public/articles/${privatePublication.slug}/${privateArticle.slug}`, "GET")).status, 404);
 
     const investigationResponse = await request("/api/v1/investigations", "POST", {
       title: "Record request follow-up",
@@ -179,6 +219,24 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     assert.equal(publicResult.articles[0].author.name, "Flow Test Owner");
     const publicArticle = await request(`/api/v1/public/articles/${publication.slug}/${article.slug}`, "GET");
     assert.equal(publicArticle.status, 200);
+    const publicationPage = await request(`/api/v1/public/publications/${publication.slug}`, "GET");
+    assert.ok(((await publicationPage.json() as { publication: { articles: { slug: string }[] } }).publication.articles).some(({ slug }) => slug === article.slug));
+    const authorArticles = await request(`/api/v1/public/articles?author=${owner.username}`, "GET");
+    assert.ok(((await authorArticles.json() as { articles: { slug: string }[] }).articles).some(({ slug }) => slug === article.slug));
+    const articleSearch = await request(`/api/v1/public/search?q=${encodeURIComponent("Published record test")}&type=articles`, "GET");
+    assert.ok(((await articleSearch.json() as { articles: { slug: string }[] }).articles).some(({ slug }) => slug === article.slug));
+    assert.equal((await request(`/api/v1/authors/${owner.username}/follow`, "POST", {}, readerCookie)).status, 201);
+    assert.equal((await request(`/api/v1/publications/${publication.id}/follow`, "POST", {}, readerCookie)).status, 201);
+    assert.equal((await request("/api/v1/users/follow", "POST", { kind: "author", value: owner.username }, readerCookie)).status, 201);
+    assert.equal((await request("/api/v1/users/follow", "POST", { kind: "publication", value: publication.slug }, readerCookie)).status, 201);
+    assert.equal(await database.notification.count({
+      where: { userId: owner.id, type: "NEW_FOLLOWER", href: `/authors/${owner.username}` }
+    }), 1);
+    assert.equal(await database.notification.count({
+      where: { userId: owner.id, type: "PUBLICATION_FOLLOW", href: `/publications/${publication.slug}` }
+    }), 1);
+    const followedArticleFeed = await request("/api/v1/reader/feed", "GET", undefined, readerCookie);
+    assert.equal(((await followedArticleFeed.json() as { articles: { id: string }[] }).articles.filter(({ id }) => id === article.id)).length, 1);
     const personalDraftResponse = await request("/api/v1/articles", "POST", {
       title: `Personal public report ${fixture.slice(0, 8)}`,
       contentType: "STORY",
@@ -195,6 +253,7 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     const personalFeed = await request(`/api/v1/public/articles?author=${owner.username}&section=NEWS_REPORTING`, "GET");
     const personalFeedResult = await personalFeed.json() as { articles: { id: string; publication: null }[] };
     assert.ok(personalFeedResult.articles.some((item) => item.id === personalDraft.id && item.publication === null));
+    assert.equal((await request("/api/v1/public/topics/personal-reporting", "GET")).status, 200);
     const sitemapResponse = await request("/api/v1/public/sitemap?page=1&pageSize=100", "GET");
     const sitemap = await sitemapResponse.json() as {
       articles: { slug: string; contentType: string; publication: { slug: string } | null }[];
@@ -249,6 +308,10 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     const savedBookmarks = await request("/api/v1/reader/bookmarks", "GET", undefined, editorCookie);
     assert.ok((await savedBookmarks.json() as { bookmarks: { id: string }[] }).bookmarks.some(({ id }) => id === article.id));
     assert.equal(await database.articleBookmark.count({ where: { userId: editor.id, articleId: article.id } }), 1);
+    await database.article.update({ where: { id: article.id }, data: { visibility: ContentVisibility.PRIVATE } });
+    const bookmarksAfterPrivate = await request("/api/v1/reader/bookmarks", "GET", undefined, editorCookie);
+    assert.ok(!((await bookmarksAfterPrivate.json() as { bookmarks: { id: string }[] }).bookmarks.some(({ id }) => id === article.id)));
+    await database.article.update({ where: { id: article.id }, data: { visibility: ContentVisibility.PUBLIC } });
 
     const commentResponse = await request(`/api/v1/articles/${article.id}/comments`, "POST", {
       content: "Which public record supports this finding?"
@@ -343,6 +406,8 @@ test("workspace CRUD, publication ownership transfer, publishing, and public vis
     assert.equal((await hiddenFeed.json() as { pagination: { total: number } }).pagination.total, 0);
   } finally {
     if (publicationId) await database.publication.deleteMany({ where: { id: publicationId } });
+    if (privatePublicationId) await database.publication.deleteMany({ where: { id: privatePublicationId } });
+    if (privateTopicId) await database.topic.deleteMany({ where: { id: privateTopicId } });
     if (ownerId) await database.user.deleteMany({ where: { id: ownerId } });
     if (editorId) await database.user.deleteMany({ where: { id: editorId } });
     if (readerId) await database.user.deleteMany({ where: { id: readerId } });
