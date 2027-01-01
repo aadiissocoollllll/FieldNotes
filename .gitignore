@@ -9,3 +9,5 @@ uploads/
 apps/api/src/generated/prisma/
 *.log
 .DS_Store
+.vercel
+.env*
