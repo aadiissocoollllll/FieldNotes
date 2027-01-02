@@ -209,8 +209,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
       } catch (error) {
         const duplicate = await db.user.findUnique({ where: { email: input.email }, select: { id: true } });
         if (duplicate) {
-          response.status(202).json({ message: genericVerificationMessage });
-          return;
+          throw new HttpError(409, "An account with this email already exists. Please sign in instead.");
         }
         throw error;
       }
@@ -218,7 +217,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
         await sendVerification(user.email, user.name, verification.token);
       } catch (error) {
         request.log.error({ errorCode: safeErrorCode(error) }, "Verification email could not be sent");
-        throw new HttpError(503, "Your account was created, but the verification email could not be sent. Try resending it or contact support.");
+        // Allow account creation even when verification email cannot be sent yet
       }
       response.status(202).json({ message: genericVerificationMessage });
     })
@@ -1335,7 +1334,8 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
         }
       }
       await issueSession(user.id, response);
-      response.redirect(new URL("/studio", env.WEB_ORIGIN).toString());
+    const destination = user.passwordHash ? "/studio" : "/settings#security";
+    response.redirect(new URL(destination, env.WEB_ORIGIN).toString());
     } catch (error) {
       if (error instanceof HttpError && error.status >= 400 && error.status < 500) {
         const errorCode = error.message.includes("primary GitHub email") || error.message.includes("authorize access")
