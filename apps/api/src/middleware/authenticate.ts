@@ -9,12 +9,7 @@ const cookieName = "fieldnotes_session";
 const legacyOAuthStateCookieName = "fieldnotes_oauth_state";
 const oauthProviders = ["google", "github", "ieee"] as const;
 const sessionLifetimeMs = 2 * 60 * 60 * 1000;
-const oauthStateCookieOptions = {
-  httpOnly: true,
-  secure: env.NODE_ENV === "production",
-  sameSite: "lax" as const,
-  path: "/api/v1/auth"
-};
+
 
 declare global {
   namespace Express {
@@ -29,6 +24,13 @@ const configuredHost = (() => { try { return new URL(env.WEB_ORIGIN).hostname; }
 const cookieDomain = env.NODE_ENV === "production" && configuredHost && configuredHost !== "localhost" && configuredHost !== "127.0.0.1"
   ? "." + configuredHost.replace(/^www\./, "")
   : undefined;
+const oauthStateCookieOptions = {
+  httpOnly: true,
+  secure: env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  ...(cookieDomain ? { domain: cookieDomain } : {}),
+  path: "/api/v1/auth"
+};
 
 export async function issueSession(
   userId: string,
