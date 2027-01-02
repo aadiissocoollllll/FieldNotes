@@ -176,8 +176,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
       const input = registration.parse(request.body);
       const existing = await db.user.findUnique({ where: { email: input.email }, select: { id: true } });
       if (existing) {
-        response.status(202).json({ message: genericVerificationMessage });
-        return;
+        throw new HttpError(409, "An account with this email already exists. Please sign in instead.");
       }
 
       const baseUsername = slugify(input.username ?? input.email.split("@")[0]).replace(/-/g, "_").slice(0, 25) || "journalist";
@@ -186,38 +185,17 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
         username = `${baseUsername.slice(0, 25 - String(suffix).length)}${suffix}`;
       }
 
-      const verification = createAuthToken();
       const passwordHash = await bcrypt.hash(input.password, 12);
-      let user: { id: string; email: string; name: string };
+      const pendingToken = jwt.sign(
+        { purpose: "pending-signup", email: input.email, name: input.name, username, passwordHash },
+        env.JWT_SECRET,
+        { expiresIn: "30m" }
+      );
       try {
-        user = await db.$transaction(async (transaction) => {
-          const created = await transaction.user.create({
-            data: {
-              email: input.email,
-              name: input.name,
-              username,
-              passwordHash,
-              emailVerified: false
-            },
-            select: { id: true, email: true, name: true }
-          });
-          await transaction.verificationToken.create({
-            data: { userId: created.id, tokenHash: verification.tokenHash, expiresAt: verification.expiresAt }
-          });
-          return created;
-        });
-      } catch (error) {
-        const duplicate = await db.user.findUnique({ where: { email: input.email }, select: { id: true } });
-        if (duplicate) {
-          throw new HttpError(409, "An account with this email already exists. Please sign in instead.");
-        }
-        throw error;
-      }
-      try {
-        await sendVerification(user.email, user.name, verification.token);
+        await sendVerification(input.email, input.name, pendingToken);
       } catch (error) {
         request.log.error({ errorCode: safeErrorCode(error) }, "Verification email could not be sent");
-        // Allow account creation even when verification email cannot be sent yet
+        throw new HttpError(503, "Verification email could not be sent. Please try again or contact support.");
       }
       response.status(202).json({ message: genericVerificationMessage });
     })
@@ -232,15 +210,53 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
       if (!user?.passwordHash || !(await bcrypt.compare(input.password, user.passwordHash))) {
         throw new HttpError(401, "Email or password is incorrect");
       }
-      // Allow password sign-in without email verification
+      if (!user.emailVerified) throw new HttpError(403, "Please verify your email address before signing in.");
       await issueSession(user.id, response, user.sessionVersion, db);
       response.json({ user: { id: user.id, email: user.email, name: user.name, username: user.username, avatarUrl: user.avatarUrl } });
     })
   );
 
   routes.get("/verify-email", asyncHandler(async (request, response) => {
-    if (typeof request.query.token !== "string" || request.query.token.length < 32 || request.query.token.length > 128) {
+    if (typeof request.query.token !== "string" || request.query.token.length < 32 || request.query.token.length > 2048) {
       throw new HttpError(400, "Verification link is invalid or expired.");
+    }
+    if (request.query.token.includes(".")) {
+      let payload: unknown;
+      try {
+        payload = jwt.verify(request.query.token, env.JWT_SECRET);
+      } catch {
+        throw new HttpError(400, "Verification link is invalid or expired.");
+      }
+      const parsedPending = z.object({
+        purpose: z.literal("pending-signup"),
+        email: z.string().email(),
+        name: z.string().min(2).max(100),
+        username: z.string().min(3).max(30),
+        passwordHash: z.string().min(20)
+      }).safeParse(payload);
+      if (!parsedPending.success) throw new HttpError(400, "Verification link is invalid or expired.");
+      const pending = parsedPending.data;
+      await consumeRateLimit("verify-email", "email", pending.email, 10, 15 * 60);
+      const existingEmail = await db.user.findUnique({ where: { email: pending.email }, select: { id: true } });
+      if (existingEmail) {
+        response.json({ message: "Email verified. You can now sign in." });
+        return;
+      }
+      let username = pending.username;
+      for (let suffix = 1; await db.user.findUnique({ where: { username }, select: { id: true } }); suffix += 1) {
+        username = `${pending.username.slice(0, 25 - String(suffix).length)}${suffix}`;
+      }
+      await db.user.create({
+        data: {
+          email: pending.email,
+          name: pending.name,
+          username,
+          passwordHash: pending.passwordHash,
+          emailVerified: true
+        }
+      });
+      response.json({ message: "Email verified. Your account is active and you can now sign in." });
+      return;
     }
     const now = new Date();
     const token = await db.verificationToken.findUnique({
@@ -1334,7 +1350,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
         }
       }
       await issueSession(user.id, response);
-    const destination = user.passwordHash ? "/studio" : "/settings#security";
+    const destination = user.passwordHash ? "/studio" : "/settings#add-password";
     response.redirect(new URL(destination, env.WEB_ORIGIN).toString());
     } catch (error) {
       if (error instanceof HttpError && error.status >= 400 && error.status < 500) {
@@ -1444,7 +1460,8 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
       }
     }
     await issueSession(user.id, response);
-    response.redirect(new URL("/studio", env.WEB_ORIGIN).toString());
+    const destination = user.passwordHash ? "/studio" : "/settings#add-password";
+    response.redirect(new URL(destination, env.WEB_ORIGIN).toString());
   }));
 
   routes.get("/google/callback", authenticateOAuthLink("google"), asyncHandler(async (request, response) => {

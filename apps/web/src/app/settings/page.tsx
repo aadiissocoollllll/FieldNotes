@@ -620,7 +620,7 @@ export function SettingsPage() {
             <button className="button button-dark button-small" disabled={busy === "change-password"}>{busy === "change-password" ? "Changing…" : "Change password"}</button>
           </form>
         </section>}
-        {!user.linkedAccounts?.password && <section className="settings-card">
+        {!user.linkedAccounts?.password && <section id="add-password" className="settings-card">
           <div className="settings-card-heading"><div><span className="eyebrow">PASSWORD SECURITY</span><h2>Add password</h2></div></div>
           <p className="settings-help">Add email-and-password sign-in to this account. For your security, this action is available for ten minutes after signing in; if that window has passed, sign in again with your connected provider.</p>
           <form className="settings-form" onSubmit={addPassword}>
