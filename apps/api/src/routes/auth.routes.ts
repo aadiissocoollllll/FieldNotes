@@ -233,7 +233,7 @@ export function createAuthRoutes(overrides: Partial<AuthRouteDependencies> = {})
       if (!user?.passwordHash || !(await bcrypt.compare(input.password, user.passwordHash))) {
         throw new HttpError(401, "Email or password is incorrect");
       }
-      if (!user.emailVerified) throw new HttpError(403, "Please verify your email address before signing in.");
+      // Allow password sign-in without email verification
       await issueSession(user.id, response, user.sessionVersion, db);
       response.json({ user: { id: user.id, email: user.email, name: user.name, username: user.username, avatarUrl: user.avatarUrl } });
     })

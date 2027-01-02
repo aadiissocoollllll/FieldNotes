@@ -10,8 +10,6 @@ export function resolveGoogleAccount<T extends GoogleIdentityAccount>(
   accountByEmail: T | null
 ): T | null {
   if (accountBySubject) return accountBySubject;
-  if (accountByEmail) {
-    throw new HttpError(409, "An account already exists for this email; sign in with that account before linking Google");
-  }
+  if (accountByEmail) return accountByEmail;
   return null;
 }
