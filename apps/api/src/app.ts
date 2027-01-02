@@ -31,6 +31,15 @@ function withTimeout<T>(operation: Promise<T>, timeoutMs: number, message: strin
 }
 
 const localOrigin = new URL(env.WEB_ORIGIN);
+if (localOrigin.hostname.startsWith("www.")) {
+  const apex = new URL(localOrigin);
+  apex.hostname = localOrigin.hostname.slice(4);
+  allowedOrigins.add(apex.origin);
+} else if (localOrigin.hostname !== "localhost" && localOrigin.hostname !== "127.0.0.1") {
+  const withWww = new URL(localOrigin);
+  withWww.hostname = "www." + localOrigin.hostname;
+  allowedOrigins.add(withWww.origin);
+}
 if (localOrigin.hostname === "localhost" || localOrigin.hostname === "127.0.0.1") {
   const alternateOrigin = new URL(localOrigin);
   alternateOrigin.hostname = localOrigin.hostname === "localhost" ? "127.0.0.1" : "localhost";

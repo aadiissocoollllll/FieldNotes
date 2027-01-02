@@ -25,6 +25,11 @@ declare global {
   }
 }
 
+const configuredHost = (() => { try { return new URL(env.WEB_ORIGIN).hostname; } catch { return ""; } })();
+const cookieDomain = env.NODE_ENV === "production" && configuredHost && configuredHost !== "localhost" && configuredHost !== "127.0.0.1"
+  ? "." + configuredHost.replace(/^www\./, "")
+  : undefined;
+
 export async function issueSession(
   userId: string,
   response: Response,
@@ -51,13 +56,14 @@ export async function issueSession(
     httpOnly: true,
     secure: env.NODE_ENV === "production",
     sameSite: "lax",
+    ...(cookieDomain ? { domain: cookieDomain } : {}),
     maxAge: 2 * 60 * 60 * 1000,
     path: "/"
   });
 }
 
 export function clearSession(response: Response): void {
-  response.clearCookie(cookieName, { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: "lax", path: "/" });
+  response.clearCookie(cookieName, { httpOnly: true, secure: env.NODE_ENV === "production", sameSite: "lax", ...(cookieDomain ? { domain: cookieDomain } : {}), path: "/" });
 }
 
 export function setOAuthStateCookie(response: Response, provider: typeof oauthProviders[number], state: string): void {
